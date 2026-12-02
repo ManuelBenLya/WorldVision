@@ -24,6 +24,7 @@ SERVING_TABLES: dict[str, str] = {
     "map_story_events": "marts.mart_map_story_events",
     "country_daily": "marts.agg_country_daily_events",
     "countries": "marts.dim_country",
+    "country_instability": "marts.mart_country_instability",
 }
 MANIFEST = "_manifest.json"
 

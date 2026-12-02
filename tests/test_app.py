@@ -98,3 +98,10 @@ def test_dashboard_page_renders(serving_data):
     at = _run_page("dashboard.py")
     assert at.title[0].value.startswith("📊")
     assert len(at.metric) == 4
+
+
+def test_instability_page_renders_without_enough_history(serving_data):
+    at = _run_page("instability.py")
+    assert at.title[0].value.startswith("📈")
+    # One day of fixtures cannot be scored: the page must say so instead of breaking.
+    assert at.warning
