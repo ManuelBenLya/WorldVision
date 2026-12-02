@@ -23,6 +23,7 @@ events; later extended to 90 days of events and 7 days of GKG.
 | 15 | CAMEO code `1213` ("Reject judicial cooperation") also **missing** from the official lookup | Same `relationships` test as item 6 (33 rows) | Events without category | Added to `ref_cameo_event_codes_extra` |
 | 16 | A few events carry `---` instead of an event code | Same test (5 rows) | Events without category | **Open:** left as is; the test stays a warning |
 | 17 | `make ci` **overwrote a real bronze slot** with the test fixture, which shares its slot name | Row counts of slot `20261201210000` after a local run | Real data silently replaced | `make ci` now uses an isolated `.ci-data/`; slot restored with `backfill --overwrite` |
+| 18 | A one-year backfill made the scheduled `dbt build` **exhaust RAM and swap**: DuckDB had no memory limit | The scheduler container died with exit 137; `systemd-oomd` in the system journal | The run restarted in a loop and the whole machine slowed down | DuckDB `memory_limit` (4 GB) in `profiles.yml`, a memory cap on the scheduler, and bulk loads run with the DAG stopped |
 
 ## Lesson on incremental models
 
@@ -32,3 +33,8 @@ Fixing the FIPS mapping (items 4 and 5) does **not** fix rows already loaded int
 ```bash
 dbt build --full-refresh --select fct_events+
 ```
+
+A large backfill also lands inside the `incremental_lookback_hours` window, so the next
+incremental runs process all of it again. Stop Airflow, backfill, and run
+`dbt build --full-refresh` by hand. Restart the DAG once the newest `ingested_at` in
+`fct_events` is more than the lookback past the backfill.

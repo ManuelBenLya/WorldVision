@@ -19,6 +19,7 @@ x-airflow-common: &airflow-common
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW__API_AUTH__JWT_SECRET:-worldvision-local-jwt-secret}
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
     WORLDVISION_DATA_DIR: /opt/worldvision/data
+    WORLDVISION_DUCKDB_MEMORY_LIMIT: ${WORLDVISION_DUCKDB_MEMORY_LIMIT:-4GB}
   volumes:
     - ./orchestration/dags:/opt/airflow/dags
     - ./orchestration/logs:/opt/airflow/logs
@@ -76,6 +77,9 @@ services:
   airflow-scheduler:
     <<: *airflow-common
     command: scheduler
+    # LocalExecutor runs dbt in this container: cap it so a bulk load cannot starve the host.
+    mem_limit: 9g
+    memswap_limit: 11g
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
       interval: 30s

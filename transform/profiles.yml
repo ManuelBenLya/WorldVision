@@ -7,3 +7,9 @@ worldvision:
       type: duckdb
       path: "{{ env_var('WORLDVISION_DATA_DIR') }}/warehouse/worldvision.duckdb"
       threads: 4
+      settings:
+        # DuckDB takes 80% of the machine by default; a bulk load then exhausts RAM and
+        # swap. Under a limit it spills to disk instead.
+        memory_limit: "{{ env_var('WORLDVISION_DUCKDB_MEMORY_LIMIT', '4GB') }}"
+        preserve_insertion_order: false
+        threads: 4  # each thread holds its own Parquet buffers
