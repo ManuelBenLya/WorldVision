@@ -15,6 +15,8 @@ vars:
   backdated_threshold_days: 30
   # Safety lookback window for the fct_events incremental load (hours).
   incremental_lookback_hours: 2
+  # Source quality tests only look at rows ingested this recently (days).
+  quality_lookback_days: 2
   # Map window (days back from the latest data point, not from "now").
   map_window_days: 7
 

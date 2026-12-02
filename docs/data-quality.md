@@ -24,6 +24,8 @@ events; later extended to 90 days of events and 7 days of GKG.
 | 16 | A few events carry `---` instead of an event code | Same test (5 rows) | Events without category | **Open:** left as is; the test stays a warning |
 | 17 | `make ci` **overwrote a real bronze slot** with the test fixture, which shares its slot name | Row counts of slot `20261201210000` after a local run | Real data silently replaced | `make ci` now uses an isolated `.ci-data/`; slot restored with `backfill --overwrite` |
 | 18 | A one-year backfill made the scheduled `dbt build` **exhaust RAM and swap**: DuckDB had no memory limit | The scheduler container died with exit 137; `systemd-oomd` in the system journal | The run restarted in a loop and the whole machine slowed down | DuckDB `memory_limit` (4 GB) in `profiles.yml`, a memory cap on the scheduler, and bulk loads run with the DAG stopped |
+| 19 | `int_country_daily_signals` **failed on every incremental run**: its `ref` inside `is_incremental()` was not inferred | First scheduled build after the model was created | The index stopped updating | `depends_on` hint; the end-to-end test now runs `dbt build` twice |
+| 20 | Quality tests on staging **scanned the whole year** of Parquet every 15 min, concurrently | `dbt` killed at the 9 GB container cap (kernel cgroup OOM) | Runs failed and retried | Tests limited to `quality_lookback_days`, one dbt thread. Peak in the container went from over 9 GB to 5.7 GB |
 
 ## Lesson on incremental models
 

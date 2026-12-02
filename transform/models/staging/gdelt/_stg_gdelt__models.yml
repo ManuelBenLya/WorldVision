@@ -6,10 +6,18 @@ models:
       Typed and renamed GDELT events. One row per bronze row
       (reprocessed slots may duplicate; resolved in fct_events).
     columns:
+      # Only recently ingested rows: testing the whole history on every 15-minute run
+      # scans a year of Parquet and exhausts memory.
       - name: event_id
-        data_tests: [not_null]
+        data_tests:
+          - not_null:
+              config:
+                where: "ingested_at >= current_timestamp - interval '{{ var('quality_lookback_days') }}' day"
       - name: date_added
-        data_tests: [not_null]
+        data_tests:
+          - not_null:
+              config:
+                where: "ingested_at >= current_timestamp - interval '{{ var('quality_lookback_days') }}' day"
       - name: event_date
         description: Event date according to GDELT. May be long before date_added.
       - name: action_geo_country_fips

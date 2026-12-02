@@ -6,7 +6,8 @@ worldvision:
     dev:
       type: duckdb
       path: "{{ env_var('WORLDVISION_DATA_DIR') }}/warehouse/worldvision.duckdb"
-      threads: 4
+      # One model or test at a time: concurrent scans of the lake add up past the memory cap.
+      threads: 1
       settings:
         # DuckDB takes 80% of the machine by default; a bulk load then exhausts RAM and
         # swap. Under a limit it spills to disk instead.
