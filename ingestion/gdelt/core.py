@@ -201,7 +201,7 @@ def write_parquet_atomic(table: pa.Table, path: Path) -> None:
 # --------------------------------------------------------------------------- orchestration
 
 
-Status = Literal["loaded", "skipped", "missing"]
+Status = Literal["loaded", "skipped", "missing", "failed"]
 
 
 @dataclass(frozen=True)
@@ -255,10 +255,17 @@ def ingest_slots(
     # Newest first: if a long backfill is interrupted, what is already loaded is the most
     # valuable part (the map window covers the last few days).
     ordered = sorted(set(map(floor_to_slot, slots)), reverse=True)
+
+    def ingest(slot: datetime) -> IngestResult:
+        # A network error costs only its own slot. Callers must check for "failed".
+        try:
+            return ingest_slot(feed, slot, settings, overwrite=overwrite)
+        except requests.RequestException as exc:
+            log.warning("%s %s: download failed: %s", feed, slot_id(slot), exc)
+            return IngestResult(feed.name, slot, "failed")
+
     with ThreadPoolExecutor(max_workers=settings.max_workers) as pool:
-        return list(
-            pool.map(lambda s: ingest_slot(feed, s, settings, overwrite=overwrite), ordered)
-        )
+        return list(pool.map(ingest, ordered))
 
 
 def ingest_latest(feed: Feed, settings: Settings, *, overwrite: bool = False) -> IngestResult:
@@ -276,7 +283,7 @@ def ingest_file(feed: Feed, path: Path, settings: Settings) -> IngestResult:
 
 
 def summarize(results: list[IngestResult]) -> dict[str, int]:
-    summary = {"loaded": 0, "skipped": 0, "missing": 0, "rows": 0, "invalid_rows": 0}
+    summary = {"loaded": 0, "skipped": 0, "missing": 0, "failed": 0, "rows": 0, "invalid_rows": 0}
     for r in results:
         summary[r.status] += 1
         summary["rows"] += r.rows

@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import duckdb
 import pyarrow.parquet as pq
 import pytest
+import requests
 import responses
 from conftest import SAMPLE_CSV, SAMPLE_VALID_ROWS
 
@@ -77,9 +78,22 @@ def test_ingest_slots_range_and_summary(settings, sample_zip_bytes):
         "loaded": 2,
         "skipped": 0,
         "missing": 1,
+        "failed": 0,
         "rows": 2 * SAMPLE_VALID_ROWS,
         "invalid_rows": 2,
     }
+
+
+@responses.activate
+def test_ingest_slots_network_error_does_not_abort_the_rest(settings, sample_zip_bytes):
+    slots = [SLOT, SLOT + timedelta(minutes=15)]
+    responses.get(_url(settings, slots[0]), body=requests.ReadTimeout("Read timed out."))
+    responses.get(_url(settings, slots[1]), body=sample_zip_bytes)
+
+    summary = core.summarize(core.ingest_slots(EVENTS, slots, settings))
+
+    assert (summary["loaded"], summary["failed"]) == (1, 1)
+    assert not core.bronze_path(settings.lake_dir, EVENTS, slots[0]).exists()
 
 
 @responses.activate

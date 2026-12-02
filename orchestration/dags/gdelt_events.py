@@ -45,6 +45,9 @@ def _ingest_window(feed_name: str) -> dict[str, int]:
         Settings(),
     )
     summary = core.summarize(results)
+    if summary["failed"]:
+        # Fail the task so Airflow retries; slots already loaded are skipped.
+        raise RuntimeError(f"Some {feed} slots failed to download: {summary}")
     if summary["loaded"] + summary["skipped"] == 0:
         raise RuntimeError(f"GDELT published no slot for {feed}: {summary}")
     return summary

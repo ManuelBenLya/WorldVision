@@ -75,7 +75,11 @@ def gdelt_backfill(
     results = core.ingest_slots(
         FEEDS[feed], core.iter_slots(start_ts, end_ts), get_settings(), overwrite=overwrite
     )
-    _echo({"feed": feed.value, "start": start_ts, "end": end_ts, **core.summarize(results)})
+    summary = core.summarize(results)
+    _echo({"feed": feed.value, "start": start_ts, "end": end_ts, **summary})
+    if summary["failed"]:
+        typer.echo("Some slots failed to download: run the same command again.", err=True)
+        raise typer.Exit(code=1)
 
 
 @gdelt_app.command("load-file")
