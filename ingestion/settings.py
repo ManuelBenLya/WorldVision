@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     data_dir: Path = Path("data")
     gdelt_base_url: str = "https://data.gdeltproject.org/gdeltv2"
+    worldbank_base_url: str = "https://api.worldbank.org/v2"
     http_timeout: float = 60.0
     max_workers: int = 8
 
