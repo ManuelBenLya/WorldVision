@@ -52,6 +52,12 @@ flowchart LR
 | Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events` |
 | Serving | — | `data/serving/*.parquet` | Atomic mart snapshots read by the app (DuckDB allows a single writer) |
 
+## Screenshots
+
+![Live news map with the detail panel of a story](docs/images/live-map.png)
+
+![Dashboard with the protest choropleth, country ranking and daily trend](docs/images/dashboard.png)
+
 ## Getting started
 
 Requirements: Python ≥ 3.12, Docker (Airflow only), `make`.
