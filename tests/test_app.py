@@ -43,14 +43,16 @@ def serving_data(tmp_path_factory):
     )
     if not (project / "dbt_packages").exists():
         subprocess.run([DBT, "deps", "--profiles-dir", "."], cwd=project, env=env, check=True)
-    result = subprocess.run(
-        [DBT, "build", "--profiles-dir", ".", "--no-use-colors"],
-        cwd=project,
-        env=env,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stdout[-3000:]
+    # Twice: the second build takes the incremental path, which has its own SQL.
+    for _ in range(2):
+        result = subprocess.run(
+            [DBT, "build", "--profiles-dir", ".", "--no-use-colors"],
+            cwd=project,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stdout[-3000:]
 
     manifest = export_marts(settings)
     assert manifest["rows"]["map_stories"] > 0

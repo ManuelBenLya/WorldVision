@@ -7,6 +7,9 @@
     it, because deduplication needs all of that day's events.
 -#}
 
+-- The ref below sits inside is_incremental(), where dbt cannot infer it:
+-- depends_on: {{ ref('fct_events') }}
+
 {{
     config(
         materialized='incremental',
