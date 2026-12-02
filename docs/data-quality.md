@@ -20,6 +20,9 @@ events; later extended to 90 days of events and 7 days of GKG.
 | 12 | **GDELT's main feed only contains English-language media**: `TranslationInfo` is empty | Profiling GKG columns | Coverage bias towards the English-speaking world: US, UK and India dominate counts | Documented. Other languages (about 65, machine translated) come in separate `*.translation.*` files; adding them is a new `Feed` (see `ingestion/gdelt/core.py`). Ratio metrics in the dashboard (protests per 1,000 events) soften the bias |
 | 13 | GKG's `DATE` column **clashes with the `date` partition column** added by Hive partitioning (DuckDB is case-insensitive) | DuckDB binder error in `stg_gdelt__gkg` | The model does not compile | The GKG source is read without `hive_partitioning` (we don't filter on that column) |
 | 14 | Occasional **invalid UTF-8** in GKG | Known from GDELT docs; covered by a test | Untreated, pyarrow aborts the whole slot | Decode with `errors="replace"` before parsing (`test_parse_gkg_tolerates_invalid_utf8`) |
+| 15 | CAMEO code `1213` ("Reject judicial cooperation") also **missing** from the official lookup | Same `relationships` test as item 6 (33 rows) | Events without category | Added to `ref_cameo_event_codes_extra` |
+| 16 | A few events carry `---` instead of an event code | Same test (5 rows) | Events without category | **Open:** left as is; the test stays a warning |
+| 17 | `make ci` **overwrote a real bronze slot** with the test fixture, which shares its slot name | Row counts of slot `20261201210000` after a local run | Real data silently replaced | `make ci` now uses an isolated `.ci-data/`; slot restored with `backfill --overwrite` |
 
 ## Lesson on incremental models
 
