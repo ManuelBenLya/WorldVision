@@ -106,6 +106,7 @@ tests/              pytest + fixtures
 - [ADR-0002](docs/adr/0002-source-faithful-bronze.md) · Source-faithful bronze (all text, one Parquet per slot)
 - [ADR-0003](docs/adr/0003-airflow-as-orchestrator.md) · Airflow 3 as orchestrator
 - [ADR-0004](docs/adr/0004-serving-layer-and-news-map.md) · Parquet serving layer and news map design
+- [ADR-0005](docs/adr/0005-instability-index.md) · Country instability index v1: sources and design ([methodology](docs/index-methodology.md))
 
 ## Roadmap
 
