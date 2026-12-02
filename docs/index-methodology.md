@@ -76,6 +76,12 @@ missing, the weights are renormalized over the available one and the row is flag
 | `top_driver` | The escalation pillar with the largest weighted contribution, when escalation_score > 0 |
 | `coverage_ok` | N(d) ≥ `min_window_events` and enough baseline windows. If false, escalation is null |
 
+`instability_score` is null unless both `escalation_score` and `baseline_risk` exist.
+
+**Interim state.** Until the UCDP connector lands, `baseline_risk` is L<sub>frag</sub> alone
+and `has_lethality` is false. WGI uses the latest year not after the day even if it was
+published later, a small look-ahead to keep in mind in the backtest.
+
 ## Parameters (defaults)
 
 | Var | Default | Meaning |

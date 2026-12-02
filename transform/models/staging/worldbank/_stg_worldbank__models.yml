@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: stg_worldbank__indicators
+    description: Population and WGI political stability per country and year, latest revision.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [indicator_id, country_iso3, year]
+    columns:
+      - name: country_iso3
+        data_tests: [not_null]
+      - name: year
+        data_tests: [not_null]
+      - name: value
+        data_tests: [not_null]

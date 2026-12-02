@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: worldbank
+    description: >
+      World Bank Indicators API snapshots written by `ingestion/worldbank.py`: one Parquet
+      per indicator and snapshot day, every source value as text.
+    tables:
+      - name: indicators
+        config:
+          external_location: >-
+            read_parquet('{{ env_var("WORLDVISION_DATA_DIR") }}/lake/bronze/worldbank_indicators/*/*.parquet',
+            hive_partitioning = false, union_by_name = true)

@@ -1,0 +1,5 @@
+[
+  {"indicator": {"id": "SP.POP.TOTL"}, "country": {"value": "United States"}, "countryiso3code": "USA", "date": "2025", "value": 340000000},
+  {"indicator": {"id": "GOV_WGI_PV.EST"}, "country": {"value": "United States"}, "countryiso3code": "USA", "date": "2025", "value": 0.03},
+  {"indicator": {"id": "GOV_WGI_PV.EST"}, "country": {"value": "Spain"}, "countryiso3code": "ESP", "date": "2025", "value": 0.18}
+]

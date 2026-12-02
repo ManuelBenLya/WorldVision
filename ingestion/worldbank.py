@@ -8,6 +8,7 @@ As in the GDELT bronze, every source value is stored as text (ADR-0002).
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
@@ -80,6 +81,22 @@ def snapshot_path(lake_dir: Path, indicator: str, snapshot: datetime) -> Path:
     return lake_dir / "bronze" / TABLE / f"snapshot={snapshot:%Y-%m-%d}" / f"{indicator}.parquet"
 
 
+def load_file(path: Path, settings: Settings) -> int:
+    """Load rows saved in the API's shape into bronze. Used by tests and CI."""
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    now = datetime.now(UTC)
+    table = _with_lineage(parse_rows(rows, {r["countryiso3code"] for r in rows}), now)
+    write_parquet_atomic(table, snapshot_path(settings.lake_dir, path.stem, now))
+    return table.num_rows
+
+
+def _with_lineage(table: pa.Table, ingested_at: datetime) -> pa.Table:
+    return table.append_column(
+        "_ingested_at",
+        pa.array([ingested_at] * table.num_rows, pa.timestamp("us", tz="UTC")),
+    )
+
+
 def fetch_indicators(
     settings: Settings,
     indicators: tuple[str, ...] = INDICATORS,
@@ -96,10 +113,7 @@ def fetch_indicators(
         table = parse_rows(_get_all(session, url, settings.http_timeout), countries)
         if table.num_rows == 0:
             raise WorldBankError(f"No country rows for {indicator}: nothing written")
-        table = table.append_column(
-            "_ingested_at",
-            pa.array([now] * table.num_rows, pa.timestamp("us", tz="UTC")),
-        )
+        table = _with_lineage(table, now)
         write_parquet_atomic(table, snapshot_path(settings.lake_dir, indicator, now))
         log.info("worldbank %s → %d rows", indicator, table.num_rows)
         written[indicator] = table.num_rows

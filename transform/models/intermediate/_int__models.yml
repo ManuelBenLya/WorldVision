@@ -1,6 +1,15 @@
 version: 2
 
 models:
+  - name: int_country_daily_signals
+    description: Deduplicated incidents and article-weighted sentiment per country and day.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [country_iso3, event_day]
+    columns:
+      - name: incidents
+        data_tests: [not_null]
   - name: int_fips_to_iso3
     description: FIPS 10-4 → ISO-3 mapping (GeoNames + manual fixes).
     columns:
@@ -35,3 +44,29 @@ models:
     columns:
       - name: category_key
         description: Null only for invalid codes (e.g. "---").
+
+unit_tests:
+  - name: syndicated_events_count_as_one_incident
+    model: int_country_daily_signals
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('int_events__categorized')
+        format: sql
+        rows: |
+          {%- set base %}
+          false as is_backdated, 'ESP' as action_country_iso3, date '2026-12-01' as date_added_day,
+          'ACT' as actor1_code, 'GOV' as actor2_code, timestamptz '2026-12-01 10:00:00+00' as ingested_at
+          {%- endset %}
+          select {{ base }}, '141' as event_code, 'protest' as category_key, 'Madrid' as action_geo_full_name,
+                 2 as num_articles, -6.5 as goldstein_scale, -2.0 as avg_tone
+          union all
+          select {{ base }}, '141', 'protest', 'Madrid', 3, -6.5, -4.0
+          union all
+          select {{ base }}, '190', 'armed_violence', 'Valencia', 5, -10.0, -8.0
+      - input: ref('fct_events')
+        rows: []
+    expect:
+      rows:
+        - {country_iso3: ESP, event_day: 2026-12-01, incidents: 2, conflict_incidents: 1, protest_incidents: 1, articles: 10}

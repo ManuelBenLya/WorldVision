@@ -16,7 +16,7 @@ from ingestion.gdelt.events import EVENTS
 from ingestion.gdelt.gkg import GKG
 from ingestion.reference import refresh_seeds
 from ingestion.settings import get_settings
-from ingestion.worldbank import fetch_indicators
+from ingestion.worldbank import fetch_indicators, load_file
 
 app = typer.Typer(help="WorldVision: data pipeline on world events.")
 gdelt_app = typer.Typer(help="GDELT 2.0 ingestion (Events and GKG).")
@@ -96,6 +96,12 @@ def gdelt_load_file(path: Path, feed: FeedOption = FeedName.events) -> None:
 def worldbank_fetch() -> None:
     """Snapshot population and political stability for every country into bronze."""
     _echo(fetch_indicators(get_settings()))
+
+
+@wb_app.command("load-file")
+def worldbank_load_file(path: Path) -> None:
+    """Load saved API rows (JSON) into bronze. Used by tests and CI."""
+    _echo({"rows": load_file(path, get_settings())})
 
 
 @ref_app.command("refresh")

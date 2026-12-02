@@ -112,7 +112,8 @@ tests/              pytest + fixtures
 
 - [x] **Phase 0** · Repo, environment, Docker Compose, CI, ADRs
 - [x] **Phase 1** · Local batch MVP: GDELT (Events + GKG) → Parquet → DuckDB → dbt → Airflow → serving layer → Streamlit (map + dashboard)
-- [ ] **Phase 2** · Multi-source (ACLED/UCDP, World Bank, ReliefWeb) + instability index v1
+- [ ] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank (in progress, [ADR-0005](docs/adr/0005-instability-index.md))
+  - v1.1: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
 - [ ] **Phase 3** · Migration to GCP (GCS, BigQuery, Terraform)
 - [ ] **Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + live map with FastAPI + MapLibre GL
 - [ ] **Phase 5** · NLP/AI (NER, embeddings, pgvector, RAG)

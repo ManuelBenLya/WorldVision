@@ -18,6 +18,18 @@ vars:
   # Map window (days back from the latest data point, not from "now").
   map_window_days: 7
 
+  # Instability index (docs/index-methodology.md)
+  baseline_windows: 12          # previous 7-day windows in a country's baseline
+  baseline_min_windows: 8
+  min_window_events: 200        # incidents needed in a 7-day window
+  z_max: 3                      # z-score that maps to 100
+  rate_sigma_floor: 0.001
+  sentiment_sigma_floor: 0.25
+  weight_conflict: 0.45         # escalation pillars
+  weight_protest: 0.30
+  weight_sentiment: 0.25
+  weight_escalation: 0.5        # instability = escalation vs baseline risk
+
 models:
   worldvision:
     staging:

@@ -1,6 +1,26 @@
 version: 2
 
 models:
+  - name: mart_country_instability
+    description: >
+      Instability index per country and day, over the 7 days ending that day.
+      See docs/index-methodology.md.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [country_iso3, date_day]
+    columns:
+      - name: escalation_score
+        data_tests:
+          - dbt_utils.accepted_range: {arguments: {min_value: 0, max_value: 100}}
+      - name: baseline_risk
+        data_tests:
+          - dbt_utils.accepted_range: {arguments: {min_value: 0, max_value: 100}}
+      - name: instability_score
+        data_tests:
+          - dbt_utils.accepted_range: {arguments: {min_value: 0, max_value: 100}}
+      - name: coverage_ok
+        data_tests: [not_null]
   - name: fct_events
     description: Deduplicated GDELT events with ISO-3 action country and quality flags.
     columns:
