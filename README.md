@@ -64,6 +64,7 @@ make backfill-gkg          # 7 days of GKG: headlines and images (≈ 4.7 GB dow
 make dbt-build             # seeds + models + tests in DuckDB + export to data/serving
 make app                   # map and dashboard at http://localhost:8501
 make test                  # tests (unit + end-to-end integration on fixtures)
+make ci                    # lint, tests and dbt build on an isolated .ci-data/ directory
 ```
 
 Explore the result:

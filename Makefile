@@ -71,7 +71,11 @@ fixture-lake:  ## Minimal lake from the test fixtures (for CI)
 	$(BIN)/worldvision gdelt load-file --feed events tests/fixtures/20261201210000.export.CSV
 	$(BIN)/worldvision gdelt load-file --feed gkg tests/fixtures/20261201210000.gkg.csv
 
-ci: lint test fixture-lake dbt-deps dbt-build  ## Same steps as GitHub Actions
+CI_DATA_DIR := $(CURDIR)/.ci-data
+
+ci:  ## Same steps as GitHub Actions, on an isolated data directory
+	rm -rf $(CI_DATA_DIR)
+	$(MAKE) lint test fixture-lake dbt-deps dbt-build WORLDVISION_DATA_DIR=$(CI_DATA_DIR)
 
 up:  ## Start Postgres + Airflow (UI at http://localhost:8080)
 	mkdir -p orchestration/logs data

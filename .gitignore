@@ -41,3 +41,6 @@ orchestration/logs/*
 *.duckdb
 *.duckdb.wal
 .claude/settings.local.json
+
+# Throwaway data directory used by `make ci`
+.ci-data/
