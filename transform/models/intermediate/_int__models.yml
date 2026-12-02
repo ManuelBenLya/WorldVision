@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: int_fips_to_iso3
+    description: FIPS 10-4 → ISO-3 mapping (GeoNames + manual fixes).
+    columns:
+      - name: fips_code
+        data_tests: [unique, not_null]
+      - name: country_iso3
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_reference__countries')
+                field: country_iso3
+
+  - name: int_gdelt__articles
+    description: One GKG article per URL (latest version).
+    columns:
+      - name: document_url
+        data_tests: [unique, not_null]
+
+  - name: int_map__articles
+    description: Map window articles with their primary event and GKG headline/image.
+    columns:
+      - name: source_url
+        data_tests: [unique, not_null]
+      - name: story_key
+        data_tests: [not_null]
+
+  - name: int_events__categorized
+    description: >
+      fct_events with a category (derived from the CAMEO root code) and a description with
+      leaf → base → root fallback. Shared base for the aggregates and the map.
+    columns:
+      - name: category_key
+        description: Null only for invalid codes (e.g. "---").

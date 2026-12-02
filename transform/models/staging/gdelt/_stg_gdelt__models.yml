@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: stg_gdelt__events
+    description: >
+      Typed and renamed GDELT events. One row per bronze row
+      (reprocessed slots may duplicate; resolved in fct_events).
+    columns:
+      - name: event_id
+        data_tests: [not_null]
+      - name: date_added
+        data_tests: [not_null]
+      - name: event_date
+        description: Event date according to GDELT. May be long before date_added.
+      - name: action_geo_country_fips
+        description: Country where the action happens, as a FIPS 10-4 code.
+
+  - name: stg_gdelt__gkg
+    description: GKG articles with headline, image, tone and source language.
+    columns:
+      - name: document_url
+        data_tests: [not_null]
+      - name: image_url
+        description: Main image (og:image). http(s) URLs only.

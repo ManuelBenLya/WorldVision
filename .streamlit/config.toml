@@ -1,0 +1,9 @@
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+# Neutral accent: data colours (orange/blue/aqua) are reserved for series.
+primaryColor = "#4a5568"

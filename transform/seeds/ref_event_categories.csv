@@ -1,0 +1,21 @@
+event_root_code,category_key,category_name
+01,statements,Public statements
+02,statements,Public statements
+03,diplomacy,Diplomacy
+04,diplomacy,Diplomacy
+05,diplomacy,Diplomacy
+06,material_cooperation,Material cooperation and aid
+07,material_cooperation,Material cooperation and aid
+08,concessions,Concessions
+09,verbal_tension,Verbal tension
+10,verbal_tension,Verbal tension
+11,verbal_tension,Verbal tension
+12,verbal_tension,Verbal tension
+13,threats,Threats
+14,protest,Protests
+15,coercion,Coercion and reduced relations
+16,coercion,Coercion and reduced relations
+17,coercion,Coercion and reduced relations
+18,armed_violence,Armed violence
+19,armed_violence,Armed violence
+20,armed_violence,Armed violence

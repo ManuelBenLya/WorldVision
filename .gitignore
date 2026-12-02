@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Local data (lake + warehouse): never committed
+data/*
+!data/.gitkeep
+
+# dbt
+transform/target/
+transform/dbt_packages/
+transform/logs/
+transform/.user.yml
+/logs/
+
+# Airflow
+orchestration/logs/*
+!orchestration/logs/.gitkeep
+
+# Secrets
+.env
+*.json.key
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+# Cloud credentials and Terraform state (phase 3)
+*credentials*.json
+*service-account*.json
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform/
+
+# Local databases and tool settings
+*.duckdb
+*.duckdb.wal
+.claude/settings.local.json

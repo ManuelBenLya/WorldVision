@@ -1,0 +1,2 @@
+event_code,event_description,note
+106,Demand withdrawal,"In the CAMEO 1.1b3 manual and in GDELT data but missing from CAMEO.eventcodes.txt"

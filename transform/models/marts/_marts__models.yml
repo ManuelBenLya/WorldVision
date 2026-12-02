@@ -1,0 +1,124 @@
+version: 2
+
+models:
+  - name: fct_events
+    description: Deduplicated GDELT events with ISO-3 action country and quality flags.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: date_added
+        data_tests: [not_null]
+      - name: quad_class
+        description: "1 verbal cooperation · 2 material cooperation · 3 verbal conflict · 4 material conflict"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: goldstein_scale
+        description: Theoretical impact of the event type on a country's stability (-10 to +10).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -10
+                max_value: 10
+      - name: event_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_event_type')
+                field: event_code
+              config:
+                severity: warn
+      - name: action_country_iso3
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_iso3
+      - name: is_backdated
+        description: >
+          The event is dated more than `backdated_threshold_days` days before publication.
+          Usually a historical fact mentioned in a current news item.
+
+  - name: dim_country
+    description: Country dimension (ISO-3 key).
+    columns:
+      - name: country_iso3
+        data_tests: [unique, not_null]
+
+  - name: dim_event_type
+    description: CAMEO codes with hierarchy and our own categories.
+    columns:
+      - name: event_code
+        data_tests: [unique, not_null]
+      - name: category_key
+        data_tests: [not_null]
+
+  - name: dim_date
+    description: Calendar 2015-2030.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: agg_country_daily_events
+    description: Daily activity per country (publication day) and event category.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [country_iso3, event_day]
+    columns:
+      - name: country_iso3
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_iso3
+      - name: conflict_share
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: mart_map_stories
+    description: >
+      Map points: one story (syndicated articles grouped) from the last `map_window_days`
+      days, with headline, image, category and importance.
+    columns:
+      - name: story_id
+        data_tests: [unique, not_null]
+      - name: title
+        data_tests: [not_null]
+      - name: importance
+        description: ln(1+sources) + ln(1+articles) + ln(1+outlets).
+        data_tests: [not_null]
+      - name: lat
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: -90, max_value: 90}
+      - name: lon
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: -180, max_value: 180}
+      - name: geo_precision
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["country", "region", "city"]
+
+  - name: mart_map_story_events
+    description: CAMEO events of each map story (detail panel).
+    columns:
+      - name: story_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_map_stories')
+                field: story_id
+      - name: event_id
+        data_tests: [unique, not_null]

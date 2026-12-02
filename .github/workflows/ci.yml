@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      WORLDVISION_DATA_DIR: ${{ github.workspace }}/data
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Unit tests
+        run: pytest
+
+      - name: Minimal lake from fixtures (offline)
+        run: |
+          worldvision gdelt load-file --feed events tests/fixtures/20261201210000.export.CSV
+          worldvision gdelt load-file --feed gkg tests/fixtures/20261201210000.gkg.csv
+
+      - name: dbt build
+        working-directory: transform
+        run: |
+          mkdir -p "$WORLDVISION_DATA_DIR/warehouse"
+          dbt deps --profiles-dir .
+          dbt build --profiles-dir .
+
+      - name: Export serving layer
+        run: worldvision serving export
+
+      - name: Validate Airflow DAGs (syntax)
+        run: python -m py_compile orchestration/dags/*.py

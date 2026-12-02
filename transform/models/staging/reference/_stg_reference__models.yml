@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: stg_reference__countries
+    description: Countries (GeoNames, CC BY 4.0) with ISO-2, ISO-3 and FIPS 10-4 codes.
+    columns:
+      - name: country_iso3
+        data_tests: [unique, not_null]
+      - name: country_iso2
+        data_tests: [unique, not_null]
+      - name: continent_code
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["AF", "AN", "AS", "EU", "NA", "OC", "SA"]
+
+  - name: stg_reference__cameo_event_codes
+    description: CAMEO event codes (all levels) published by GDELT.
+    columns:
+      - name: event_code
+        data_tests: [unique, not_null]

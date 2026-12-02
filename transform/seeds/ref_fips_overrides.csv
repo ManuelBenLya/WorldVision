@@ -1,0 +1,11 @@
+fips,iso3,note
+GZ,PSE,Gaza Strip: GDELT uses FIPS GZ; GeoNames only maps WE (West Bank) to PSE
+RB,SRB,Serbia: GDELT uses the old FIPS RB; GeoNames uses RI
+WQ,UMI,Wake Island (US Minor Outlying Islands)
+HQ,UMI,Howland Island (US Minor Outlying Islands)
+JQ,UMI,Johnston Atoll (US Minor Outlying Islands)
+LQ,UMI,Palmyra Atoll (US Minor Outlying Islands)
+BQ,UMI,Navassa Island (US Minor Outlying Islands)
+JN,SJM,Jan Mayen (Svalbard and Jan Mayen)
+EU,ATF,Europa Island (Scattered Islands / French Southern Territories)
+KQ,UMI,Kingman Reef (US Minor Outlying Islands)

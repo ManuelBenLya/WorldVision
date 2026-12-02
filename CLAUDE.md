@@ -1,0 +1,63 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+WorldVision: a portfolio Data Engineering project, an observatory of world events built on GDELT 2.0. The flagship product (Phase 2) is a per-country instability index. The project grows in phases (see the README roadmap): local batch → GCP/BigQuery → streaming → NLP/RAG. Don't start a phase until the previous one is deployed and documented.
+
+Everything in the repo is written in **English**: code identifiers (following standard Python/SQL/dbt naming), comments, docs, ADRs and user-facing strings.
+
+## Commands
+
+The environment is a plain venv at `.venv` (pip, not uv). The Makefile exports `WORLDVISION_DATA_DIR=$(CURDIR)/data`. **dbt fails without `WORLDVISION_DATA_DIR` set to an absolute path**, so when running dbt directly, `export WORLDVISION_DATA_DIR=$PWD/data` first.
+
+```bash
+make setup                      # venv + pip install -e ".[dev]" + dbt deps
+make lint / make fmt            # ruff check + ruff format
+make test                       # pytest (tests/ only, no network: HTTP mocked with `responses`)
+.venv/bin/pytest tests/test_gdelt_ingest.py::test_ingest_slot_verifies_md5   # single test
+make backfill DAYS=2            # GDELT events into data/lake (worldvision gdelt backfill --feed events)
+make backfill-gkg GKG_DAYS=7    # GKG (headlines/images); ~670 MB/day download, only needed for the map window
+make latest                     # latest 15-min slot of both feeds (MD5-verified)
+make dbt-build                  # dbt build into data/warehouse/worldvision.duckdb, then `worldvision serving export`
+make app                        # Streamlit (map + dashboard) on :8501, reads only data/serving/
+make ci                         # what GitHub Actions runs: lint, test, fixture lake, dbt build
+make up / make down             # Postgres (pgvector, host port 5433) + Airflow 3.4 (UI on 127.0.0.1:8080, no login)
+make seeds-refresh              # regenerate ref_countries.csv / ref_cameo_event_codes.csv from GeoNames + GDELT
+```
+
+dbt on a single model: `.venv/bin/dbt build --project-dir transform --profiles-dir transform -s fct_events+`.
+To reproduce CI without touching real data, point `WORLDVISION_DATA_DIR` at a temp dir, then `make fixture-lake` (events + GKG fixtures), `dbt build`, `worldvision serving export`. `tests/test_app.py` does exactly this end to end (it needs dbt in the venv; it's slow, ~15 s) and then renders both Streamlit pages with `AppTest`.
+
+## Architecture
+
+Data flow: `ingestion/` (Python) → `data/lake/bronze/<feed>/date=YYYY-MM-DD/<YYYYMMDDHHMMSS>.parquet` → dbt on DuckDB reads the Parquet directly via `external_location` in `transform/models/staging/gdelt/_gdelt__sources.yml` → staging (views) → intermediate (views) → marts (tables) → `serving/export.py` writes atomic Parquet snapshots + `_manifest.json` to `data/serving/` → `app/` (Streamlit). Airflow (`orchestration/dags/gdelt_events.py`) runs every 15 min: ingest events ∥ ingest GKG → `dbt build` → export.
+
+- **Feeds**: `ingestion/gdelt/core.py` is the generic engine (slots, download, MD5, atomic idempotent writes). Each GDELT file type is a `Feed(name, suffix, parse)`: `events.py` (`EVENTS`, 61 cols) and `gkg.py` (`GKG`, projected to 11 of 27 cols at ingest: GCAM is 70% of the volume). A new GDELT file type (e.g. the `*.translation.*` non-English feeds) is just a new `Feed`.
+- **The app never touches DuckDB** (single writer): it reads `data/serving/*.parquet`. The cache key is the file mtime, and a fragment polls `_manifest.json` every 60 s to rerun the page when new data lands. Adding a table to the app means adding it to `SERVING_TABLES` in `serving/export.py`.
+- **Map unit = a news story, not a CAMEO event.** `int_map__articles` (one row per article in the `map_window_days` window, anchored on the latest `date_added`, not on wall-clock time) → `mart_map_stories` groups syndicated articles by normalized headline (`story_key`). `mart_map_story_events` holds the events behind each story for the detail panel. Events and GKG join on `SOURCEURL = DocumentIdentifier`.
+
+Invariants that span several files (break them and things fail in non-obvious ways):
+
+- **Bronze is all strings.** `ingestion/gdelt/events.py::parse_export` reads all 61 GDELT columns (names in `ingestion/gdelt/schema.py`) as `pa.string()` and adds the lineage columns `_source_file`, `_slot_ts` and `_ingested_at`. Typing happens only in `stg_gdelt__events.sql` with `try_cast`. The singular test `assert_gdelt_casts_succeed` measures cast failures. Don't add typing to the ingestion.
+- **Idempotency by path.** One Parquet per slot, at a deterministic path, written atomically (tmp + `os.replace`). Re-ingesting overwrites; ingestion skips existing files unless `--overwrite`.
+- **`fct_events` is incremental on `ingested_at`**, not on the event date, so out-of-order backfills get picked up. It uses delete+insert on `event_id` with a lookback var. Changing anything it joins (e.g. the FIPS mapping or the seeds) requires `dbt build --full-refresh -s fct_events+`.
+- **The GKG source is read without `hive_partitioning`**: the `date=` partition column clashes with GKG's own `DATE` column (DuckDB identifiers are case-insensitive), and the bare `DATE` keyword needs quoting (`'"DATE"'`).
+- **GDELT geo country codes are FIPS 10-4, not ISO.** `int_fips_to_iso3` maps them (GeoNames + `seeds/ref_fips_overrides.csv` with priority). Non-country codes (oceans) go in `seeds/ref_fips_non_country.csv`. `assert_action_fips_mapped` warns when a new unmapped FIPS shows up: fix it by adding a seed row, not with SQL.
+- **Generated vs. manual seeds.** `ref_countries.csv` and `ref_cameo_event_codes.csv` are overwritten by `make seeds-refresh`. Manual fixes live in separate seeds (`ref_cameo_event_codes_extra.csv`, `ref_fips_*`) that get unioned in staging. Never hand-edit the generated ones.
+- **The "NA" literal** (Namibia ISO-2, North America continent) is loaded as NULL by the dbt seed loader. It is reconstructed in `stg_reference__countries` and guarded by `assert_namibia_iso2_preserved`.
+- **Engine-specific SQL goes in dispatch macros** (`transform/macros/gdelt_parsing.sql`, `default__` = DuckDB), so the Phase 3 BigQuery target only needs `bigquery__` implementations. `generate_schema_name` produces plain schemas (`staging`, `intermediate`, `marts`, `reference`).
+- **The 15-min slot names run ahead of the clock**, and missing slots return 404 (status `missing`, not an error). The DAG ingests an overlapping window (−1 h / +30 min) and relies on skip-existing to self-heal.
+- **DuckDB allows a single writer.** The DAG has `max_active_runs=1`. Don't run dbt locally while Airflow is writing. DuckDB/dbt versions are pinned in `orchestration/Dockerfile` (dbt lives in an isolated venv at `/home/airflow/dbt-venv`) so the file format matches the local `.venv`. Bump them together.
+- **Code is mounted into the Airflow containers** (`ingestion/`, `serving/`, `transform/`, `data/` → `/opt/worldvision/...`, with `PYTHONPATH=/opt/worldvision`). Python/DAG changes don't need an image rebuild; dependency changes do (`orchestration/requirements-airflow.txt`).
+
+## App (`app/`)
+
+Entry point `app/streamlit_app.py` (`st.navigation`). Pages live in `app/views/` (not `pages/`: that folder name triggers Streamlit's legacy multipage mode, which conflicts with `st.navigation`) and import `app/common.py` as a top-level `common` module (Streamlit puts `app/` on `sys.path`). Map: pydeck `ScatterplotLayer` with `on_select="rerun"`; stories sharing a coordinate get a deterministic spiral offset so each one stays clickable. Chart colours come from `common.GROUPS`: a palette validated with the dataviz skill's `validate_palette.js --pairs all`. A map compares every colour against every other, which caps it at **3 categorical colours** (conflict / protest / cooperation) plus gray, so don't add a 4th hue. Text fields read from Parquet arrive as `NaN` floats when null: normalize them before using them as strings (see `clean()` in `views/live_map.py`). DuckDB `sum()` over integers returns HUGEINT, which arrives in pandas as `Decimal`: cast serving-mart sums to `bigint` (guarded by the test `assert_serving_marts_no_hugeint`). Never prefix a `st.cache_data` argument with `_` if it must be part of the cache key. Phase 4 plan: move the live map to FastAPI + MapLibre GL, reusing `mart_map_stories`.
+
+## Conventions
+
+- Record real data problems found during profiling in `docs/data-quality.md` (problem / how detected / impact / fix), and architectural decisions as ADRs in `docs/adr/`.
+- dbt tests use the dbt ≥1.10 syntax (`data_tests:` with `arguments:`). The only package is `dbt_utils`.
+- DuckDB 2.x: relations no longer have `fetchone()`. Use `.fetchall()`.

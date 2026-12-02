@@ -1,0 +1,63 @@
+name: worldvision
+version: "0.1.0"
+profile: worldvision
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Events dated (SQLDATE) long before publication: GDELT sometimes codes historical facts
+  # mentioned in current news. See docs/data-quality.md
+  backdated_threshold_days: 30
+  # Safety lookback window for the fct_events incremental load (hours).
+  incremental_lookback_hours: 2
+  # Map window (days back from the latest data point, not from "now").
+  map_window_days: 7
+
+models:
+  worldvision:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  worldvision:
+    +schema: reference
+    ref_countries:
+      +column_types:
+        iso2: varchar
+        iso3: varchar
+        iso_numeric: varchar
+        fips: varchar
+        country_name: varchar
+        capital: varchar
+        area_km2: double
+        population: bigint
+        continent_code: varchar
+    ref_cameo_event_codes:
+      +column_types:
+        event_code: varchar
+        event_description: varchar
+    ref_cameo_event_codes_extra:
+      +column_types:
+        event_code: varchar
+    ref_event_categories:
+      +column_types:
+        event_root_code: varchar
+    ref_fips_overrides:
+      +column_types:
+        fips: varchar
+        iso3: varchar
+    ref_fips_non_country:
+      +column_types:
+        fips: varchar

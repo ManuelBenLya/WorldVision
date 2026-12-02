@@ -1,0 +1,103 @@
+"""Pipeline CLI: ``worldvision --help``."""
+
+from __future__ import annotations
+
+import json
+import logging
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from ingestion.gdelt import core
+from ingestion.gdelt.events import EVENTS
+from ingestion.gdelt.gkg import GKG
+from ingestion.reference import refresh_seeds
+from ingestion.settings import get_settings
+
+app = typer.Typer(help="WorldVision: data pipeline on world events.")
+gdelt_app = typer.Typer(help="GDELT 2.0 ingestion (Events and GKG).")
+ref_app = typer.Typer(help="Reference data (dbt seeds).")
+serving_app = typer.Typer(help="Serving layer for the dashboard.")
+app.add_typer(gdelt_app, name="gdelt")
+app.add_typer(ref_app, name="reference")
+app.add_typer(serving_app, name="serving")
+
+SEEDS_DIR = Path(__file__).resolve().parent.parent / "transform" / "seeds"
+
+
+class FeedName(StrEnum):
+    events = "events"
+    gkg = "gkg"
+
+
+FEEDS = {FeedName.events: EVENTS, FeedName.gkg: GKG}
+FeedOption = Annotated[FeedName, typer.Option("--feed", "-f", help="GDELT file type.")]
+
+
+@app.callback()
+def _main(verbose: Annotated[bool, typer.Option("--verbose", "-v")] = False) -> None:
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s | %(message)s",
+    )
+
+
+def _echo(payload: dict) -> None:
+    typer.echo(json.dumps(payload, default=str, ensure_ascii=False))
+
+
+@gdelt_app.command("latest")
+def gdelt_latest(feed: FeedOption = FeedName.events, overwrite: bool = False) -> None:
+    """Ingest the latest slot announced in lastupdate.txt (MD5-verified)."""
+    r = core.ingest_latest(FEEDS[feed], get_settings(), overwrite=overwrite)
+    _echo({"feed": r.feed, "slot": r.slot, "status": r.status, "rows": r.rows})
+
+
+@gdelt_app.command("backfill")
+def gdelt_backfill(
+    feed: FeedOption = FeedName.events,
+    days: Annotated[float | None, typer.Option(help="Days back from now.")] = None,
+    start: Annotated[datetime | None, typer.Option(help="Start (UTC), e.g. 2026-11-01")] = None,
+    end: Annotated[datetime | None, typer.Option(help="Exclusive end (UTC). Default: now.")] = None,
+    overwrite: bool = False,
+) -> None:
+    """Backfill a time range. Idempotent: skips existing slots unless --overwrite."""
+    end_ts = core.to_utc(end) if end else datetime.now(UTC)
+    if start:
+        start_ts = core.to_utc(start)
+    elif days:
+        start_ts = end_ts - timedelta(days=days)
+    else:
+        raise typer.BadParameter("Pass --days or --start")
+    results = core.ingest_slots(
+        FEEDS[feed], core.iter_slots(start_ts, end_ts), get_settings(), overwrite=overwrite
+    )
+    _echo({"feed": feed.value, "start": start_ts, "end": end_ts, **core.summarize(results)})
+
+
+@gdelt_app.command("load-file")
+def gdelt_load_file(path: Path, feed: FeedOption = FeedName.events) -> None:
+    """Load a local file (ZIP or CSV) into bronze. Used by tests and CI."""
+    r = core.ingest_file(FEEDS[feed], path, get_settings())
+    _echo({"feed": r.feed, "slot": r.slot, "rows": r.rows, "invalid_rows": r.invalid_rows})
+
+
+@ref_app.command("refresh")
+def reference_refresh(seeds_dir: Path = SEEDS_DIR) -> None:
+    """Download GeoNames and CAMEO and regenerate the reference seeds."""
+    _echo(refresh_seeds(seeds_dir))
+
+
+@serving_app.command("export")
+def serving_export() -> None:
+    """Export the marts used by the dashboard to data/serving/*.parquet."""
+    from serving.export import export_marts
+
+    _echo(export_marts(get_settings()))
+
+
+if __name__ == "__main__":
+    app()

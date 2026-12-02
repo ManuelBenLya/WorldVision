@@ -1,0 +1,51 @@
+version: 2
+
+sources:
+  - name: gdelt
+    description: >
+      GDELT 2.0 bronze layer: Parquet written by `ingestion/gdelt/events.py`,
+      one file per 15-minute slot, every column as text.
+    tables:
+      - name: events
+        description: GDELT 2.0 events export (61 original columns + lineage).
+        config:
+          external_location: >-
+            read_parquet('{{ env_var("WORLDVISION_DATA_DIR") }}/lake/bronze/gdelt_events/*/*.parquet',
+            hive_partitioning = true, union_by_name = true)
+          loaded_at_field: _slot_ts
+          freshness:
+            warn_after: {count: 2, period: hour}
+            error_after: {count: 12, period: hour}
+        columns:
+          - name: GLOBALEVENTID
+            description: Global event identifier.
+          - name: DATEADDED
+            description: UTC time GDELT added the event, formatted YYYYMMDDHHMMSS.
+          - name: _source_file
+            description: GDELT file the row comes from (lineage).
+          - name: _slot_ts
+            description: 15-minute slot the file belongs to.
+          - name: _ingested_at
+            description: When our ingestion wrote the Parquet. Basis of the incremental load.
+
+      - name: gkg
+        description: >
+          GDELT 2.1 Global Knowledge Graph: one row per article. Projected at ingestion
+          (no GCAM or themes) to cut ~90% of the volume. See ingestion/gdelt/gkg.py.
+          No hive_partitioning: the `date` partition column would clash with GKG's DATE
+          column (DuckDB identifiers are case-insensitive).
+        config:
+          external_location: >-
+            read_parquet('{{ env_var("WORLDVISION_DATA_DIR") }}/lake/bronze/gdelt_gkg/*/*.parquet',
+            hive_partitioning = false, union_by_name = true)
+          loaded_at_field: _slot_ts
+          freshness:
+            warn_after: {count: 2, period: hour}
+            error_after: {count: 12, period: hour}
+        columns:
+          - name: DocumentIdentifier
+            description: Article URL. Join key with events.SOURCEURL.
+          - name: SharingImage
+            description: Main article image (og:image).
+          - name: Extras
+            description: Pseudo-XML block with <PAGE_TITLE>, <PAGE_AUTHORS>, <PAGE_LINKS>…

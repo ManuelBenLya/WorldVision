@@ -1,0 +1,6 @@
+# Dependencies of ingestion/ and serving/ in the Airflow process (dbt has its own venv).
+pyarrow>=18
+pydantic-settings>=2.6
+requests>=2.32
+# Same version as the dbt venv: the DuckDB file format must match.
+duckdb==2.0.1
