@@ -59,7 +59,9 @@ Both terms are percentile ranks across countries on the same day, so heavily ske
 distributions do not dominate:
 
 - L<sub>lethal</sub> = percent_rank of ln(1 + 100,000 · F<sub>365</sub> / pop), where
-  F<sub>365</sub> counts fatalities over the 365 days ending *d*.
+  F<sub>365</sub> counts fatalities over the 365 days ending *d*. Countries with
+  F<sub>365</sub> < 25 (`lethality_min_fatalities`, the UCDP conflict threshold) rank as if
+  they had none, so L<sub>lethal</sub> = 0.
 - L<sub>frag</sub> = percent_rank of −PV.
 
 `baseline_risk` = 100 · (0.6 · L<sub>lethal</sub> + 0.4 · L<sub>frag</sub>). If one term is
@@ -78,8 +80,9 @@ missing, the weights are renormalized over the available one and the row is flag
 
 `instability_score` is null unless both `escalation_score` and `baseline_risk` exist.
 
-**Interim state.** Until the UCDP connector lands, `baseline_risk` is L<sub>frag</sub> alone
-and `has_lethality` is false. WGI uses the latest year not after the day even if it was
+`has_lethality` is false only when there is no UCDP data or no population. A country with
+no UCDP events has *F* = 0, a known zero. Since percentile ranks ignore monotonic
+transforms, ranking *F / pop* is the same as ranking the logarithm. WGI uses the latest year not after the day even if it was
 published later, a small look-ahead to keep in mind in the backtest.
 
 ## Parameters (defaults)
@@ -94,6 +97,7 @@ published later, a small look-ahead to keep in mind in the backtest.
 | `sentiment_sigma_floor` | 0.25 | Absolute floor for Goldstein/tone σ |
 | Escalation weights | 0.45 / 0.30 / 0.25 | Conflict / protest / sentiment |
 | Baseline-risk weights | 0.6 / 0.4 | Lethal violence / fragility |
+| `lethality_min_fatalities` | 25 | Deaths in 365 days below which lethality is zero |
 | Instability weights | 0.5 / 0.5 | Escalation / baseline risk |
 
 ## Validation protocol
@@ -127,6 +131,8 @@ below even when they are poor.
 - CAMEO coding is automatic and noisy. Crime coded as "fight" (#9) is mitigated by
   comparing each country with itself, not solved.
 - UCDP covers organized violence only and lags by about a month.
+- Most countries have no UCDP events, so crossing the 25-death threshold is a step: the
+  country jumps above all of those in the L<sub>lethal</sub> ranking.
 - WGI is annual and revised retroactively.
 - The weights are judgement-based.
 - The index describes the present. It is **not a forecast**.

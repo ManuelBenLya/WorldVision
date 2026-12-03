@@ -112,6 +112,14 @@ deferred to v2.
 Window and date logic whose syntax differs between engines goes into dispatch macros, as
 in Phase 1, so the Phase 3 BigQuery target only needs `bigquery__` implementations.
 
+### Amendment (2026-12-03): public download files instead of the API
+
+The token had not arrived, and it only gates the API: the same releases are public files at
+`ucdp.uu.se/downloads`. `ingestion/ucdp.py` downloads those, finding the newest versions on
+that page, so new monthly releases need no code change. The risk is that the page or the
+file names change; the connector then fails loudly. The API can replace it later without
+touching the models.
+
 ## Consequences
 
 - ✅ Answers the business question with a score that is comparable across countries

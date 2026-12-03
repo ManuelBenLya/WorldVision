@@ -26,6 +26,8 @@ events; later extended to 90 days of events and 7 days of GKG.
 | 18 | A one-year backfill made the scheduled `dbt build` **exhaust RAM and swap**: DuckDB had no memory limit | The scheduler container died with exit 137; `systemd-oomd` in the system journal | The run restarted in a loop and the whole machine slowed down | DuckDB `memory_limit` (4 GB) in `profiles.yml`, a memory cap on the scheduler, and bulk loads run with the DAG stopped |
 | 19 | `int_country_daily_signals` **failed on every incremental run**: its `ref` inside `is_incremental()` was not inferred | First scheduled build after the model was created | The index stopped updating | `depends_on` hint; the end-to-end test now runs `dbt build` twice |
 | 20 | Quality tests on staging **scanned the whole year** of Parquet every 15 min, concurrently | `dbt` killed at the 9 GB container cap (kernel cgroup OOM) | Runs failed and retried | Tests limited to `quality_lookback_days`, one dbt thread. Peak in the container went from over 9 GB to 5.7 GB |
+| 21 | About a third of 2026 candidate fatalities carry a **provisional code status** ("Check …") | Profiling `code_status` in the quarterly release (36% of deaths) | Dropping them would hide large events; keeping them includes unconfirmed coding | Kept; the final release replaces them. To revisit in the sensitivity analysis |
+| 22 | Some UCDP events **span weeks or months** and hold many deaths | Profiling `date_prec` 4 and 5 (about half of the deaths in the quarterly release) | Assigning them to `date_start` distorts monthly figures; 12-month totals are barely affected | **Open:** handle in the monthly validation |
 
 ## Lesson on incremental models
 

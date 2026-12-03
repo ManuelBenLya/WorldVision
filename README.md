@@ -125,3 +125,5 @@ tests/              pytest + fixtures
 - Map images are **not stored**: they load from the original outlet publishing the story.
 - [GeoNames](https://www.geonames.org/) (CC BY 4.0): ISO / FIPS country codes.
 - CAMEO codes published by GDELT.
+- [UCDP](https://ucdp.uu.se/) Georeferenced Event Dataset, final and candidate (CC BY 4.0).
+- [World Bank](https://data.worldbank.org/) indicators (CC BY 4.0).
