@@ -52,3 +52,16 @@ jobs:
 
       - name: Validate Airflow DAGs (syntax)
         run: python -m py_compile orchestration/dags/*.py
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.9
+          terraform_wrapper: false
+
+      - name: Terraform fmt and validate (no AWS credentials)
+        run: make tf-check
