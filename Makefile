@@ -13,7 +13,7 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 .NOTPARALLEL:
 
 .PHONY: help setup lint fmt test backfill backfill-gkg latest seeds-refresh dbt-deps dbt-build \
-        serving dbt-docs app fixture-lake ci up down logs clean
+        serving validate dbt-docs app fixture-lake ci up down logs clean
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -59,6 +59,9 @@ dbt-build:  ## dbt seed + run + test, then export the serving layer
 
 serving:  ## Export dashboard marts to data/serving/*.parquet
 	$(BIN)/worldvision serving export
+
+validate:  ## Backtest the instability index against UCDP (needs a built warehouse)
+	$(BIN)/python -m validation.backtest
 
 dbt-docs:  ## Generate and serve dbt docs
 	$(DBT) docs generate $(DBT_ARGS)
