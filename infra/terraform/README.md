@@ -1,0 +1,71 @@
+# Infrastructure (Terraform)
+
+Everything WorldVision runs on AWS is declared here ([ADR-0006](../../docs/adr/0006-aws-serverless-lakehouse.md)).
+Terraform compares these files with what exists in the account and creates, changes or
+deletes resources until both match. Nothing is created by hand in the console.
+
+## Layout
+
+| Directory | What it creates | State |
+|---|---|---|
+| `bootstrap/` | The S3 bucket that stores Terraform state | Local file, git-ignored |
+| `platform/` | Lake and Athena results buckets, Glue databases, Athena workgroup, budget and alerts | In the bootstrap bucket |
+| `modules/private-bucket/` | Reusable private bucket: no public access, SSE-S3, HTTPS only | — |
+
+Terraform keeps a **state file** recording which real resource each block created. The
+platform state lives in S3, versioned and locked with a lock file, so it survives the
+laptop and two runs cannot overlap. Bootstrap keeps its state locally because it creates
+that very bucket.
+
+## First-time setup
+
+Prerequisites: Terraform 1.11 or later, and an AWS CLI profile named `worldvision` for an
+IAM user (never the root user). The Makefile sets `AWS_PROFILE=worldvision` on every
+command, and the provider refuses to run against any account other than `account_id`.
+
+1. Copy `bootstrap/terraform.tfvars.example` and `platform/terraform.tfvars.example` to
+   `terraform.tfvars` in the same directories and fill them in. They are git-ignored:
+   the account number and the alert email stay out of the repository.
+2. `make tf-bootstrap`: creates the state bucket. Terraform shows the plan and asks for
+   `yes`.
+3. `make tf-init`: writes `platform/backend.hcl` (git-ignored) and connects the platform
+   stack to the state bucket.
+4. `make tf-plan`, read the plan, then `make tf-apply`.
+5. Accept the "AWS Notification - Subscription Confirmation" email, or pipeline alarms
+   will not reach you. Budget alerts are sent directly and need no confirmation.
+
+## Day to day
+
+```bash
+make tf-plan     # what would change, saved to platform/tfplan
+make tf-apply    # apply exactly that saved plan
+make tf-check    # fmt + validate, no credentials needed (what CI runs)
+```
+
+Read every plan before applying it: `+` creates, `~` changes in place, `-/+` replaces
+(deletes and recreates), `-` deletes. Watch for unexpected replacements of buckets.
+
+If something is changed by hand in the console, the next plan shows it as drift and
+offers to undo it. Make the change in code instead.
+
+## Cost guardrails
+
+- Budget of $5 a month, measured **before credits** (credits would hide all spend on the
+  free plan), with email alerts at 50 %, 80 % and 100 % of actual spend and at 100 % of
+  the forecast.
+- The Athena workgroup enforces its settings and cancels any query scanning more than
+  `athena_bytes_scanned_cutoff_gb` (5 GiB, at most $0.025).
+- Athena query results expire after 7 days, old state versions after 90.
+- No KMS customer keys, NAT gateways, Secrets Manager secrets or Glue crawlers.
+
+## Tearing everything down
+
+The free plan ends around 2027-04-08 (ADR-0006). To remove every resource:
+
+1. In `platform/terraform.tfvars` set `lake_force_destroy = true`, then `make tf-plan` and
+   `make tf-apply` (the lake bucket can then be deleted with its data).
+2. `AWS_PROFILE=worldvision terraform -chdir=infra/terraform/platform destroy`
+3. Empty the state bucket (it keeps old versions), then
+   `AWS_PROFILE=worldvision terraform -chdir=infra/terraform/bootstrap destroy`.
+
+The lake can be rebuilt from the GDELT, World Bank and UCDP archives.

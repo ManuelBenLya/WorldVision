@@ -13,7 +13,8 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 .NOTPARALLEL:
 
 .PHONY: help setup lint fmt test backfill backfill-gkg latest sources seeds-refresh dbt-deps dbt-build \
-        serving validate dbt-docs app fixture-lake ci up down logs clean
+        serving validate dbt-docs app fixture-lake ci up down logs clean \
+        tf-bootstrap tf-init tf-plan tf-apply tf-check
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -98,3 +99,30 @@ logs:
 
 clean:  ## Delete dbt artifacts (data untouched)
 	rm -rf transform/target transform/dbt_packages transform/logs
+
+# --- AWS (phase 3, ADR-0006). Always the worldvision profile, never the default one. ---
+TF          := terraform
+TF_DIR      := infra/terraform
+AWS_PROFILE ?= worldvision
+TF_ENV      := AWS_PROFILE=$(AWS_PROFILE)
+
+tf-bootstrap:  ## Create the Terraform state bucket (once; asks before applying)
+	$(TF_ENV) $(TF) -chdir=$(TF_DIR)/bootstrap init -input=false
+	$(TF_ENV) $(TF) -chdir=$(TF_DIR)/bootstrap apply
+
+tf-init:  ## Connect the platform stack to the state bucket and install providers
+	$(TF_ENV) $(TF) -chdir=$(TF_DIR)/bootstrap output -raw backend_config > $(TF_DIR)/platform/backend.hcl
+	$(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform init -input=false -backend-config=backend.hcl
+
+tf-plan:  ## Show what tf-apply would change in AWS, and save that plan
+	$(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform plan -out=tfplan
+
+tf-apply:  ## Apply exactly the plan saved by tf-plan
+	$(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform apply tfplan
+
+tf-check:  ## Terraform fmt + validate, without AWS credentials (CI)
+	$(TF) fmt -check -recursive $(TF_DIR)
+	for stack in bootstrap platform; do \
+	  $(TF) -chdir=$(TF_DIR)/$$stack init -backend=false -input=false > /dev/null && \
+	  $(TF) -chdir=$(TF_DIR)/$$stack validate || exit 1; \
+	done

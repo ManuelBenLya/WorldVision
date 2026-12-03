@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+account_id  = "123456789012"
+alert_email = "you@example.com"
+
+# Optional overrides (defaults in variables.tf)
+# monthly_budget_usd             = 5
+# athena_bytes_scanned_cutoff_gb = 5

@@ -27,6 +27,8 @@ make up / make down             # Postgres (pgvector, host port 5433) + Airflow 
 make sources                    # World Bank indicators + UCDP releases into bronze (dbt build needs both)
 make validate                   # backtest the index against UCDP (reads the warehouse)
 make seeds-refresh              # regenerate ref_countries.csv / ref_cameo_event_codes.csv from GeoNames + GDELT
+make tf-check                   # terraform fmt + validate of infra/terraform (no AWS credentials)
+make tf-plan / make tf-apply    # AWS changes, always with AWS_PROFILE=worldvision (see infra/terraform/README.md)
 ```
 
 dbt on a single model: `.venv/bin/dbt build --project-dir transform --profiles-dir transform -s fct_events+`.

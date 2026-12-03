@@ -36,6 +36,11 @@ orchestration/logs/*
 *.tfstate.*
 *.tfvars
 .terraform/
+.terraform.tfstate.lock.info
+tfplan
+crash.log
+# Backend settings name the state bucket, which contains the account number
+infra/terraform/**/backend.hcl
 
 # Local databases and tool settings
 *.duckdb
