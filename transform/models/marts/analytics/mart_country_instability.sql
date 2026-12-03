@@ -2,8 +2,7 @@
     Country instability index. Grain: country × day, each row summarizing the 7 days that
     end on that day. Formulas and parameters: docs/index-methodology.md.
 
-    v1 without UCDP yet: baseline_risk uses structural fragility only and
-    has_lethality is false.
+    baseline_risk combines lethal violence (UCDP) and structural fragility (World Bank).
 -#}
 
 {%- set n_windows = var('baseline_windows') %}
@@ -190,8 +189,95 @@ fragility as (
         date_day,
         political_stability,
         100 * percent_rank() over (partition by date_day order by -political_stability)
-                                                 as baseline_risk
+                                                 as fragility_rank
     from stability
+
+),
+
+-- Without any UCDP data, lethality is unknown. With it, a country with no events has zero.
+fatalities as (
+
+    select
+        s.country_iso3,
+        s.date_day,
+        cast(coalesce(sum(u.fatalities), 0) as bigint) as fatalities_365d
+    from spine as s
+    left join {{ ref('int_ucdp__country_daily_fatalities') }} as u
+        on s.country_iso3 = u.country_iso3
+       and u.event_day <= s.date_day
+       and u.event_day > {{ dbt.dateadd('day', -365, 's.date_day') }}
+    where exists (select 1 from {{ ref('stg_ucdp__events') }})
+    group by s.country_iso3, s.date_day
+
+),
+
+-- Latest World Bank population not after the day's year; GeoNames as fallback.
+population as (
+
+    select
+        s.country_iso3,
+        s.date_day,
+        coalesce(i.value, c.population)          as population
+    from spine as s
+    left join {{ ref('stg_worldbank__indicators') }} as i
+        on s.country_iso3 = i.country_iso3
+       and i.indicator_id = 'SP.POP.TOTL'
+       and i.year <= extract(year from s.date_day)
+    left join {{ ref('dim_country') }} as c
+        on s.country_iso3 = c.country_iso3
+    qualify row_number() over (
+        partition by s.country_iso3, s.date_day order by i.year desc nulls last
+    ) = 1
+
+),
+
+lethality as (
+
+    select
+        f.country_iso3,
+        f.date_day,
+        f.fatalities_365d,
+        100000.0 * f.fatalities_365d / p.population    as fatalities_per_100k,
+        100 * percent_rank() over (
+            partition by f.date_day
+            -- Below the threshold a country ranks like one with no deaths: otherwise, with
+            -- most countries at zero, a handful of deaths ranks above two thirds of them.
+            order by case
+                when f.fatalities_365d >= {{ var('lethality_min_fatalities') }}
+                    then f.fatalities_365d / p.population
+                else 0
+            end
+        )                                              as lethality_rank
+    from fatalities as f
+    inner join population as p
+        on f.country_iso3 = p.country_iso3 and f.date_day = p.date_day
+    where p.population > 0
+
+),
+
+-- Weights are renormalized over the terms available.
+risk as (
+
+    select
+        s.country_iso3,
+        s.date_day,
+        f.political_stability,
+        l.fatalities_365d,
+        l.fatalities_per_100k,
+        l.lethality_rank is not null             as has_lethality,
+        (
+            {{ var('weight_lethality') }} * coalesce(l.lethality_rank, 0)
+            + (1 - {{ var('weight_lethality') }}) * coalesce(f.fragility_rank, 0)
+        ) / nullif(
+            case when l.lethality_rank is null then 0 else {{ var('weight_lethality') }} end
+            + case when f.fragility_rank is null then 0 else 1 - {{ var('weight_lethality') }} end,
+            0
+        )                                        as baseline_risk
+    from spine as s
+    left join fragility as f
+        on s.country_iso3 = f.country_iso3 and s.date_day = f.date_day
+    left join lethality as l
+        on s.country_iso3 = l.country_iso3 and s.date_day = l.date_day
 
 ),
 
@@ -199,13 +285,16 @@ scored as (
 
     select
         e.*,
-        f.political_stability,
-        f.baseline_risk,
+        r.political_stability,
+        r.fatalities_365d,
+        r.fatalities_per_100k,
+        r.has_lethality,
+        r.baseline_risk,
         {{ var('weight_escalation') }} * e.escalation_score
-        + (1 - {{ var('weight_escalation') }}) * f.baseline_risk as instability_score
+        + (1 - {{ var('weight_escalation') }}) * r.baseline_risk as instability_score
     from escalation as e
-    left join fragility as f
-        on e.country_iso3 = f.country_iso3 and e.date_day = f.date_day
+    left join risk as r
+        on e.country_iso3 = r.country_iso3 and e.date_day = r.date_day
 
 )
 
@@ -224,8 +313,10 @@ select
     sentiment_pillar,
     escalation_score,
     political_stability,
+    fatalities_365d,
+    fatalities_per_100k,
     baseline_risk,
-    false                                        as has_lethality,
+    has_lethality,
     instability_score,
     instability_score - lag(instability_score, 7) over (
         partition by country_iso3 order by date_day

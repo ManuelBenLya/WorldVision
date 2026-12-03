@@ -31,6 +31,8 @@ vars:
   weight_protest: 0.30
   weight_sentiment: 0.25
   weight_escalation: 0.5        # instability = escalation vs baseline risk
+  weight_lethality: 0.6         # baseline risk = lethal violence vs fragility
+  lethality_min_fatalities: 25  # fewer deaths in 365 days rank as none
 
 models:
   worldvision:
@@ -68,6 +70,10 @@ seeds:
     ref_event_categories:
       +column_types:
         event_root_code: varchar
+    ref_gw_to_iso3:
+      +column_types:
+        gw_code: integer
+        country_iso3: varchar
     ref_fips_overrides:
       +column_types:
         fips: varchar

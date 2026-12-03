@@ -42,8 +42,9 @@ ranked = latest.dropna(subset=["escalation_score"]).sort_values("escalation_scor
 st.title("📈 Instability index")
 st.caption(freshness_caption())
 st.info(
-    "Provisional (v1): not yet validated against UCDP, and baseline risk only reflects "
-    "World Bank political stability. It describes the past 7 days; it is not a forecast."
+    "Provisional (v1): not yet validated. It describes the past 7 days; it is not a "
+    "forecast. Baseline risk combines UCDP fatalities (about a month behind) and World Bank "
+    "political stability. Sources: GDELT, UCDP and World Bank (CC BY 4.0)."
 )
 
 if ranked.empty:
@@ -147,6 +148,9 @@ m3.metric(
     delta=None if pd.isna(delta) else f"{delta:+.0f} vs 7 days earlier",
     delta_color="inverse",
 )
+
+if not pd.isna(row["fatalities_365d"]):
+    st.caption(f"UCDP fatalities in the past 12 months: {int(row['fatalities_365d']):,}")
 
 pillar_col, trend_col = st.columns([1, 1.4], gap="large")
 with pillar_col:

@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: stg_ucdp__events
+    description: UCDP events (organized violence), one row per event, best available release.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: date_start
+        data_tests: [not_null]
+      - name: fatalities_best
+        data_tests: [not_null]
