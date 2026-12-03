@@ -121,9 +121,112 @@ below even when they are poor.
 5. **Known episodes.** For the largest UCDP flare-ups, check whether and when the index
    rose.
 
+### Operational definitions
+
+Fixed on 2026-12-03, before computing any validation result. The author had already seen
+the index of some countries on a single day, so the test is not fully blind.
+
+- **Period.** February to October 2026: the first month with scores to the last month
+  UCDP covers.
+- **Country-month.** Mean of the daily values with `coverage_ok`; months with fewer than
+  14 such days are not scored.
+- **UCDP monthly deaths.** `best` estimate by month of `date_start`. Events that start and
+  end in different months are left out (data-quality #22).
+- **Alert.** A scored country-month whose mean `escalation_score` is in the top 10 % of the
+  scored countries of that month. A flare-up is detected if the country is alerted in that
+  month or the previous one. Flare-ups of unscored countries are reported separately.
+- **Weekly top-10.** Every seventh day from 2026-02-08. An entry is a hit if the country has
+  a flare-up in that month or the next.
+- **Chance level.** Recall and precision are shown next to the rate that picking scored
+  countries at random would give.
+- **Extra checks added before running.** Correlation of the conflict pillar with the
+  *change* in deaths against the previous 3 months, and sensitivity to
+  `lethality_min_fatalities` (0 and 100).
+
 ## Results
 
-*Pending (Phase 2, milestone 6).*
+Run on 2026-12-03 with `make validate`.
+
+**Verdict: the index removes the coverage bias and is stable to its weights, but it is not
+a reliable detector of deadly violence.**
+
+- **Convergence: failed.** The conflict pillar and the escalation score are essentially
+  uncorrelated with UCDP deaths, both in level (0.06, 0.08) and in change (0.08, 0.09).
+  The plain conflict share correlates with the level (0.52), and the raw armed-violence
+  share slightly more (0.56): comparing a country with itself removes the level, as
+  intended, but what is left does not track changes in deaths either.
+- **Detection: partial.** 46 % of flare-ups had an alert in that month or the one before,
+  against 19 % by chance.
+- **Weekly ranking: failed.** 6 % of the weekly top-10 entries precede or match a flare-up,
+  against 5 % by chance. "Destabilizing this week" must not be read as "violence is rising".
+- **Coverage bias: solved.** The United States goes from 1st by volume to 82nd.
+- **Sensitivity: robust** to the weights (tau ≥ 0.92). The 25-death threshold matters more
+  (0.82 against no threshold).
+
+**What was not tested.** UCDP records organized violence only, so the protest and sentiment
+pillars have no ground truth. The sample is small: 35 scored flare-ups in nine months.
+
+**No parameter was changed after seeing these results.** Tuning on the same nine months
+would overfit; any new version needs data not used here (November 2026 onwards).
+
+### 1. Convergent validity (Spearman, country-months)
+
+| Signal | Deaths per capita | Same, violent countries only | Change in deaths |
+|---|---|---|---|
+| Conflict pillar | 0.06 | 0.11 | 0.08 |
+| Escalation score | 0.08 | 0.06 | 0.09 |
+| Conflict share (coercion + armed) | 0.52 | 0.51 | -0.04 |
+| Raw armed-violence share (reference) | 0.56 | 0.59 | -0.05 |
+
+n = 1183 country-months; violent countries: 304.
+
+### 2. Detection of UCDP flare-ups
+
+- Flare-ups: 38; in scored country-months: 35; in countries without a score: 3.
+- **Recall: 16/35 = 46%** (chance: 19%).
+- **Precision of the weekly top-10: 6%** (chance: 5%), 38 weeks.
+
+### 3. Coverage bias (median weekly rank out of up to 147 countries)
+
+| Country | By incidents | By conflict incidents | By escalation score |
+|---|---|---|---|
+| USA | 1 | 1 | 82 |
+| GBR | 3 | 4 | 64 |
+| IND | 3 | 4 | 66 |
+
+### 4. Sensitivity (mean Kendall's tau against the default ranking)
+
+| Change | tau |
+|---|---|
+| conflict_pillar weight -0.1 (escalation ranking) | 0.96 |
+| conflict_pillar weight +0.1 (escalation ranking) | 0.96 |
+| protest_pillar weight -0.1 (escalation ranking) | 0.94 |
+| protest_pillar weight +0.1 (escalation ranking) | 0.94 |
+| sentiment_pillar weight -0.1 (escalation ranking) | 0.96 |
+| sentiment_pillar weight +0.1 (escalation ranking) | 0.96 |
+| weight_escalation -0.1 (instability ranking) | 0.93 |
+| weight_escalation +0.1 (instability ranking) | 0.92 |
+| weight_lethality -0.1 (instability ranking) | 0.96 |
+| weight_lethality +0.1 (instability ranking) | 0.96 |
+| lethality_min_fatalities = 0 (instability ranking) | 0.82 |
+| lethality_min_fatalities = 100 (instability ranking) | 0.94 |
+
+### 5. The ten largest flare-ups
+
+Mean escalation score and its percentile among scored countries.
+
+| Country | Month | Deaths | Mean of previous 3 | Month before | Same month |
+|---|---|---|---|---|---|
+| Yemen | 2026-09 | 2,853 | 295 | 40 (p99) **alert** | 15 (p66) |
+| Lebanon | 2026-03 | 871 | 21 | 20 (p77) | 49 (p96) **alert** |
+| Lebanon | 2026-04 | 734 | 307 | 49 (p96) **alert** | 9 (p34) |
+| Sudan | 2026-10 | 730 | 282 | 2 (p14) | 16 (p68) |
+| Pakistan | 2026-07 | 662 | 315 | 23 (p87) | 39 (p93) **alert** |
+| Yemen | 2026-08 | 646 | 98 | 23 (p62) | 40 (p99) **alert** |
+| Mali | 2026-05 | 487 | 121 | — | — |
+| Burkina Faso | 2026-02 | 466 | 194 | — | — |
+| Afghanistan | 2026-03 | 390 | 56 | 22 (p83) | 22 (p73) |
+| Colombia | 2026-06 | 283 | 129 | 25 (p92) **alert** | 8 (p34) |
 
 ## Limitations
 
@@ -135,4 +238,5 @@ below even when they are poor.
   country jumps above all of those in the L<sub>lethal</sub> ranking.
 - WGI is annual and revised retroactively.
 - The weights are judgement-based.
+- It does not reliably detect deadly violence (see Results).
 - The index describes the present. It is **not a forecast**.
