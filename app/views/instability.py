@@ -1,4 +1,4 @@
-"""Country instability index: who is destabilizing this week, and why.
+"""Country instability index: whose news is unusual this week, and why.
 
 Scores come from ``mart_country_instability`` (docs/index-methodology.md). Each row
 summarizes the 7 days ending on its day, so "this week" is the latest day.
@@ -42,9 +42,11 @@ ranked = latest.dropna(subset=["escalation_score"]).sort_values("escalation_scor
 st.title("📈 Instability index")
 st.caption(freshness_caption())
 st.info(
-    "Provisional (v1): not yet validated. It describes the past 7 days; it is not a "
-    "forecast. Baseline risk combines UCDP fatalities (about a month behind) and World Bank "
-    "political stability. Sources: GDELT, UCDP and World Bank (CC BY 4.0)."
+    "Experimental (v1). Escalation measures how unusual a country's news is this week; it "
+    "is not a reliable sign of rising violence: in the backtest against UCDP, the weekly "
+    "top 10 did no better than chance (docs/index-methodology.md). It is not a forecast. "
+    "Baseline risk combines UCDP fatalities (about a month behind) and World Bank political "
+    "stability. Sources: GDELT, UCDP and World Bank (CC BY 4.0)."
 )
 
 if ranked.empty:
@@ -84,7 +86,7 @@ def horizontal_bars(values: pd.Series, labels: pd.Series, height: int, title: st
 left, right = st.columns([1, 1.4], gap="large")
 
 with left:
-    st.subheader("Destabilizing this week")
+    st.subheader("Unusual this week")
     top = ranked.head(TOP_N)
     st.plotly_chart(
         horizontal_bars(top["escalation_score"], top["country_name"], 470, "Escalation (0-100)"),
