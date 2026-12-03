@@ -11,6 +11,7 @@ from typing import Annotated
 
 import typer
 
+from ingestion import ucdp
 from ingestion.gdelt import core
 from ingestion.gdelt.events import EVENTS
 from ingestion.gdelt.gkg import GKG
@@ -25,6 +26,8 @@ serving_app = typer.Typer(help="Serving layer for the dashboard.")
 wb_app = typer.Typer(help="World Bank indicators.")
 app.add_typer(gdelt_app, name="gdelt")
 app.add_typer(wb_app, name="worldbank")
+ucdp_app = typer.Typer(help="UCDP georeferenced events.")
+app.add_typer(ucdp_app, name="ucdp")
 app.add_typer(ref_app, name="reference")
 app.add_typer(serving_app, name="serving")
 
@@ -102,6 +105,18 @@ def worldbank_fetch() -> None:
 def worldbank_load_file(path: Path) -> None:
     """Load saved API rows (JSON) into bronze. Used by tests and CI."""
     _echo({"rows": load_file(path, get_settings())})
+
+
+@ucdp_app.command("fetch")
+def ucdp_fetch(overwrite: bool = False) -> None:
+    """Download the final and candidate releases not yet in bronze."""
+    _echo(ucdp.fetch_releases(get_settings(), overwrite=overwrite))
+
+
+@ucdp_app.command("load-file")
+def ucdp_load_file(path: Path) -> None:
+    """Load a local release file into bronze. Used by tests and CI."""
+    _echo({"rows": ucdp.load_file(path, get_settings())})
 
 
 @ref_app.command("refresh")

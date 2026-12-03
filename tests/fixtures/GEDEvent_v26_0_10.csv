@@ -1,0 +1,3 @@
+id,year,code_status,type_of_violence,conflict_name,dyad_name,side_a,side_b,where_prec,latitude,longitude,country,country_id,event_clarity,date_prec,date_start,date_end,deaths_a,deaths_b,deaths_civilians,deaths_unknown,best,high,low,source_article
+900001,2026,Clear,3,,,,,,,,United States of America,2,,1,2026-10-15 00:00:00.000,2026-10-15 00:00:00.000,,,,,3,3,3,"Synthetic test row, not real data"
+900002,2026,Clear,3,,,,,,,,Spain,230,,1,2026-10-15 00:00:00.000,2026-10-15 00:00:00.000,,,,,1,1,1,"Synthetic test row, not real data"

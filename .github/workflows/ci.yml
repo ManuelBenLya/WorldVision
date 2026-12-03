@@ -38,6 +38,7 @@ jobs:
           worldvision gdelt load-file --feed events tests/fixtures/20261201210000.export.CSV
           worldvision gdelt load-file --feed gkg tests/fixtures/20261201210000.gkg.csv
           worldvision worldbank load-file tests/fixtures/worldbank_indicators.json
+          worldvision ucdp load-file tests/fixtures/GEDEvent_v26_0_10.csv
 
       - name: dbt build
         working-directory: transform

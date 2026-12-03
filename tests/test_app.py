@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(not DBT.exists(), reason="dbt not installed")
 
 @pytest.fixture(scope="module")
 def serving_data(tmp_path_factory):
-    from ingestion import worldbank
+    from ingestion import ucdp, worldbank
     from ingestion.gdelt import core
     from ingestion.gdelt.events import EVENTS
     from ingestion.gdelt.gkg import GKG
@@ -33,6 +33,7 @@ def serving_data(tmp_path_factory):
     core.ingest_file(EVENTS, FIXTURES / "20261201210000.export.CSV", settings)
     core.ingest_file(GKG, FIXTURES / "20261201210000.gkg.csv", settings)
     worldbank.load_file(FIXTURES / "worldbank_indicators.json", settings)
+    ucdp.load_file(FIXTURES / "GEDEvent_v26_0_10.csv", settings)
     (data_dir / "warehouse").mkdir()
 
     env = {**os.environ, "WORLDVISION_DATA_DIR": str(data_dir)}

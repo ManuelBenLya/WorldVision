@@ -1,7 +1,7 @@
 """
 ### slow_sources
 
-Monthly refresh of the sources that change rarely (World Bank today, UCDP next). It only
+Monthly refresh of the sources that change rarely (World Bank and UCDP). It only
 writes bronze, never DuckDB, so it cannot collide with `gdelt_events`, whose next
 `dbt build` picks the new files up.
 """
@@ -21,7 +21,7 @@ from airflow.sdk import dag, task
     catchup=False,
     max_active_runs=1,
     default_args={"retries": 3, "retry_delay": timedelta(minutes=10)},
-    tags=["worldbank", "bronze"],
+    tags=["worldbank", "ucdp", "bronze"],
     doc_md=__doc__,
 )
 def slow_sources():
@@ -32,7 +32,15 @@ def slow_sources():
 
         return fetch_indicators(Settings())
 
+    @task
+    def fetch_ucdp() -> dict[str, int | str]:
+        from ingestion.settings import Settings
+        from ingestion.ucdp import fetch_releases
+
+        return fetch_releases(Settings())
+
     fetch_worldbank()
+    fetch_ucdp()
 
 
 slow_sources()
