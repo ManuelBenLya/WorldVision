@@ -57,6 +57,14 @@ INK_SECONDARY = {"light": "#666666", "dark": "#9c9c9c"}
 SEQUENTIAL_BLUE = [
     "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e",
 ]  # fmt: skip
+# World choropleths: without an explicit view Plotly may centre the map on the Pacific.
+WORLD_VIEW = {
+    "projection_rotation": {"lon": 0},
+    "center": {"lon": 0, "lat": 0},
+    "lonaxis_range": [-180, 180],
+    "lataxis_range": [-58, 85],
+}
+
 DIVERGING_RED_BLUE = {
     "light": ["#dc3c3d", "#efefef", "#257de0"],
     "dark": ["#eb6263", "#383838", "#338ced"],

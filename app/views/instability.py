@@ -12,7 +12,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-from common import SEQUENTIAL_BLUE, freshness_caption, load, require_data, theme_mode
+from common import SEQUENTIAL_BLUE, WORLD_VIEW, freshness_caption, load, require_data, theme_mode
 
 SCORES = {
     "escalation_score": "Escalation (this week vs the country's own normal)",
@@ -109,6 +109,7 @@ with right:
         marker_line_color="#191919" if mode == "dark" else "#ffffff", marker_line_width=0.6
     )
     fig_map.update_geos(
+        **WORLD_VIEW,
         showframe=False,
         showcoastlines=False,
         projection_type="natural earth",

@@ -10,6 +10,7 @@ from common import (
     DIVERGING_RED_BLUE,
     GROUPS,
     SEQUENTIAL_BLUE,
+    WORLD_VIEW,
     data_until,
     freshness_caption,
     group_color,
@@ -146,6 +147,7 @@ fig_map = px.choropleth(
 surface = "#191919" if mode == "dark" else "#ffffff"
 fig_map.update_traces(marker_line_color=surface, marker_line_width=0.6)  # separation = surface
 fig_map.update_geos(
+    **WORLD_VIEW,
     showframe=False,
     showcoastlines=False,
     projection_type="natural earth",
