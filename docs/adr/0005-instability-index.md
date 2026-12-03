@@ -110,7 +110,7 @@ deferred to v2.
 ### 9. Engine portability
 
 Window and date logic whose syntax differs between engines goes into dispatch macros, as
-in Phase 1, so the Phase 3 BigQuery target only needs `bigquery__` implementations.
+in Phase 1, so the Phase 3 cloud target (Athena, ADR-0006) only needs `athena__` implementations.
 
 ### Amendment (2026-12-03): public download files instead of the API
 

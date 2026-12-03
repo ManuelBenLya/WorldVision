@@ -1,6 +1,6 @@
 {#-
     Clean schema names (staging, marts…) instead of dbt's default
-    (<target_schema>_<custom_schema>). In phase 3 the BigQuery target will use datasets
+    (<target_schema>_<custom_schema>). In phase 3 the Athena target will use Glue databases
     with the same names.
 -#}
 {% macro generate_schema_name(custom_schema_name, node) -%}

@@ -145,6 +145,7 @@ tests/              pytest + fixtures
 - [ADR-0003](docs/adr/0003-airflow-as-orchestrator.md) · Airflow 3 as orchestrator
 - [ADR-0004](docs/adr/0004-serving-layer-and-news-map.md) · Parquet serving layer and news map design
 - [ADR-0005](docs/adr/0005-instability-index.md) · Country instability index v1: sources and design ([methodology](docs/index-methodology.md))
+- [ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md) · Phase 3 on AWS: a serverless lakehouse within the free plan
 
 ## Roadmap
 
@@ -153,7 +154,7 @@ tests/              pytest + fixtures
 - [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; experimental ([ADR-0005](docs/adr/0005-instability-index.md))
   - v2: a formula that tracks violence, tested on data from November 2026 on
   - v1.1: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
-- [ ] **Phase 3** · Migration to GCP (GCS, BigQuery, Terraform)
+- [ ] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform, public demo ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md))
 - [ ] **Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + live map with FastAPI + MapLibre GL
 - [ ] **Phase 5** · NLP/AI (NER, embeddings, pgvector, RAG)
 - [ ] **Phase 6** · Polish and publication

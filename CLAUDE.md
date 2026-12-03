@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-WorldVision: a portfolio Data Engineering project, an observatory of world events built on GDELT 2.0, World Bank and UCDP. The flagship product (Phase 2) is a per-country instability index, labelled experimental because the backtest did not support using it to detect violence. The project grows in phases (see the README roadmap): local batch → GCP/BigQuery → streaming → NLP/RAG. Don't start a phase until the previous one is deployed and documented.
+WorldVision: a portfolio Data Engineering project, an observatory of world events built on GDELT 2.0, World Bank and UCDP. The flagship product (Phase 2) is a per-country instability index, labelled experimental because the backtest did not support using it to detect violence. The project grows in phases (see the README roadmap): local batch → AWS (S3, Athena, Lambda; ADR-0006) → streaming → NLP/RAG. Don't start a phase until the previous one is deployed and documented.
 
 Everything in the repo is written in **English**: code identifiers (following standard Python/SQL/dbt naming), comments, docs, ADRs and user-facing strings.
 
@@ -51,7 +51,7 @@ Invariants that span several files (break them and things fail in non-obvious wa
 - **GDELT geo country codes are FIPS 10-4, not ISO.** `int_fips_to_iso3` maps them (GeoNames + `seeds/ref_fips_overrides.csv` with priority). Non-country codes (oceans) go in `seeds/ref_fips_non_country.csv`. `assert_action_fips_mapped` warns when a new unmapped FIPS shows up: fix it by adding a seed row, not with SQL.
 - **Generated vs. manual seeds.** `ref_countries.csv` and `ref_cameo_event_codes.csv` are overwritten by `make seeds-refresh`. Manual fixes live in separate seeds (`ref_cameo_event_codes_extra.csv`, `ref_fips_*`) that get unioned in staging. Never hand-edit the generated ones.
 - **The "NA" literal** (Namibia ISO-2, North America continent) is loaded as NULL by the dbt seed loader. It is reconstructed in `stg_reference__countries` and guarded by `assert_namibia_iso2_preserved`.
-- **Engine-specific SQL goes in dispatch macros** (`transform/macros/gdelt_parsing.sql`, `default__` = DuckDB), so the Phase 3 BigQuery target only needs `bigquery__` implementations. `generate_schema_name` produces plain schemas (`staging`, `intermediate`, `marts`, `reference`).
+- **Engine-specific SQL goes in dispatch macros** (`transform/macros/gdelt_parsing.sql`, `default__` = DuckDB), so the Phase 3 Athena target only needs `athena__` implementations. `generate_schema_name` produces plain schemas (`staging`, `intermediate`, `marts`, `reference`).
 - **The 15-min slot names run ahead of the clock**, and missing slots return 404 (status `missing`, not an error). The DAG ingests an overlapping window (−1 h / +30 min) and relies on skip-existing to self-heal.
 - **Memory**: DuckDB is capped (`WORLDVISION_DUCKDB_MEMORY_LIMIT`), dbt runs one thread and source quality tests only scan `quality_lookback_days`. Load bulk history with Airflow stopped.
 - **Staging views embed the absolute data path** of whoever built them (container or host): after switching, rebuild the views you select downstream of.

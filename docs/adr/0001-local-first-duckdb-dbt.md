@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-01
+- **Amended by:** [ADR-0006](0006-aws-serverless-lakehouse.md): the cloud target is AWS Athena, not BigQuery
 
 ## Context
 

@@ -1,6 +1,6 @@
 {#-
     Engine-specific parsing helpers, via adapter.dispatch.
-    Only DuckDB (default__) for now. Phase 3 adds bigquery__ implementations
+    Only DuckDB (default__) for now. Phase 3 adds athena__ implementations
     without touching the models.
 -#}
 

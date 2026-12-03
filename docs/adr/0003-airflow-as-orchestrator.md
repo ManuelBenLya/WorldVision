@@ -26,5 +26,6 @@ Engineering job offers.
   backoff).
 - ⚠️ Dagster would have integrated dbt assets better. If model-level lineage is ever
   needed in the orchestrator, `astronomer-cosmos` is an option.
-- ⚠️ Cloud Composer is not free: phase 3 will use Cloud Run Jobs + Cloud Scheduler, or a
-  small VM.
+- ⚠️ Managed Airflow is not free. Phase 3 runs on AWS with EventBridge Scheduler and Lambda,
+  and Airflow stays the orchestrator of the local stack
+  ([ADR-0006](0006-aws-serverless-lakehouse.md)).
