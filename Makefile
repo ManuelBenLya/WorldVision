@@ -12,7 +12,7 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 # even if the environment sets MAKEFLAGS=-j.
 .NOTPARALLEL:
 
-.PHONY: help setup lint fmt test backfill backfill-gkg latest seeds-refresh dbt-deps dbt-build \
+.PHONY: help setup lint fmt test backfill backfill-gkg latest sources seeds-refresh dbt-deps dbt-build \
         serving validate dbt-docs app fixture-lake ci up down logs clean
 
 help:  ## Show this help
@@ -45,6 +45,10 @@ backfill-gkg:  ## Backfill GKG headlines and images (GKG_DAYS=n, ~670 MB/day dow
 latest:  ## Ingest the latest 15-min slot (events + GKG)
 	$(BIN)/worldvision gdelt latest --feed events
 	$(BIN)/worldvision gdelt latest --feed gkg
+
+sources:  ## Fetch World Bank indicators and UCDP releases (needed by dbt-build)
+	$(BIN)/worldvision worldbank fetch
+	$(BIN)/worldvision ucdp fetch
 
 seeds-refresh:  ## Regenerate reference seeds (GeoNames, CAMEO)
 	$(BIN)/worldvision reference refresh

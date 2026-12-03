@@ -4,15 +4,20 @@
 
 **Business question:** *which countries are destabilizing this week, and why?*
 
+**Where it stands:** v1 answers a narrower question, *whose news is unusual this week
+compared with its own normal, and why*. Backtested against UCDP, it is **not** a reliable
+detector of rising violence ([results](#instability-index-experimental)).
+
 ---
 
-## Architecture (current phase: v0.1, local batch)
+## Architecture (local batch)
 
 **What you can see:** a **world news map**, near real time (≤ 15-30 min delay). Each point
 is a story (syndicated articles are grouped); clicking it shows its image, headline,
 actors, place and the extracted CAMEO events. Filters by time window, category, country,
 importance and text. There is also a **dashboard** with a choropleth map, a country
-ranking and daily trends.
+ranking and daily trends. The **instability index** page ranks countries by how unusual
+their week is, with the pillars, trend and stories behind each score.
 
 ```mermaid
 flowchart LR
@@ -20,23 +25,27 @@ flowchart LR
         G[GDELT 2.0 Events<br/>every 15 min]
         K[GDELT GKG<br/>headlines and images]
         R[GeoNames + CAMEO<br/>reference]
+        W[World Bank<br/>population, stability]
+        U[UCDP<br/>conflict deaths]
     end
     subgraph Ingestion [Python · ingestion/]
-        I[worldvision gdelt backfill / latest]
+        I[worldvision gdelt · worldbank · ucdp]
     end
     subgraph Lake [data/lake · Parquet]
-        B[(bronze/gdelt_events<br/>bronze/gdelt_gkg)]
+        B[(bronze/gdelt_events · gdelt_gkg<br/>worldbank_indicators · ucdp_ged)]
     end
     subgraph Warehouse [DuckDB · dbt]
         S[staging<br/>typing + renaming]
         INT[intermediate<br/>FIPS→ISO-3]
-        M[marts<br/>fct_events · dims · aggregates<br/>mart_map_stories]
+        M[marts<br/>fct_events · dims · aggregates<br/>mart_map_stories<br/>mart_country_instability]
     end
     SV[(data/serving<br/>atomic Parquet)]
-    APP[Streamlit<br/>map + dashboard]
-    A{{Airflow 3<br/>every 15 min}}
+    APP[Streamlit<br/>map · dashboard · index]
+    A{{Airflow 3<br/>15 min · monthly}}
     G --> I
     K --> I
+    W --> I
+    U --> I
     I --> B --> S --> INT --> M --> SV --> APP
     R -->|seeds| S
     A -.orchestrates.-> I
@@ -46,10 +55,10 @@ flowchart LR
 
 | Layer | Medallion | Where | Content |
 |---|---|---|---|
-| Source | — | `data/lake/bronze/gdelt_events/` | One Parquet per 15-min slot, **all text**, + lineage columns |
+| Source | — | `data/lake/bronze/` | Source values kept as **text** + lineage columns; GDELT: one Parquet per 15-min slot |
 | Staging | silver | `transform/models/staging` | snake_case renaming, typing with `try_cast` |
 | Intermediate | silver | `transform/models/intermediate` | Reusable logic (e.g. FIPS → ISO-3 mapping) |
-| Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events` |
+| Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events`; index: `mart_country_instability` |
 | Serving | — | `data/serving/*.parquet` | Atomic mart snapshots read by the app (DuckDB allows a single writer) |
 
 ## Screenshots
@@ -57,6 +66,29 @@ flowchart LR
 ![Live news map with the detail panel of a story](docs/images/live-map.png)
 
 ![Dashboard with the protest choropleth, country ranking and daily trend](docs/images/dashboard.png)
+
+## Instability index (experimental)
+
+Each country gets, every day, over the previous 7 days:
+
+- **Escalation** (0–100): conflict, protest and sentiment signals against the country's own
+  previous 12 weeks, so heavily covered countries do not lead by default.
+- **Baseline risk** (0–100): UCDP deaths per capita and World Bank political stability.
+- **Instability**: the average of both.
+
+Backtest, February to October 2026 (`make validate`,
+[methodology and full results](docs/index-methodology.md)):
+
+| Question | Result |
+|---|---|
+| Does escalation move with UCDP deaths? | **No** (Spearman 0.08) |
+| Are flare-ups of violence detected? | Partly: 46 % of 35, against 19 % by chance |
+| Does the weekly top 10 anticipate them? | **No**: 6 %, against 5 % by chance |
+| Is the coverage bias removed? | Yes: the United States goes from 1st by volume to 82nd |
+| Is it stable to its weights? | Yes (Kendall's tau ≥ 0.92) |
+
+The definitions were fixed before running it and no parameter was changed afterwards.
+Improving the formula is left for a v2, to be tested on data not used here.
 
 ## Getting started
 
@@ -66,12 +98,17 @@ Requirements: Python ≥ 3.12, Docker (Airflow only), `make`.
 cp .env.example .env
 make setup                 # venv + dependencies + dbt deps
 make backfill DAYS=90      # 90 days of GDELT events (≈ 800 MB, a few minutes)
+make sources               # World Bank and UCDP (required by dbt-build)
 make backfill-gkg          # 7 days of GKG: headlines and images (≈ 4.7 GB download → 300 MB)
 make dbt-build             # seeds + models + tests in DuckDB + export to data/serving
 make app                   # map and dashboard at http://localhost:8501
+make validate              # backtest of the index against UCDP
 make test                  # tests (unit + end-to-end integration on fixtures)
 make ci                    # lint, tests and dbt build on an isolated .ci-data/ directory
 ```
+
+The index needs at least 9 weeks of events; the backtest used a year (`DAYS=365`, about
+3 GB of Parquet and a 7 GB warehouse). Load that much history with Airflow stopped.
 
 Explore the result:
 
@@ -89,9 +126,10 @@ make down
 ## Layout
 
 ```
-ingestion/          Python connectors (GDELT Events/GKG, reference) + `worldvision` CLI
+ingestion/          Python connectors (GDELT, World Bank, UCDP, reference) + `worldvision` CLI
 serving/            exports the marts to data/serving (serving layer)
-app/                Streamlit: live map (pydeck) and dashboard (plotly)
+app/                Streamlit: live map (pydeck), dashboard and instability index (plotly)
+validation/         backtest of the index against UCDP
 transform/          dbt project (staging → intermediate → marts, tests, seeds)
 orchestration/      Airflow DAGs + Dockerfile
 infra/              infrastructure scripts (Postgres; Terraform in phase 3)
@@ -112,7 +150,8 @@ tests/              pytest + fixtures
 
 - [x] **Phase 0** · Repo, environment, Docker Compose, CI, ADRs
 - [x] **Phase 1** · Local batch MVP: GDELT (Events + GKG) → Parquet → DuckDB → dbt → Airflow → serving layer → Streamlit (map + dashboard)
-- [ ] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank (in progress, [ADR-0005](docs/adr/0005-instability-index.md))
+- [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; experimental ([ADR-0005](docs/adr/0005-instability-index.md))
+  - v2: a formula that tracks violence, tested on data from November 2026 on
   - v1.1: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
 - [ ] **Phase 3** · Migration to GCP (GCS, BigQuery, Terraform)
 - [ ] **Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + live map with FastAPI + MapLibre GL

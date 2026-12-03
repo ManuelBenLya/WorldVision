@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-WorldVision: a portfolio Data Engineering project, an observatory of world events built on GDELT 2.0. The flagship product (Phase 2) is a per-country instability index. The project grows in phases (see the README roadmap): local batch → GCP/BigQuery → streaming → NLP/RAG. Don't start a phase until the previous one is deployed and documented.
+WorldVision: a portfolio Data Engineering project, an observatory of world events built on GDELT 2.0, World Bank and UCDP. The flagship product (Phase 2) is a per-country instability index, labelled experimental because the backtest did not support using it to detect violence. The project grows in phases (see the README roadmap): local batch → GCP/BigQuery → streaming → NLP/RAG. Don't start a phase until the previous one is deployed and documented.
 
 Everything in the repo is written in **English**: code identifiers (following standard Python/SQL/dbt naming), comments, docs, ADRs and user-facing strings.
 
@@ -24,17 +24,21 @@ make dbt-build                  # dbt build into data/warehouse/worldvision.duck
 make app                        # Streamlit (map + dashboard) on :8501, reads only data/serving/
 make ci                         # what GitHub Actions runs: lint, test, fixture lake, dbt build
 make up / make down             # Postgres (pgvector, host port 5433) + Airflow 3.4 (UI on 127.0.0.1:8080, no login)
+make sources                    # World Bank indicators + UCDP releases into bronze (dbt build needs both)
+make validate                   # backtest the index against UCDP (reads the warehouse)
 make seeds-refresh              # regenerate ref_countries.csv / ref_cameo_event_codes.csv from GeoNames + GDELT
 ```
 
 dbt on a single model: `.venv/bin/dbt build --project-dir transform --profiles-dir transform -s fct_events+`.
-To reproduce CI without touching real data, point `WORLDVISION_DATA_DIR` at a temp dir, then `make fixture-lake` (events + GKG fixtures), `dbt build`, `worldvision serving export`. `tests/test_app.py` does exactly this end to end (it needs dbt in the venv; it's slow, ~15 s) and then renders both Streamlit pages with `AppTest`.
+To reproduce CI without touching real data, point `WORLDVISION_DATA_DIR` at a temp dir, then `make fixture-lake` (events, GKG, World Bank and UCDP fixtures), `dbt build`, `worldvision serving export`. `tests/test_app.py` does exactly this end to end (it needs dbt in the venv; it's slow, ~15 s) and then renders the Streamlit pages with `AppTest`.
 
 ## Architecture
 
 Data flow: `ingestion/` (Python) → `data/lake/bronze/<feed>/date=YYYY-MM-DD/<YYYYMMDDHHMMSS>.parquet` → dbt on DuckDB reads the Parquet directly via `external_location` in `transform/models/staging/gdelt/_gdelt__sources.yml` → staging (views) → intermediate (views) → marts (tables) → `serving/export.py` writes atomic Parquet snapshots + `_manifest.json` to `data/serving/` → `app/` (Streamlit). Airflow (`orchestration/dags/gdelt_events.py`) runs every 15 min: ingest events ∥ ingest GKG → `dbt build` → export.
 
 - **Feeds**: `ingestion/gdelt/core.py` is the generic engine (slots, download, MD5, atomic idempotent writes). Each GDELT file type is a `Feed(name, suffix, parse)`: `events.py` (`EVENTS`, 61 cols) and `gkg.py` (`GKG`, projected to 11 of 27 cols at ingest: GCAM is 70% of the volume). A new GDELT file type (e.g. the `*.translation.*` non-English feeds) is just a new `Feed`.
+- **Slow sources**: `ingestion/worldbank.py` and `ingestion/ucdp.py` write bronze only; the monthly DAG `slow_sources` runs them and the next 15-min `dbt build` picks them up. UCDP uses the public download files (no token) and precedence final > quarterly > monthly.
+- **Instability index**: `int_country_daily_signals` (incremental by day, counts deduplicated incidents) → `mart_country_instability`. Parameters are dbt vars; formulas, validation definitions and results are in `docs/index-methodology.md`. `validation/backtest.py` repeats the default weights, so change both together. Don't tune parameters against the backtest period.
 - **The app never touches DuckDB** (single writer): it reads `data/serving/*.parquet`. The cache key is the file mtime, and a fragment polls `_manifest.json` every 60 s to rerun the page when new data lands. Adding a table to the app means adding it to `SERVING_TABLES` in `serving/export.py`.
 - **Map unit = a news story, not a CAMEO event.** `int_map__articles` (one row per article in the `map_window_days` window, anchored on the latest `date_added`, not on wall-clock time) → `mart_map_stories` groups syndicated articles by normalized headline (`story_key`). `mart_map_story_events` holds the events behind each story for the detail panel. Events and GKG join on `SOURCEURL = DocumentIdentifier`.
 
@@ -49,6 +53,8 @@ Invariants that span several files (break them and things fail in non-obvious wa
 - **The "NA" literal** (Namibia ISO-2, North America continent) is loaded as NULL by the dbt seed loader. It is reconstructed in `stg_reference__countries` and guarded by `assert_namibia_iso2_preserved`.
 - **Engine-specific SQL goes in dispatch macros** (`transform/macros/gdelt_parsing.sql`, `default__` = DuckDB), so the Phase 3 BigQuery target only needs `bigquery__` implementations. `generate_schema_name` produces plain schemas (`staging`, `intermediate`, `marts`, `reference`).
 - **The 15-min slot names run ahead of the clock**, and missing slots return 404 (status `missing`, not an error). The DAG ingests an overlapping window (−1 h / +30 min) and relies on skip-existing to self-heal.
+- **Memory**: DuckDB is capped (`WORLDVISION_DUCKDB_MEMORY_LIMIT`), dbt runs one thread and source quality tests only scan `quality_lookback_days`. Load bulk history with Airflow stopped.
+- **Staging views embed the absolute data path** of whoever built them (container or host): after switching, rebuild the views you select downstream of.
 - **DuckDB allows a single writer.** The DAG has `max_active_runs=1`. Don't run dbt locally while Airflow is writing. DuckDB/dbt versions are pinned in `orchestration/Dockerfile` (dbt lives in an isolated venv at `/home/airflow/dbt-venv`) so the file format matches the local `.venv`. Bump them together.
 - **Code is mounted into the Airflow containers** (`ingestion/`, `serving/`, `transform/`, `data/` → `/opt/worldvision/...`, with `PYTHONPATH=/opt/worldvision`). Python/DAG changes don't need an image rebuild; dependency changes do (`orchestration/requirements-airflow.txt`).
 
