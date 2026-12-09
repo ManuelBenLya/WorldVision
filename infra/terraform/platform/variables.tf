@@ -48,3 +48,27 @@ variable "lake_force_destroy" {
   type        = bool
   default     = false
 }
+
+variable "pipeline_image_tag" {
+  description = "Tag of the pipeline image in ECR. `make aws-image` writes it to pipeline.auto.tfvars; until then no function is created."
+  type        = string
+  default     = null
+}
+
+variable "pipeline_schedules_enabled" {
+  description = "Run the pipeline on its schedules. While false the functions exist but only run when invoked by hand (`make aws-run`)."
+  type        = bool
+  default     = false
+}
+
+variable "pipeline_images_to_keep" {
+  description = "Pipeline images ECR keeps; older ones are deleted."
+  type        = number
+  default     = 5
+}
+
+variable "log_retention_days" {
+  description = "Days CloudWatch keeps the pipeline logs."
+  type        = number
+  default     = 14
+}

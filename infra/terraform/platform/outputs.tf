@@ -27,3 +27,18 @@ output "alerts_topic_arn" {
   description = "SNS topic that pipeline alarms publish to."
   value       = aws_sns_topic.alerts.arn
 }
+
+output "pipeline_repository_url" {
+  description = "ECR repository for the pipeline image (`make aws-image` pushes to it)."
+  value       = aws_ecr_repository.pipeline.repository_url
+}
+
+output "pipeline_registry" {
+  description = "ECR registry host, for docker login."
+  value       = split("/", aws_ecr_repository.pipeline.repository_url)[0]
+}
+
+output "pipeline_functions" {
+  description = "Lambda functions of the pipeline, by handler."
+  value       = { for key, fn in aws_lambda_function.pipeline : key => fn.function_name }
+}

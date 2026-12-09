@@ -5,3 +5,4 @@ alert_email = "you@example.com"
 # Optional overrides (defaults in variables.tf)
 # monthly_budget_usd             = 5
 # athena_bytes_scanned_cutoff_gb = 5
+# pipeline_schedules_enabled     = true   # start the pipeline (ADR-0006)

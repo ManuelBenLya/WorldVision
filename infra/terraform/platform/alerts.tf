@@ -1,4 +1,4 @@
-# Pipeline alerts (CloudWatch alarms on the Lambda functions, added with them) go through
+# Pipeline alerts (CloudWatch alarms on the Lambda functions, in pipeline.tf) go through
 # this topic. AWS sends a confirmation email that must be accepted before any alert arrives.
 # Not encrypted: alarms cannot publish to a topic encrypted with the AWS managed SNS key,
 # and a customer key costs $1/month. Alerts carry no sensitive data.
