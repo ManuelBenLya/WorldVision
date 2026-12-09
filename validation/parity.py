@@ -36,6 +36,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import fs as pafs
 
+from serving.athena import unload_select_list
+
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"
 DBT = Path(sys.executable).parent / "dbt"
@@ -284,21 +286,11 @@ def read_athena(
     glue = boto3.client("glue", region_name=region)
     tables = {}
     for name, (schema, table) in relations.items():
-        cursor.execute(f'select {_unload_columns(glue, schema, table)} from "{schema}"."{table}"')
+        cursor.execute(
+            f'select {unload_select_list(glue, schema, table)} from "{schema}"."{table}"'
+        )
         tables[name] = cursor.as_arrow()
     return tables
-
-
-def _unload_columns(glue, schema: str, table: str) -> str:
-    """Select list for UNLOAD, which only writes timestamps with millisecond precision."""
-    columns = glue.get_table(DatabaseName=schema, Name=table)["Table"]["StorageDescriptor"]
-    names = []
-    for column in columns["Columns"]:
-        quoted = f'"{column["Name"]}"'
-        if column["Type"].startswith("timestamp"):
-            quoted = f"cast({quoted} as timestamp(3)) as {quoted}"
-        names.append(quoted)
-    return ", ".join(names)
 
 
 def build_both(work_dir: Path, *, lake_bucket: str, work_group: str, region: str) -> None:

@@ -62,6 +62,32 @@ class Lake:
         else:
             pq.write_table(table, self.path(key), filesystem=self.fs, compression="zstd")
 
+    def write_bytes(self, data: bytes, key: str, *, content_type: str | None = None) -> None:
+        """Write a small file atomically: a temporary file and a rename, or one S3 PUT."""
+        if self.is_local:
+            path = Path(self.path(key))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(f".{path.name}.tmp")
+            tmp.write_bytes(data)
+            os.replace(tmp, path)
+        else:
+            metadata = {"Content-Type": content_type} if content_type else None
+            with self.fs.open_output_stream(self.path(key), metadata=metadata) as out:
+                out.write(data)
+
+    def list_dirs(self, prefix: str) -> list[str]:
+        """Sorted names of the directories directly under a prefix (S3: common prefixes)."""
+        selector = pafs.FileSelector(self.path(prefix), allow_not_found=True)
+        return sorted(
+            info.base_name
+            for info in self.fs.get_file_info(selector)
+            if info.type == pafs.FileType.Directory
+        )
+
+    def delete_dir(self, key: str) -> None:
+        """Delete everything under a prefix."""
+        self.fs.delete_dir(self.path(key))
+
 
 @lru_cache
 def open_lake(uri: str) -> Lake:

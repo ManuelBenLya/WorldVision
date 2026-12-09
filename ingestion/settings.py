@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     ucdp_base_url: str = "https://ucdp.uu.se/downloads"
     http_timeout: float = 60.0
     max_workers: int = 8
+    # Athena (Phase 3): the same variables the dbt profile reads.
+    athena_workgroup: str = "worldvision"
+    schema_prefix: str = ""
 
     @property
     def lake_dir(self) -> Path:

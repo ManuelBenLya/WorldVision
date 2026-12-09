@@ -1,11 +1,9 @@
 """The lake writes the same keys to a local directory and to S3 (a local moto server)."""
 
-import uuid
 from datetime import UTC, datetime
 
 import pyarrow as pa
 import pyarrow.parquet as pq
-import pytest
 import responses
 from conftest import SAMPLE_VALID_ROWS
 
@@ -14,39 +12,6 @@ from ingestion.gdelt.events import EVENTS
 
 KEY = "bronze/things/date=2026-12-01/a.parquet"
 SLOT = datetime(2026, 12, 1, 21, 0, tzinfo=UTC)
-
-
-@pytest.fixture(scope="module")
-def moto_endpoint():
-    server_module = pytest.importorskip("moto.server")
-    server = server_module.ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
-    server.start()
-    host, port = server.get_host_and_port()
-    yield f"{host}:{port}"
-    server.stop()
-
-
-@pytest.fixture
-def s3_uri(moto_endpoint, monkeypatch):
-    """A fresh bucket on the moto server, reachable without real credentials."""
-    boto3 = pytest.importorskip("boto3")
-    for var in ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_SESSION_TOKEN"):
-        monkeypatch.delenv(var, raising=False)
-    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
-    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
-    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
-    bucket = f"lake-{uuid.uuid4().hex[:12]}"
-    boto3.client(
-        "s3", endpoint_url=f"http://{moto_endpoint}", region_name="us-east-1"
-    ).create_bucket(Bucket=bucket)
-    return f"s3://{bucket}?endpoint_override={moto_endpoint}&scheme=http&region=us-east-1"
-
-
-@pytest.fixture(params=["local", "s3"])
-def lake_settings(request, settings):
-    if request.param == "local":
-        return settings
-    return settings.model_copy(update={"lake_uri": request.getfixturevalue("s3_uri")})
 
 
 def test_write_then_exists_and_list(lake_settings):
@@ -84,3 +49,21 @@ def test_ingestion_writes_to_the_configured_lake(lake_settings, sample_zip_bytes
     summary = core.summarize(core.ingest_slots(EVENTS, [SLOT, nxt], lake_settings))
     assert (summary["skipped"], summary["loaded"]) == (1, 1)
     assert len(responses.calls) == 2  # the existing slot was never downloaded again
+
+
+def test_small_files_and_directories(lake_settings):
+    """What the serving export needs: a manifest written in one go, and run folders."""
+    lake = lake_settings.lake
+    assert lake.list_dirs("serving/runs") == []
+
+    for body in (b'{"run": 1}', b'{"run": 2}'):
+        lake.write_bytes(body, "serving/_manifest.json", content_type="application/json")
+    with lake.fs.open_input_stream(lake.path("serving/_manifest.json")) as manifest:
+        assert manifest.read() == b'{"run": 2}'
+
+    for run in ("r2", "r1"):
+        lake.write_parquet(pa.table({"value": [1]}), f"serving/runs/{run}/table/part.parquet")
+    assert lake.list_dirs("serving/runs") == ["r1", "r2"]
+
+    lake.delete_dir("serving/runs/r1")
+    assert lake.list_dirs("serving/runs") == ["r2"]

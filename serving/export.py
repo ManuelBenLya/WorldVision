@@ -13,8 +13,6 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-import duckdb
-
 from ingestion.lake import write_parquet_atomic
 from ingestion.settings import Settings
 
@@ -34,6 +32,8 @@ def serving_dir(settings: Settings) -> Path:
 
 
 def export_marts(settings: Settings) -> dict:
+    import duckdb  # here, not at the top: the AWS image (serving/athena.py) has no DuckDB
+
     out_dir = serving_dir(settings)
     con = duckdb.connect(str(settings.warehouse_path), read_only=True)
     try:
