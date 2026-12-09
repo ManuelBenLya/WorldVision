@@ -14,7 +14,8 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 
 .PHONY: help setup lint fmt test backfill backfill-gkg latest sources seeds-refresh dbt-deps dbt-build \
         serving validate dbt-docs app fixture-lake ci up down logs clean \
-        tf-bootstrap tf-init tf-plan tf-apply tf-check bronze-schema lake-sync dbt-parse-aws dbt-build-aws
+        tf-bootstrap tf-init tf-plan tf-apply tf-check bronze-schema lake-sync dbt-parse-aws dbt-build-aws \
+        parity
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -138,6 +139,9 @@ dbt-parse-aws:  ## Render every model for Athena without connecting to AWS (CI r
 
 dbt-build-aws:  ## dbt build on Athena from the S3 lake (ARGS='-s fct_events+' to narrow it)
 	$(AWS_DBT_ENV) $(DBT) build $(DBT_ARGS) --target aws --target-path target/aws $(ARGS)
+
+parity:  ## Build the fixtures on DuckDB and on Athena, compare every model (ARGS=--help)
+	$(AWS_DBT_ENV) $(BIN)/python -m validation.parity $(ARGS)
 
 tf-check:  ## Terraform fmt + validate, without AWS credentials (CI)
 	$(TF) fmt -check -recursive $(TF_DIR)
