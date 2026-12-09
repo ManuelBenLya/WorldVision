@@ -122,7 +122,9 @@ tf-apply:  ## Apply exactly the plan saved by tf-plan
 
 tf-check:  ## Terraform fmt + validate, without AWS credentials (CI)
 	$(TF) fmt -check -recursive $(TF_DIR)
+	# A separate data dir: in a stack already connected to its S3 backend, init would
+	# load that backend and ask AWS for credentials.
 	for stack in bootstrap platform; do \
-	  $(TF) -chdir=$(TF_DIR)/$$stack init -backend=false -input=false > /dev/null && \
-	  $(TF) -chdir=$(TF_DIR)/$$stack validate || exit 1; \
+	  TF_DATA_DIR=.terraform-check $(TF) -chdir=$(TF_DIR)/$$stack init -backend=false -input=false > /dev/null && \
+	  TF_DATA_DIR=.terraform-check $(TF) -chdir=$(TF_DIR)/$$stack validate || exit 1; \
 	done

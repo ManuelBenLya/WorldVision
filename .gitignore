@@ -36,6 +36,7 @@ orchestration/logs/*
 *.tfstate.*
 *.tfvars
 .terraform/
+.terraform-check/
 .terraform.tfstate.lock.info
 tfplan
 crash.log
