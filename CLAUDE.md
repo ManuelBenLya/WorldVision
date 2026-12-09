@@ -29,6 +29,8 @@ make validate                   # backtest the index against UCDP (reads the war
 make seeds-refresh              # regenerate ref_countries.csv / ref_cameo_event_codes.csv from GeoNames + GDELT
 make tf-check                   # terraform fmt + validate of infra/terraform (no AWS credentials)
 make tf-plan / make tf-apply    # AWS changes, always with AWS_PROFILE=worldvision (see infra/terraform/README.md)
+make lake-sync                  # upload local bronze files missing from the S3 lake
+make bronze-schema              # regenerate infra/terraform/platform/bronze_tables.json after changing ingested columns
 ```
 
 dbt on a single model: `.venv/bin/dbt build --project-dir transform --profiles-dir transform -s fct_events+`.
@@ -37,6 +39,8 @@ To reproduce CI without touching real data, point `WORLDVISION_DATA_DIR` at a te
 ## Architecture
 
 Data flow: `ingestion/` (Python) → `data/lake/bronze/<feed>/date=YYYY-MM-DD/<YYYYMMDDHHMMSS>.parquet` → dbt on DuckDB reads the Parquet directly via `external_location` in `transform/models/staging/gdelt/_gdelt__sources.yml` → staging (views) → intermediate (views) → marts (tables) → `serving/export.py` writes atomic Parquet snapshots + `_manifest.json` to `data/serving/` → `app/` (Streamlit). Airflow (`orchestration/dags/gdelt_events.py`) runs every 15 min: ingest events ∥ ingest GKG → `dbt build` → export.
+
+Ingestion writes through `ingestion/lake.py`, by lake-relative key, to `data/lake` or to S3 when `WORLDVISION_LAKE_URI=s3://<bucket>` (Phase 3, ADR-0006). In AWS, Athena reads the same files through Glue tables in the `bronze` database, declared in `infra/terraform/platform/bronze.tf`.
 
 - **Feeds**: `ingestion/gdelt/core.py` is the generic engine (slots, download, MD5, atomic idempotent writes). Each GDELT file type is a `Feed(name, suffix, parse)`: `events.py` (`EVENTS`, 61 cols) and `gkg.py` (`GKG`, projected to 11 of 27 cols at ingest: GCAM is 70% of the volume). A new GDELT file type (e.g. the `*.translation.*` non-English feeds) is just a new `Feed`.
 - **Slow sources**: `ingestion/worldbank.py` and `ingestion/ucdp.py` write bronze only; the monthly DAG `slow_sources` runs them and the next 15-min `dbt build` picks them up. UCDP uses the public download files (no token) and precedence final > quarterly > monthly.
@@ -47,14 +51,15 @@ Data flow: `ingestion/` (Python) → `data/lake/bronze/<feed>/date=YYYY-MM-DD/<Y
 Invariants that span several files (break them and things fail in non-obvious ways):
 
 - **Bronze is all strings.** `ingestion/gdelt/events.py::parse_export` reads all 61 GDELT columns (names in `ingestion/gdelt/schema.py`) as `pa.string()` and adds the lineage columns `_source_file`, `_slot_ts` and `_ingested_at`. Typing happens only in `stg_gdelt__events.sql` with `try_cast`. The singular test `assert_gdelt_casts_succeed` measures cast failures. Don't add typing to the ingestion.
-- **Idempotency by path.** One Parquet per slot, at a deterministic path, written atomically (tmp + `os.replace`). Re-ingesting overwrites; ingestion skips existing files unless `--overwrite`.
+- **Idempotency by path.** One Parquet per slot, at a deterministic key, written atomically by `Lake.write_parquet` (local: tmp + rename; S3: one PUT, visible only when complete). Re-ingesting overwrites; ingestion skips existing files unless `--overwrite`. `ingest_slots` lists each date folder once instead of checking every slot (S3 bills each request).
+- **Glue bronze columns are generated.** `ingestion/catalog.py` renders `bronze_tables.json`, which Terraform reads. After changing the columns ingestion writes, run `make bronze-schema` and `make tf-plan`/`tf-apply`; `tests/test_catalog.py` fails until then. The GDELT tables are partitioned by `slot_date` with partition projection over the `date=` folders (not named `date`: it clashes with GKG's `DATE` column).
 - **`fct_events` is incremental on `ingested_at`**, not on the event date, so out-of-order backfills get picked up. It uses delete+insert on `event_id` with a lookback var. Changing anything it joins (e.g. the FIPS mapping or the seeds) requires `dbt build --full-refresh -s fct_events+`.
 - **The GKG source is read without `hive_partitioning`**: the `date=` partition column clashes with GKG's own `DATE` column (DuckDB identifiers are case-insensitive), and the bare `DATE` keyword needs quoting (`'"DATE"'`).
 - **GDELT geo country codes are FIPS 10-4, not ISO.** `int_fips_to_iso3` maps them (GeoNames + `seeds/ref_fips_overrides.csv` with priority). Non-country codes (oceans) go in `seeds/ref_fips_non_country.csv`. `assert_action_fips_mapped` warns when a new unmapped FIPS shows up: fix it by adding a seed row, not with SQL.
 - **Generated vs. manual seeds.** `ref_countries.csv` and `ref_cameo_event_codes.csv` are overwritten by `make seeds-refresh`. Manual fixes live in separate seeds (`ref_cameo_event_codes_extra.csv`, `ref_fips_*`) that get unioned in staging. Never hand-edit the generated ones.
 - **The "NA" literal** (Namibia ISO-2, North America continent) is loaded as NULL by the dbt seed loader. It is reconstructed in `stg_reference__countries` and guarded by `assert_namibia_iso2_preserved`.
 - **Engine-specific SQL goes in dispatch macros** (`transform/macros/gdelt_parsing.sql`, `default__` = DuckDB), so the Phase 3 Athena target only needs `athena__` implementations. `generate_schema_name` produces plain schemas (`staging`, `intermediate`, `marts`, `reference`).
-- **The 15-min slot names run ahead of the clock**, and missing slots return 404 (status `missing`, not an error). The DAG ingests an overlapping window (−1 h / +30 min) and relies on skip-existing to self-heal.
+- **The 15-min slot names run ahead of the clock**, and missing slots return 404 (status `missing`, not an error). Schedulers call `core.ingest_window` (the DAG now, a Lambda in Phase 3), which ingests an overlapping window (−1 h / +30 min) and relies on skip-existing to self-heal.
 - **Memory**: DuckDB is capped (`WORLDVISION_DUCKDB_MEMORY_LIMIT`), dbt runs one thread and source quality tests only scan `quality_lookback_days`. Load bulk history with Airflow stopped.
 - **Staging views embed the absolute data path** of whoever built them (container or host): after switching, rebuild the views you select downstream of.
 - **DuckDB allows a single writer.** The DAG has `max_active_runs=1`. Don't run dbt locally while Airflow is writing. DuckDB/dbt versions are pinned in `orchestration/Dockerfile` (dbt lives in an isolated venv at `/home/airflow/dbt-venv`) so the file format matches the local `.venv`. Bump them together.

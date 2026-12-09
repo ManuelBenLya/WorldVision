@@ -9,7 +9,7 @@ deletes resources until both match. Nothing is created by hand in the console.
 | Directory | What it creates | State |
 |---|---|---|
 | `bootstrap/` | The S3 bucket that stores Terraform state | Local file, git-ignored |
-| `platform/` | Lake and Athena results buckets, Glue databases, Athena workgroup, budget and alerts | In the bootstrap bucket |
+| `platform/` | Lake and Athena results buckets, Glue databases and bronze tables, Athena workgroup, budget and alerts | In the bootstrap bucket |
 | `modules/private-bucket/` | Reusable private bucket: no public access, SSE-S3, HTTPS only | — |
 
 Terraform keeps a **state file** recording which real resource each block created. The
@@ -40,7 +40,12 @@ command, and the provider refuses to run against any account other than `account
 make tf-plan     # what would change, saved to platform/tfplan
 make tf-apply    # apply exactly that saved plan
 make tf-check    # fmt + validate, no credentials needed (what CI runs)
+make lake-sync   # upload local bronze files missing from the S3 lake
 ```
+
+The bronze table columns come from `platform/bronze_tables.json`, generated from the
+ingestion code. After changing what ingestion writes, run `make bronze-schema`, then plan
+and apply.
 
 Read every plan before applying it: `+` creates, `~` changes in place, `-/+` replaces
 (deletes and recreates), `-` deletes. Watch for unexpected replacements of buckets.
