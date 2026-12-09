@@ -15,7 +15,7 @@ from pathlib import Path
 
 import duckdb
 
-from ingestion.gdelt.core import write_parquet_atomic
+from ingestion.lake import write_parquet_atomic
 from ingestion.settings import Settings
 
 # name in data/serving → warehouse relation

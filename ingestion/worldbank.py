@@ -16,7 +16,6 @@ from pathlib import Path
 import pyarrow as pa
 import requests
 
-from ingestion.gdelt.core import write_parquet_atomic
 from ingestion.http import build_session
 from ingestion.settings import Settings
 
@@ -77,8 +76,8 @@ def parse_rows(rows: list[dict], countries: set[str]) -> pa.Table:
     return pa.Table.from_pylist(kept, schema=pa.schema([(c, pa.string()) for c in COLUMNS]))
 
 
-def snapshot_path(lake_dir: Path, indicator: str, snapshot: datetime) -> Path:
-    return lake_dir / "bronze" / TABLE / f"snapshot={snapshot:%Y-%m-%d}" / f"{indicator}.parquet"
+def snapshot_key(indicator: str, snapshot: datetime) -> str:
+    return f"bronze/{TABLE}/snapshot={snapshot:%Y-%m-%d}/{indicator}.parquet"
 
 
 def load_file(path: Path, settings: Settings) -> int:
@@ -86,7 +85,7 @@ def load_file(path: Path, settings: Settings) -> int:
     rows = json.loads(path.read_text(encoding="utf-8"))
     now = datetime.now(UTC)
     table = _with_lineage(parse_rows(rows, {r["countryiso3code"] for r in rows}), now)
-    write_parquet_atomic(table, snapshot_path(settings.lake_dir, path.stem, now))
+    settings.lake.write_parquet(table, snapshot_key(path.stem, now))
     return table.num_rows
 
 
@@ -114,7 +113,7 @@ def fetch_indicators(
         if table.num_rows == 0:
             raise WorldBankError(f"No country rows for {indicator}: nothing written")
         table = _with_lineage(table, now)
-        write_parquet_atomic(table, snapshot_path(settings.lake_dir, indicator, now))
+        settings.lake.write_parquet(table, snapshot_key(indicator, now))
         log.info("worldbank %s → %d rows", indicator, table.num_rows)
         written[indicator] = table.num_rows
     return written

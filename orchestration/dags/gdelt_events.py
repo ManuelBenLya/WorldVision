@@ -38,19 +38,8 @@ def _ingest_window(feed_name: str) -> dict[str, int]:
     # Manual runs in Airflow 3 may have no data interval.
     end = ctx.get("data_interval_end") or pendulum.now("UTC")
     start = ctx.get("data_interval_start") or end - timedelta(minutes=15)
-
-    results = core.ingest_slots(
-        feed,
-        core.iter_slots(start - timedelta(hours=1), end + timedelta(minutes=30)),
-        Settings(),
-    )
-    summary = core.summarize(results)
-    if summary["failed"]:
-        # Fail the task so Airflow retries; slots already loaded are skipped.
-        raise RuntimeError(f"Some {feed} slots failed to download: {summary}")
-    if summary["loaded"] + summary["skipped"] == 0:
-        raise RuntimeError(f"GDELT published no slot for {feed}: {summary}")
-    return summary
+    # Raises if any slot failed, so Airflow retries; slots already loaded are skipped.
+    return core.ingest_window(feed, Settings(), start=start, end=end)
 
 
 @dag(

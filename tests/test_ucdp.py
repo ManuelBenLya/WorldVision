@@ -33,15 +33,15 @@ def test_fetch_writes_text_columns_and_skips_existing(settings):
     responses.get(f"{BASE}/", body=page)
     responses.get(f"{BASE}/candidateged/GEDEvent_v26_0_10.csv", body=FIXTURE.read_bytes())
     final = ucdp.parse_release("ged/ged261-csv.zip")
-    path = ucdp.release_path(settings.lake_dir, final)
+    path = settings.lake_dir / ucdp.release_key(final)
     path.parent.mkdir(parents=True)
     path.touch()
 
     result = ucdp.fetch_releases(settings)
 
     assert result == {"26.1": "skipped", "26.0.10": 2}
-    monthly = ucdp.release_path(
-        settings.lake_dir, ucdp.parse_release(f"candidateged/{FIXTURE.name}")
+    monthly = settings.lake_dir / ucdp.release_key(
+        ucdp.parse_release(f"candidateged/{FIXTURE.name}")
     )
     table = pq.read_table(monthly)
     assert "source_article" not in table.column_names

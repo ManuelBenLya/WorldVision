@@ -21,7 +21,6 @@ import pyarrow as pa
 import pyarrow.csv as pacsv
 import requests
 
-from ingestion.gdelt.core import write_parquet_atomic
 from ingestion.http import build_session
 from ingestion.settings import Settings
 
@@ -131,8 +130,8 @@ def parse_csv(content: bytes, filename: str) -> pa.Table:
         raise UcdpError(f"Cannot read {filename}: {exc}") from exc
 
 
-def release_path(lake_dir: Path, release: Release) -> Path:
-    return lake_dir / "bronze" / TABLE / f"release={release.version}" / "events.parquet"
+def release_key(release: Release) -> str:
+    return f"bronze/{TABLE}/release={release.version}/events.parquet"
 
 
 def _write(content: bytes, release: Release, settings: Settings) -> int:
@@ -148,7 +147,7 @@ def _write(content: bytes, release: Release, settings: Settings) -> int:
     }
     for name, (value, dtype) in lineage.items():
         table = table.append_column(name, pa.array([value] * table.num_rows, dtype))
-    write_parquet_atomic(table, release_path(settings.lake_dir, release))
+    settings.lake.write_parquet(table, release_key(release))
     return table.num_rows
 
 
@@ -173,7 +172,7 @@ def fetch_releases(
     page.raise_for_status()
     result: dict[str, int | str] = {}
     for release in select_releases(page.text):
-        if not overwrite and release_path(settings.lake_dir, release).exists():
+        if not overwrite and settings.lake.exists(release_key(release)):
             result[release.version] = "skipped"
             continue
         resp = session.get(f"{base}/{release.path}", timeout=settings.http_timeout)

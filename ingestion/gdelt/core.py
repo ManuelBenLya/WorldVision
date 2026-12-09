@@ -9,7 +9,7 @@ Design (see ADR-0002):
 * **One Parquet per slot**: ``bronze/<feed>/date=YYYY-MM-DD/<slot>.parquet``. Reprocessing
   overwrites the same file, so ingestion is idempotent.
 * **Bronze = text**: typing happens in dbt.
-* **Atomic writes** (temporary file + ``os.replace``).
+* **Atomic writes**, to a local directory or to S3 (see :mod:`ingestion.lake`).
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ from __future__ import annotations
 import hashlib
 import io
 import logging
-import os
 import zipfile
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -27,7 +26,6 @@ from pathlib import Path
 from typing import Literal
 
 import pyarrow as pa
-import pyarrow.parquet as pq
 import requests
 
 from ingestion.http import thread_session
@@ -36,6 +34,10 @@ from ingestion.settings import Settings
 log = logging.getLogger(__name__)
 
 SLOT = timedelta(minutes=15)
+# Margin around a scheduled interval: slot names run ahead of the clock, and the overlap
+# lets each run recover what earlier runs missed.
+WINDOW_BEFORE = timedelta(hours=1)
+WINDOW_AFTER = timedelta(minutes=30)
 
 META_SOURCE_FILE = "_source_file"
 META_SLOT_TS = "_slot_ts"
@@ -45,6 +47,10 @@ META_COLUMNS = (META_SOURCE_FILE, META_SLOT_TS, META_INGESTED_AT)
 
 class ChecksumMismatchError(RuntimeError):
     """The downloaded file's MD5 does not match the one published by GDELT."""
+
+
+class IngestWindowError(RuntimeError):
+    """Some slots of a scheduled window failed, or GDELT published none of them."""
 
 
 # A parser takes the decompressed payload and returns (table, rejected_rows).
@@ -100,9 +106,13 @@ def remote_url(feed: Feed, ts: datetime, base_url: str) -> str:
     return f"{base_url.rstrip('/')}/{slot_id(ts)}{feed.suffix}"
 
 
-def bronze_path(lake_dir: Path, feed: Feed, ts: datetime) -> Path:
-    ts = to_utc(ts)
-    return lake_dir / "bronze" / feed.name / f"date={ts:%Y-%m-%d}" / f"{slot_id(ts)}.parquet"
+def partition_key(feed: Feed, ts: datetime) -> str:
+    return f"bronze/{feed.name}/date={to_utc(ts):%Y-%m-%d}"
+
+
+def bronze_key(feed: Feed, ts: datetime) -> str:
+    """Lake key of a slot's Parquet file (see :mod:`ingestion.lake`)."""
+    return f"{partition_key(feed, ts)}/{slot_id(ts)}.parquet"
 
 
 # --------------------------------------------------------------------------- lastupdate
@@ -191,13 +201,6 @@ def parse_file(
     return add_lineage(table, source_file=source_file, slot=slot), invalid
 
 
-def write_parquet_atomic(table: pa.Table, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
-    pq.write_table(table, tmp, compression="zstd")
-    os.replace(tmp, path)
-
-
 # --------------------------------------------------------------------------- orchestration
 
 
@@ -211,7 +214,7 @@ class IngestResult:
     status: Status
     rows: int = 0
     invalid_rows: int = 0
-    path: Path | None = None
+    path: str | None = None  # local path or s3:// URI
 
 
 def ingest_slot(
@@ -224,10 +227,21 @@ def ingest_slot(
     session: requests.Session | None = None,
 ) -> IngestResult:
     slot = floor_to_slot(slot)
-    path = bronze_path(settings.lake_dir, feed, slot)
-    if path.exists() and not overwrite:
-        return IngestResult(feed.name, slot, "skipped", path=path)
+    key = bronze_key(feed, slot)
+    if not overwrite and settings.lake.exists(key):
+        return IngestResult(feed.name, slot, "skipped", path=settings.lake.location(key))
+    return _load_slot(feed, slot, settings, expected_md5=expected_md5, session=session)
 
+
+def _load_slot(
+    feed: Feed,
+    slot: datetime,
+    settings: Settings,
+    *,
+    expected_md5: str | None = None,
+    session: requests.Session | None = None,
+) -> IngestResult:
+    """Download, verify, parse and write one slot, whether or not it already exists."""
     url = remote_url(feed, slot, settings.gdelt_base_url)
     data = download(url, session or thread_session(), settings.http_timeout)
     if data is None:
@@ -240,9 +254,12 @@ def ingest_slot(
     table, invalid = parse_file(feed, data, source_file=url.rsplit("/", 1)[-1], slot=slot)
     if invalid:
         log.warning("%s: %d rows rejected (invalid column count)", url, invalid)
-    write_parquet_atomic(table, path)
+    key = bronze_key(feed, slot)
+    settings.lake.write_parquet(table, key)
     log.info("%s %s → %d rows", feed, slot_id(slot), table.num_rows)
-    return IngestResult(feed.name, slot, "loaded", table.num_rows, invalid, path)
+    return IngestResult(
+        feed.name, slot, "loaded", table.num_rows, invalid, settings.lake.location(key)
+    )
 
 
 def ingest_slots(
@@ -255,17 +272,47 @@ def ingest_slots(
     # Newest first: if a long backfill is interrupted, what is already loaded is the most
     # valuable part (the map window covers the last few days).
     ordered = sorted(set(map(floor_to_slot, slots)), reverse=True)
+    lake = settings.lake
+
+    # One listing per day instead of one existence check per slot: on S3 every check is
+    # a billed request, and a 15-minute run looks at six slots per feed.
+    existing: set[str] = set()
+    if not overwrite:
+        for prefix in {partition_key(feed, slot) for slot in ordered}:
+            existing.update(f"{prefix}/{name}" for name in lake.list_names(prefix))
 
     def ingest(slot: datetime) -> IngestResult:
+        key = bronze_key(feed, slot)
+        if key in existing:
+            return IngestResult(feed.name, slot, "skipped", path=lake.location(key))
         # A network error costs only its own slot. Callers must check for "failed".
         try:
-            return ingest_slot(feed, slot, settings, overwrite=overwrite)
+            return _load_slot(feed, slot, settings)
         except requests.RequestException as exc:
             log.warning("%s %s: download failed: %s", feed, slot_id(slot), exc)
             return IngestResult(feed.name, slot, "failed")
 
     with ThreadPoolExecutor(max_workers=settings.max_workers) as pool:
         return list(pool.map(ingest, ordered))
+
+
+def ingest_window(
+    feed: Feed, settings: Settings, *, start: datetime, end: datetime
+) -> dict[str, int]:
+    """Ingest a scheduled interval plus a margin of 1 hour before and 30 minutes after.
+
+    Schedulers call this every 15 minutes: the Airflow DAG locally, a Lambda function in
+    AWS. Existing slots are skipped, so the overlap is cheap and heals earlier failures.
+    Raises :class:`IngestWindowError` so the scheduler retries or alerts.
+    """
+    results = ingest_slots(feed, iter_slots(start - WINDOW_BEFORE, end + WINDOW_AFTER), settings)
+    summary = summarize(results)
+    if summary["failed"]:
+        # Slots already loaded are skipped on the retry.
+        raise IngestWindowError(f"Some {feed} slots failed to download: {summary}")
+    if summary["loaded"] + summary["skipped"] == 0:
+        raise IngestWindowError(f"GDELT published no slot for {feed}: {summary}")
+    return summary
 
 
 def ingest_latest(feed: Feed, settings: Settings, *, overwrite: bool = False) -> IngestResult:
@@ -277,9 +324,11 @@ def ingest_file(feed: Feed, path: Path, settings: Settings) -> IngestResult:
     """Load a local file (ZIP or CSV). Useful for tests, CI and manual reprocessing."""
     slot = slot_from_filename(path.name)
     table, invalid = parse_file(feed, path.read_bytes(), source_file=path.name, slot=slot)
-    out = bronze_path(settings.lake_dir, feed, slot)
-    write_parquet_atomic(table, out)
-    return IngestResult(feed.name, slot, "loaded", table.num_rows, invalid, out)
+    key = bronze_key(feed, slot)
+    settings.lake.write_parquet(table, key)
+    return IngestResult(
+        feed.name, slot, "loaded", table.num_rows, invalid, settings.lake.location(key)
+    )
 
 
 def summarize(results: list[IngestResult]) -> dict[str, int]:

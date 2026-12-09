@@ -5,11 +5,15 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from ingestion.lake import Lake, open_lake
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="WORLDVISION_", env_file=".env", extra="ignore")
 
     data_dir: Path = Path("data")
+    # Where ingestion writes bronze: <data_dir>/lake by default, s3://<bucket> in AWS.
+    lake_uri: str | None = None
     gdelt_base_url: str = "https://data.gdeltproject.org/gdeltv2"
     worldbank_base_url: str = "https://api.worldbank.org/v2"
     ucdp_base_url: str = "https://ucdp.uu.se/downloads"
@@ -18,7 +22,13 @@ class Settings(BaseSettings):
 
     @property
     def lake_dir(self) -> Path:
+        """The local lake, which dbt on DuckDB reads."""
         return self.data_dir / "lake"
+
+    @property
+    def lake(self) -> Lake:
+        """The lake ingestion writes to: lake_uri if set, otherwise lake_dir."""
+        return open_lake(self.lake_uri or str(self.lake_dir))
 
     @property
     def warehouse_path(self) -> Path:

@@ -1,5 +1,4 @@
 from datetime import UTC, datetime, timedelta, timezone
-from pathlib import Path
 
 from ingestion.gdelt import core
 from ingestion.gdelt.events import EVENTS
@@ -55,8 +54,9 @@ def test_remote_url_per_feed():
     )
 
 
-def test_bronze_path_is_hive_partitioned_by_date():
+def test_bronze_key_is_hive_partitioned_by_date():
     ts = datetime(2026, 12, 1, 21, 0, tzinfo=UTC)
-    path = core.bronze_path(Path("/lake"), EVENTS, ts)
-    assert path == Path("/lake/bronze/gdelt_events/date=2026-12-01/20261201210000.parquet")
-    assert core.bronze_path(Path("/lake"), GKG, ts).parent.parent.name == "gdelt_gkg"
+    assert (
+        core.bronze_key(EVENTS, ts) == "bronze/gdelt_events/date=2026-12-01/20261201210000.parquet"
+    )
+    assert core.bronze_key(GKG, ts).startswith("bronze/gdelt_gkg/date=2026-12-01/")
