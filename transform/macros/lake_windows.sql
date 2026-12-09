@@ -75,13 +75,17 @@
 {#-
     Athena: the latest event is looked up first and written as a literal. Iceberg can only
     skip the files outside the window when the bound is a constant; with the subquery
-    every hourly map build would read all of fct_events.
+    every hourly map build would read all of fct_events. The lookup itself reads the last
+    two days' partitions first, and the whole column only if they are empty.
 -#}
 {% macro athena__map_window_start() -%}
     {%- set latest = none -%}
     {%- if execute -%}
-        {%- set result = run_query('select max(date_added) from ' ~ ref('fct_events')) -%}
-        {%- set latest = result.rows[0][0] -%}
+        {%- set lookup = 'select max(date_added) from ' ~ ref('fct_events') -%}
+        {%- set latest = run_query(lookup ~ " where date_added_day >= current_date - interval '2' day").rows[0][0] -%}
+        {%- if latest is none -%}
+            {%- set latest = run_query(lookup).rows[0][0] -%}
+        {%- endif -%}
     {%- endif -%}
     {%- if latest is none -%}
         (select max(date_added) from {{ ref('fct_events') }})
