@@ -1,0 +1,478 @@
+{
+  "gdelt_events": {
+    "description": "GDELT 2.0 events, one Parquet per 15-minute slot, all text",
+    "partitioned": true,
+    "columns": [
+      {
+        "name": "globaleventid",
+        "type": "string"
+      },
+      {
+        "name": "sqldate",
+        "type": "string"
+      },
+      {
+        "name": "monthyear",
+        "type": "string"
+      },
+      {
+        "name": "year",
+        "type": "string"
+      },
+      {
+        "name": "fractiondate",
+        "type": "string"
+      },
+      {
+        "name": "actor1code",
+        "type": "string"
+      },
+      {
+        "name": "actor1name",
+        "type": "string"
+      },
+      {
+        "name": "actor1countrycode",
+        "type": "string"
+      },
+      {
+        "name": "actor1knowngroupcode",
+        "type": "string"
+      },
+      {
+        "name": "actor1ethniccode",
+        "type": "string"
+      },
+      {
+        "name": "actor1religion1code",
+        "type": "string"
+      },
+      {
+        "name": "actor1religion2code",
+        "type": "string"
+      },
+      {
+        "name": "actor1type1code",
+        "type": "string"
+      },
+      {
+        "name": "actor1type2code",
+        "type": "string"
+      },
+      {
+        "name": "actor1type3code",
+        "type": "string"
+      },
+      {
+        "name": "actor2code",
+        "type": "string"
+      },
+      {
+        "name": "actor2name",
+        "type": "string"
+      },
+      {
+        "name": "actor2countrycode",
+        "type": "string"
+      },
+      {
+        "name": "actor2knowngroupcode",
+        "type": "string"
+      },
+      {
+        "name": "actor2ethniccode",
+        "type": "string"
+      },
+      {
+        "name": "actor2religion1code",
+        "type": "string"
+      },
+      {
+        "name": "actor2religion2code",
+        "type": "string"
+      },
+      {
+        "name": "actor2type1code",
+        "type": "string"
+      },
+      {
+        "name": "actor2type2code",
+        "type": "string"
+      },
+      {
+        "name": "actor2type3code",
+        "type": "string"
+      },
+      {
+        "name": "isrootevent",
+        "type": "string"
+      },
+      {
+        "name": "eventcode",
+        "type": "string"
+      },
+      {
+        "name": "eventbasecode",
+        "type": "string"
+      },
+      {
+        "name": "eventrootcode",
+        "type": "string"
+      },
+      {
+        "name": "quadclass",
+        "type": "string"
+      },
+      {
+        "name": "goldsteinscale",
+        "type": "string"
+      },
+      {
+        "name": "nummentions",
+        "type": "string"
+      },
+      {
+        "name": "numsources",
+        "type": "string"
+      },
+      {
+        "name": "numarticles",
+        "type": "string"
+      },
+      {
+        "name": "avgtone",
+        "type": "string"
+      },
+      {
+        "name": "actor1geo_type",
+        "type": "string"
+      },
+      {
+        "name": "actor1geo_fullname",
+        "type": "string"
+      },
+      {
+        "name": "actor1geo_countrycode",
+        "type": "string"
+      },
+      {
+        "name": "actor1geo_adm1code",
+        "type": "string"
+      },
+      {
+        "name": "actor1geo_adm2code",
+        "type": "string"
+      },
+      {
+        "name": "actor1geo_lat",
+        "type": "string"
+      },
+      {
+        "name": "actor1geo_long",
+        "type": "string"
+      },
+      {
+        "name": "actor1geo_featureid",
+        "type": "string"
+      },
+      {
+        "name": "actor2geo_type",
+        "type": "string"
+      },
+      {
+        "name": "actor2geo_fullname",
+        "type": "string"
+      },
+      {
+        "name": "actor2geo_countrycode",
+        "type": "string"
+      },
+      {
+        "name": "actor2geo_adm1code",
+        "type": "string"
+      },
+      {
+        "name": "actor2geo_adm2code",
+        "type": "string"
+      },
+      {
+        "name": "actor2geo_lat",
+        "type": "string"
+      },
+      {
+        "name": "actor2geo_long",
+        "type": "string"
+      },
+      {
+        "name": "actor2geo_featureid",
+        "type": "string"
+      },
+      {
+        "name": "actiongeo_type",
+        "type": "string"
+      },
+      {
+        "name": "actiongeo_fullname",
+        "type": "string"
+      },
+      {
+        "name": "actiongeo_countrycode",
+        "type": "string"
+      },
+      {
+        "name": "actiongeo_adm1code",
+        "type": "string"
+      },
+      {
+        "name": "actiongeo_adm2code",
+        "type": "string"
+      },
+      {
+        "name": "actiongeo_lat",
+        "type": "string"
+      },
+      {
+        "name": "actiongeo_long",
+        "type": "string"
+      },
+      {
+        "name": "actiongeo_featureid",
+        "type": "string"
+      },
+      {
+        "name": "dateadded",
+        "type": "string"
+      },
+      {
+        "name": "sourceurl",
+        "type": "string"
+      },
+      {
+        "name": "_source_file",
+        "type": "string"
+      },
+      {
+        "name": "_slot_ts",
+        "type": "timestamp"
+      },
+      {
+        "name": "_ingested_at",
+        "type": "timestamp"
+      }
+    ]
+  },
+  "gdelt_gkg": {
+    "description": "GDELT 2.1 GKG articles (11 of 27 columns), one Parquet per slot",
+    "partitioned": true,
+    "columns": [
+      {
+        "name": "gkgrecordid",
+        "type": "string"
+      },
+      {
+        "name": "date",
+        "type": "string"
+      },
+      {
+        "name": "sourcecollectionidentifier",
+        "type": "string"
+      },
+      {
+        "name": "sourcecommonname",
+        "type": "string"
+      },
+      {
+        "name": "documentidentifier",
+        "type": "string"
+      },
+      {
+        "name": "persons",
+        "type": "string"
+      },
+      {
+        "name": "organizations",
+        "type": "string"
+      },
+      {
+        "name": "v2tone",
+        "type": "string"
+      },
+      {
+        "name": "sharingimage",
+        "type": "string"
+      },
+      {
+        "name": "translationinfo",
+        "type": "string"
+      },
+      {
+        "name": "extras",
+        "type": "string"
+      },
+      {
+        "name": "_source_file",
+        "type": "string"
+      },
+      {
+        "name": "_slot_ts",
+        "type": "timestamp"
+      },
+      {
+        "name": "_ingested_at",
+        "type": "timestamp"
+      }
+    ]
+  },
+  "worldbank_indicators": {
+    "description": "World Bank indicator snapshots, one Parquet per indicator and day",
+    "partitioned": false,
+    "columns": [
+      {
+        "name": "indicator_id",
+        "type": "string"
+      },
+      {
+        "name": "country_iso3",
+        "type": "string"
+      },
+      {
+        "name": "country_name",
+        "type": "string"
+      },
+      {
+        "name": "year",
+        "type": "string"
+      },
+      {
+        "name": "value",
+        "type": "string"
+      },
+      {
+        "name": "_ingested_at",
+        "type": "timestamp"
+      }
+    ]
+  },
+  "ucdp_ged": {
+    "description": "UCDP GED final and candidate releases, one Parquet per release",
+    "partitioned": false,
+    "columns": [
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "year",
+        "type": "string"
+      },
+      {
+        "name": "code_status",
+        "type": "string"
+      },
+      {
+        "name": "type_of_violence",
+        "type": "string"
+      },
+      {
+        "name": "conflict_name",
+        "type": "string"
+      },
+      {
+        "name": "dyad_name",
+        "type": "string"
+      },
+      {
+        "name": "side_a",
+        "type": "string"
+      },
+      {
+        "name": "side_b",
+        "type": "string"
+      },
+      {
+        "name": "where_prec",
+        "type": "string"
+      },
+      {
+        "name": "latitude",
+        "type": "string"
+      },
+      {
+        "name": "longitude",
+        "type": "string"
+      },
+      {
+        "name": "country",
+        "type": "string"
+      },
+      {
+        "name": "country_id",
+        "type": "string"
+      },
+      {
+        "name": "event_clarity",
+        "type": "string"
+      },
+      {
+        "name": "date_prec",
+        "type": "string"
+      },
+      {
+        "name": "date_start",
+        "type": "string"
+      },
+      {
+        "name": "date_end",
+        "type": "string"
+      },
+      {
+        "name": "deaths_a",
+        "type": "string"
+      },
+      {
+        "name": "deaths_b",
+        "type": "string"
+      },
+      {
+        "name": "deaths_civilians",
+        "type": "string"
+      },
+      {
+        "name": "deaths_unknown",
+        "type": "string"
+      },
+      {
+        "name": "best",
+        "type": "string"
+      },
+      {
+        "name": "high",
+        "type": "string"
+      },
+      {
+        "name": "low",
+        "type": "string"
+      },
+      {
+        "name": "_release",
+        "type": "string"
+      },
+      {
+        "name": "_release_kind",
+        "type": "string"
+      },
+      {
+        "name": "_release_order",
+        "type": "int"
+      },
+      {
+        "name": "_source_file",
+        "type": "string"
+      },
+      {
+        "name": "_ingested_at",
+        "type": "timestamp"
+      }
+    ]
+  }
+}

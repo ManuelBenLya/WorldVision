@@ -14,7 +14,7 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 
 .PHONY: help setup lint fmt test backfill backfill-gkg latest sources seeds-refresh dbt-deps dbt-build \
         serving validate dbt-docs app fixture-lake ci up down logs clean \
-        tf-bootstrap tf-init tf-plan tf-apply tf-check
+        tf-bootstrap tf-init tf-plan tf-apply tf-check bronze-schema lake-sync
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -119,6 +119,14 @@ tf-plan:  ## Show what tf-apply would change in AWS, and save that plan
 
 tf-apply:  ## Apply exactly the plan saved by tf-plan
 	$(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform apply tfplan
+
+bronze-schema:  ## Regenerate the Glue bronze table columns that Terraform reads
+	$(BIN)/python -m ingestion.catalog > $(TF_DIR)/platform/bronze_tables.json
+
+lake-sync:  ## Upload local bronze files missing from the S3 lake (aws s3 sync)
+	bucket=$$($(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform output -raw lake_bucket) && \
+	$(TF_ENV) aws s3 sync $(WORLDVISION_DATA_DIR)/lake/bronze s3://$$bucket/bronze \
+	  --exclude '*.tmp' --only-show-errors
 
 tf-check:  ## Terraform fmt + validate, without AWS credentials (CI)
 	$(TF) fmt -check -recursive $(TF_DIR)

@@ -18,6 +18,11 @@ output "glue_databases" {
   value       = sort(keys(aws_glue_catalog_database.this))
 }
 
+output "bronze_tables" {
+  description = "Glue tables over the bronze files in the lake bucket."
+  value       = sort(keys(aws_glue_catalog_table.bronze))
+}
+
 output "alerts_topic_arn" {
   description = "SNS topic that pipeline alarms publish to."
   value       = aws_sns_topic.alerts.arn
