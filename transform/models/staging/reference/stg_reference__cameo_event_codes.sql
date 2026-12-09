@@ -30,7 +30,7 @@ select
     event_code,
     event_description,
     code_source,
-    left(event_code, 3) as event_base_code,
-    left(event_code, 2) as event_root_code,
+    substr(event_code, 1, 3) as event_base_code,  -- Trino has no left()
+    substr(event_code, 1, 2) as event_root_code,
     length(event_code)  as code_level
 from unioned

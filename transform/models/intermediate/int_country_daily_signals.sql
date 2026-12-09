@@ -14,7 +14,7 @@
     config(
         materialized='incremental',
         unique_key=['country_iso3', 'event_day'],
-        incremental_strategy='delete+insert',
+        incremental_strategy=upsert_strategy(),
     )
 }}
 
@@ -29,11 +29,13 @@ with events as (
           select distinct date_added_day
           from {{ ref('fct_events') }}
           where ingested_at > (
-              select coalesce(max(max_ingested_at), '1970-01-01'::timestamptz)
-                     - interval '{{ var("incremental_lookback_hours") }} hours'
+              select coalesce(max(max_ingested_at), timestamp '1970-01-01 00:00:00')
+                     - interval '{{ var("incremental_lookback_hours") }}' hour
               from {{ this }}
           )
+          {{ recent_partitions_filter('date_added_day') }}
       )
+      {{ recent_partitions_filter('date_added_day') }}
     {% endif %}
 
 ),

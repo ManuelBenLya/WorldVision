@@ -17,10 +17,11 @@ with events as (
         try_cast(type_of_violence as integer)            as type_of_violence,
         try_cast(best as integer)                        as fatalities_best,
         code_status,
-        _release                                         as release_version,
-        _release_kind                                    as release_kind,
-        _release_order                                   as release_order,
-        _ingested_at                                     as ingested_at
+        -- quoted: Athena rejects unquoted names starting with "_"
+        "_release"                                       as release_version,
+        "_release_kind"                                  as release_kind,
+        "_release_order"                                 as release_order,
+        "_ingested_at"                                   as ingested_at
     from {{ source('ucdp', 'ged') }}
 
 ),
@@ -28,25 +29,49 @@ with events as (
 -- Release YY.n covers up to year 20YY - 1.
 final_coverage as (
 
-    select max(release_order) // 100 + 1999 as last_final_year
+    -- floor of a decimal division: `//` is DuckDB only, and int / int truncates in Trino
+    select cast(floor(max(release_order) / 100.0) as integer) + 1999 as last_final_year
     from events
     where release_kind = 'final'
 
+),
+
+ranked as (
+
+    select
+        e.*,
+        m.country_iso3,
+        row_number() over (
+            partition by e.event_id
+            order by
+                case e.release_kind when 'final' then 1 when 'quarterly' then 2 else 3 end,
+                e.release_order desc
+        ) as release_rank
+    from events as e
+    cross join final_coverage as f
+    left join {{ ref('ref_gw_to_iso3') }} as m
+        on e.gw_code = m.gw_code
+    where e.release_kind = 'final'
+       or f.last_final_year is null
+       or year(e.date_start) > f.last_final_year
+
 )
 
+-- A subquery instead of QUALIFY, which Athena does not support.
 select
-    e.*,
-    m.country_iso3
-from events as e
-cross join final_coverage as f
-left join {{ ref('ref_gw_to_iso3') }} as m
-    on e.gw_code = m.gw_code
-where e.release_kind = 'final'
-   or f.last_final_year is null
-   or year(e.date_start) > f.last_final_year
-qualify row_number() over (
-    partition by e.event_id
-    order by
-        case e.release_kind when 'final' then 1 when 'quarterly' then 2 else 3 end,
-        e.release_order desc
-) = 1
+    event_id,
+    gw_code,
+    country_name,
+    date_start,
+    date_end,
+    date_precision,
+    type_of_violence,
+    fatalities_best,
+    code_status,
+    release_version,
+    release_kind,
+    release_order,
+    ingested_at,
+    country_iso3
+from ranked
+where release_rank = 1

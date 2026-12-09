@@ -5,9 +5,13 @@ sources:
     description: >
       UCDP Georeferenced Event Dataset releases written by `ingestion/ucdp.py`: one Parquet
       per release, every source value as text. Uppsala Conflict Data Program, CC BY 4.0.
+    schema: "{{ env_var('WORLDVISION_SCHEMA_PREFIX', '') }}bronze"
     tables:
       - name: ged
+        identifier: ucdp_ged
         config:
           external_location: >-
+            {%- if target.type == 'duckdb' -%}
             read_parquet('{{ env_var("WORLDVISION_DATA_DIR") }}/lake/bronze/ucdp_ged/*/*.parquet',
             hive_partitioning = false, union_by_name = true)
+            {%- endif -%}

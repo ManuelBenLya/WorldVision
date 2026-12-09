@@ -17,6 +17,11 @@ dbt = [
     "dbt-core>=1.10,<2",
     "dbt-duckdb>=1.10,<2",
 ]
+# The same dbt project on Athena (Phase 3, ADR-0006); CI stays on DuckDB.
+aws = [
+    "worldvision[dbt]",
+    "dbt-athena>=1.11,<2",
+]
 app = [
     "streamlit>=1.50",
     "pydeck>=0.9",

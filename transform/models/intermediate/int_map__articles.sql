@@ -6,23 +6,24 @@
       behaves the same with historical data and in CI.
     * Primary event of an article: the root event with the most coverage.
     * story_key groups syndicated articles (same headline across outlets): normalized
-      headline without the " - Outlet" / " | Outlet" suffix. No headline: the URL itself.
+      headline without the " - Outlet" / " | Outlet" suffix, lowercase, every run of
+      characters other than a-z and 0-9 turned into one space ([[:alnum:]] would keep
+      accented letters in Trino and not in DuckDB). No headline: the URL itself.
 -#}
 
 {{ config(materialized='table') }}
 
-with bounds as (
+{#- The pattern is anchored at the end, so it matches at most once: DuckDB (first match)
+    and Trino (every match) agree. -#}
+{%- set title_without_outlet -%}
+    lower(regexp_replace(a.page_title, '\s+[|\-–—]\s+[^|\-–—]{1,40}$', ''))
+{%- endset %}
 
-    select max(date_added) as max_added from {{ ref('fct_events') }}
-
-),
-
-window_events as (
+with window_events as (
 
     select e.*
     from {{ ref('int_events__categorized') }} as e
-    cross join bounds
-    where e.date_added > bounds.max_added - interval '{{ var("map_window_days") }} days'
+    where e.date_added > {{ map_window_start() }}
       and not e.is_backdated
       and e.action_geo_lat is not null
       and e.action_geo_long is not null
@@ -43,14 +44,21 @@ per_article as (
 
 ),
 
+-- A subquery instead of QUALIFY, which Athena does not support. The final select lists
+-- its columns, so event_rank stays behind.
 primary_event as (
 
     select *
-    from window_events
-    qualify row_number() over (
-        partition by source_url
-        order by is_root_event desc, num_articles desc, num_sources desc, event_id
-    ) = 1
+    from (
+        select
+            *,
+            row_number() over (
+                partition by source_url
+                order by is_root_event desc, num_articles desc, num_sources desc, event_id
+            ) as event_rank
+        from window_events
+    ) as ranked
+    where event_rank = 1
 
 ),
 
@@ -63,10 +71,7 @@ articles as (
 select
     p.source_url,
     coalesce(
-        nullif(trim(regexp_replace(
-            lower(regexp_replace(a.page_title, '\s+[|\-–—]\s+[^|\-–—]{1,40}$', '')),
-            '[^[:alnum:]]+', ' ', 'g'
-        )), ''),
+        nullif(trim({{ regexp_replace_all(title_without_outlet, '[^a-z0-9]+', ' ') }}), ''),
         p.source_url
     )                                                   as story_key,
 
@@ -102,6 +107,8 @@ select
     p.action_geo_long
 
 from primary_event as p
-join per_article as agg using (source_url)
+-- ON rather than USING: Trino rejects p.source_url after USING (source_url)
+join per_article as agg
+    on p.source_url = agg.source_url
 left join articles as a
     on p.source_url = a.document_url

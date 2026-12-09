@@ -24,7 +24,7 @@ models:
                 field: country_iso3
 
   - name: int_gdelt__articles
-    description: One GKG article per URL (latest version).
+    description: One GKG article per URL (latest version), among the slots of the map window plus a day.
     columns:
       - name: document_url
         data_tests: [unique, not_null]
@@ -57,7 +57,7 @@ unit_tests:
         rows: |
           {%- set base %}
           false as is_backdated, 'ESP' as action_country_iso3, date '2026-12-01' as date_added_day,
-          'ACT' as actor1_code, 'GOV' as actor2_code, timestamptz '2026-12-01 10:00:00+00' as ingested_at
+          'ACT' as actor1_code, 'GOV' as actor2_code, timestamp '2026-12-01 10:00:00.000' as ingested_at
           {%- endset %}
           select {{ base }}, '141' as event_code, 'protest' as category_key, 'Madrid' as action_geo_full_name,
                  2 as num_articles, -6.5 as goldstein_scale, -2.0 as avg_tone

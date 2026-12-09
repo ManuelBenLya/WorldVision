@@ -7,6 +7,9 @@
       * events without an ISO-3 resolvable action country are excluded
     The day is the publication day (date_added_day): it reflects current affairs and does
     not depend on the sometimes wrong SQLDATE coding.
+
+    Ratios are not rounded: DuckDB and Trino round values halfway between two decimals
+    differently, and the app formats them anyway.
 -#}
 
 with events as (
@@ -33,11 +36,12 @@ select
     count(*) filter (where category_key = 'material_cooperation')           as cooperation_events,
     count(*) filter (where event_code = '057')                              as formal_agreement_events,
     count(*) filter (where quad_class in (3, 4))                            as conflict_events,
-    round(count(*) filter (where quad_class in (3, 4)) / count(*), 4)       as conflict_share,
+    -- cast: an integer division would truncate to 0 in Trino
+    cast(count(*) filter (where quad_class in (3, 4)) as double) / count(*) as conflict_share,
 
     -- averages weighted by article count (widely covered events weigh more)
-    round(sum(avg_tone * num_articles) / nullif(sum(num_articles), 0), 3)        as weighted_avg_tone,
-    round(sum(goldstein_scale * num_articles) / nullif(sum(num_articles), 0), 3) as weighted_avg_goldstein
+    sum(avg_tone * num_articles) / nullif(sum(num_articles), 0)            as weighted_avg_tone,
+    sum(goldstein_scale * num_articles) / nullif(sum(num_articles), 0)     as weighted_avg_goldstein
 
 from events
 group by 1, 2

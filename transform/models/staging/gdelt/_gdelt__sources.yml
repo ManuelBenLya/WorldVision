@@ -5,14 +5,21 @@ sources:
     description: >
       GDELT 2.0 bronze layer: Parquet written by `ingestion/gdelt/events.py`,
       one file per 15-minute slot, every column as text.
+      DuckDB reads the files from external_location; Athena reads the Glue tables of the
+      `bronze` database (infra/terraform/platform/bronze.tf), partitioned by `slot_date`.
+    schema: "{{ env_var('WORLDVISION_SCHEMA_PREFIX', '') }}bronze"
     tables:
       - name: events
+        identifier: gdelt_events
         description: GDELT 2.0 events export (61 original columns + lineage).
         config:
           external_location: >-
+            {%- if target.type == 'duckdb' -%}
             read_parquet('{{ env_var("WORLDVISION_DATA_DIR") }}/lake/bronze/gdelt_events/*/*.parquet',
             hive_partitioning = true, union_by_name = true)
-          loaded_at_field: _slot_ts
+            {%- endif -%}
+          # Lineage columns start with "_": Athena needs them quoted.
+          loaded_at_field: '"_slot_ts"'
           freshness:
             warn_after: {count: 2, period: hour}
             error_after: {count: 12, period: hour}
@@ -29,6 +36,7 @@ sources:
             description: When our ingestion wrote the Parquet. Basis of the incremental load.
 
       - name: gkg
+        identifier: gdelt_gkg
         description: >
           GDELT 2.1 Global Knowledge Graph: one row per article. Projected at ingestion
           (no GCAM or themes) to cut ~90% of the volume. See ingestion/gdelt/gkg.py.
@@ -36,9 +44,11 @@ sources:
           column (DuckDB identifiers are case-insensitive).
         config:
           external_location: >-
+            {%- if target.type == 'duckdb' -%}
             read_parquet('{{ env_var("WORLDVISION_DATA_DIR") }}/lake/bronze/gdelt_gkg/*/*.parquet',
             hive_partitioning = false, union_by_name = true)
-          loaded_at_field: _slot_ts
+            {%- endif -%}
+          loaded_at_field: '"_slot_ts"'
           freshness:
             warn_after: {count: 2, period: hour}
             error_after: {count: 12, period: hour}

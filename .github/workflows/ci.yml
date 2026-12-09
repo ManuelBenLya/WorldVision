@@ -23,7 +23,7 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,aws]"
 
       - name: Lint
         run: |
@@ -49,6 +49,13 @@ jobs:
 
       - name: Export serving layer
         run: worldvision serving export
+
+      # Renders every model and macro for Athena; no connection is opened.
+      - name: dbt parse for the Athena target (no AWS credentials)
+        working-directory: transform
+        env:
+          WORLDVISION_LAKE_URI: s3://ci-placeholder
+        run: dbt parse --profiles-dir . --target aws --target-path target/aws
 
       - name: Validate Airflow DAGs (syntax)
         run: python -m py_compile orchestration/dags/*.py

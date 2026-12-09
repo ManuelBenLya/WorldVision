@@ -2,7 +2,8 @@
     One row = one map point = one story (syndicated articles grouped).
 
     Importance: ln(1+sources) + ln(1+articles) + ln(1+outlets publishing it).
-    Logarithmic so a few huge stories don't flatten the scale.
+    Logarithmic so a few huge stories don't flatten the scale. Not rounded: DuckDB and
+    Trino round halfway values differently, and the app formats it.
     The representative article is the one with an image and the most coverage.
 -#}
 
@@ -18,8 +19,7 @@ story_stats as (
         story_key,
         count(*)                                                        as n_articles,
         count(distinct source_name)                                     as n_outlets,
-        array_to_string(list_slice(list(distinct source_name order by source_name), 1, 6), ', ')
-                                                                        as outlets_sample,
+        {{ distinct_sample('source_name', 6, ', ') }}                   as outlets_sample,
         cast(sum(n_events) as bigint)                                   as n_events,
         max(max_num_sources)                                            as num_sources,
         max(max_num_articles)                                           as num_articles,
@@ -30,20 +30,27 @@ story_stats as (
 
 ),
 
+-- A subquery instead of QUALIFY, which Athena does not support. The final select lists
+-- its columns, so article_rank stays behind.
 representative as (
 
     select *
-    from articles
-    qualify row_number() over (
-        partition by story_key
-        order by (image_url is not null) desc, max_num_sources desc, max_num_articles desc,
-                 first_seen, source_url
-    ) = 1
+    from (
+        select
+            *,
+            row_number() over (
+                partition by story_key
+                order by (image_url is not null) desc, max_num_sources desc,
+                         max_num_articles desc, first_seen, source_url
+            ) as article_rank
+        from articles
+    ) as ranked
+    where article_rank = 1
 
 )
 
 select
-    left(md5(r.story_key), 16)                                          as story_id,
+    substr({{ dbt.hash('r.story_key') }}, 1, 16)                        as story_id,
     coalesce(
         r.page_title,
         r.event_description || ' · ' || coalesce(r.action_geo_full_name, 'unknown location')
@@ -58,8 +65,7 @@ select
     s.n_events,
     s.num_sources,
     s.num_articles,
-    round(ln(1 + s.num_sources) + ln(1 + s.num_articles) + ln(1 + s.n_outlets), 3)
-                                                                        as importance,
+    ln(1 + s.num_sources) + ln(1 + s.num_articles) + ln(1 + s.n_outlets) as importance,
 
     r.category_key,
     r.category_name,
@@ -90,6 +96,8 @@ select
     s.last_seen
 
 from representative as r
-join story_stats as s using (story_key)
+-- ON rather than USING: Trino rejects r.story_key after USING (story_key)
+join story_stats as s
+    on r.story_key = s.story_key
 left join {{ ref('dim_country') }} as c
     on r.action_country_iso3 = c.country_iso3

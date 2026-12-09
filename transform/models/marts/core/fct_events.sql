@@ -2,16 +2,24 @@
     Main fact: one deduplicated, enriched GDELT event.
 
     Incremental on _ingested_at (not on the event date) so that old slots loaded later by a
-    backfill are picked up too. delete+insert on event_id keeps it idempotent when a slot
-    is reprocessed.
+    backfill are picked up too. Rows are replaced by event_id (delete+insert on DuckDB,
+    an Iceberg merge on Athena), so reprocessing a slot is idempotent.
+
+    On Athena the table is partitioned by date_added_day, so the map window and the
+    merges read only recent days. Incremental runs there also filter by recent bronze
+    partitions (macros/lake_windows.sql): a backfill of older days needs a run with a
+    wider bronze_lookback_days. A full refresh exceeds Athena's 100 partitions per
+    query, and dbt-athena then writes it in batches.
 -#}
 
 {{
     config(
         materialized='incremental',
         unique_key='event_id',
-        incremental_strategy='delete+insert',
+        incremental_strategy=upsert_strategy(),
         on_schema_change='append_new_columns',
+        partitioned_by=['date_added_day'],
+        incremental_predicates=recent_merge_predicates('date_added_day'),
     )
 }}
 
@@ -22,22 +30,30 @@ with new_rows as (
     where event_id is not null
     {% if is_incremental() %}
       and ingested_at > (
-          select coalesce(max(ingested_at), '1970-01-01'::timestamptz)
-                 - interval '{{ var("incremental_lookback_hours") }} hours'
+          select coalesce(max(ingested_at), timestamp '1970-01-01 00:00:00')
+                 - interval '{{ var("incremental_lookback_hours") }}' hour
           from {{ this }}
       )
+      {{ recent_partitions_filter('slot_date') }}
     {% endif %}
 
 ),
 
+-- A subquery instead of QUALIFY, which Athena does not support. The final select lists
+-- its columns, so version_rank stays behind.
 deduplicated as (
 
     select *
-    from new_rows
-    qualify row_number() over (
-        partition by event_id
-        order by ingested_at desc, date_added desc
-    ) = 1
+    from (
+        select
+            *,
+            row_number() over (
+                partition by event_id
+                order by ingested_at desc, date_added desc, source_file desc
+            ) as version_rank
+        from new_rows
+    ) as versions
+    where version_rank = 1
 
 ),
 
@@ -88,7 +104,7 @@ select
 
     -- quality
     e.event_date < cast(e.date_added as date)
-        - interval '{{ var("backdated_threshold_days") }} days'  as is_backdated,
+        - interval '{{ var("backdated_threshold_days") }}' day   as is_backdated,
 
     -- source and lineage
     e.source_url,

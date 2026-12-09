@@ -4,9 +4,10 @@
 -#}
 {{ config(severity='warn') }}
 
+-- cast: an integer division would truncate to 0 in Trino
 select
     count(*)                                              as articles,
     count(*) filter (where has_gkg_match)                 as matched,
-    round(count(*) filter (where has_gkg_match) / count(*), 3) as match_rate
+    round(cast(count(*) filter (where has_gkg_match) as double) / count(*), 3) as match_rate
 from {{ ref('int_map__articles') }}
-having count(*) filter (where has_gkg_match) / count(*) < 0.8
+having cast(count(*) filter (where has_gkg_match) as double) / count(*) < 0.8

@@ -19,6 +19,9 @@ vars:
   quality_lookback_days: 2
   # Map window (days back from the latest data point, not from "now").
   map_window_days: 7
+  # Athena only: incremental runs read the bronze partitions of the last N days (UTC).
+  # See macros/lake_windows.sql.
+  bronze_lookback_days: 2
 
   # Instability index (docs/index-methodology.md)
   baseline_windows: 12          # previous 7-day windows in a country's baseline
@@ -36,6 +39,10 @@ vars:
 
 models:
   worldvision:
+    # Athena only (dbt-duckdb ignores it). Iceberg rather than Hive: the workgroup enforces
+    # its results location, so Athena would put Hive tables in the results bucket, which
+    # expires objects after 7 days. Iceberg tables live in the lake (s3_data_dir).
+    +table_type: iceberg
     staging:
       +schema: staging
       +materialized: view
@@ -49,6 +56,7 @@ models:
 seeds:
   worldvision:
     +schema: reference
+    +table_type: iceberg  # Athena only, as for models
     ref_countries:
       +column_types:
         iso2: varchar

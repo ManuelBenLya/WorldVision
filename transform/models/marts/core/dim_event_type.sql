@@ -44,7 +44,8 @@ select
     codes.event_code = '057'                         as is_formal_agreement,
     categories.category_key = 'protest'              as is_protest,
     categories.category_key = 'armed_violence'       as is_armed_violence
+-- ON rather than USING: Trino rejects codes.event_root_code after USING (event_root_code)
 from codes
-left join roots using (event_root_code)
-left join bases using (event_base_code)
-left join categories using (event_root_code)
+left join roots on codes.event_root_code = roots.event_root_code
+left join bases on codes.event_base_code = bases.event_base_code
+left join categories on codes.event_root_code = categories.event_root_code

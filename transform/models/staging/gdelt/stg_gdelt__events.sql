@@ -61,10 +61,11 @@ renamed as (
         SOURCEURL                                             as source_url,
         {{ url_domain('SOURCEURL') }}                         as source_domain,
 
-        -- lineage
-        _source_file                                          as source_file,
-        _slot_ts                                              as slot_ts,
-        _ingested_at                                          as ingested_at
+        -- lineage (quoted: Athena rejects unquoted names starting with "_")
+        "_source_file"                                        as source_file,
+        "_slot_ts"                                            as slot_ts,
+        {{ bronze_slot_date() }}                              as slot_date,
+        "_ingested_at"                                        as ingested_at
 
     from source
 

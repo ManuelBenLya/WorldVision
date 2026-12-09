@@ -7,17 +7,22 @@ models:
       (reprocessed slots may duplicate; resolved in fct_events).
     columns:
       # Only recently ingested rows: testing the whole history on every 15-minute run
-      # scans a year of Parquet and exhausts memory.
+      # scans a year of Parquet and exhausts memory. On Athena, also only recent slot_date
+      # partitions: otherwise each test opens every bronze file, one S3 request each.
       - name: event_id
         data_tests:
           - not_null:
               config:
-                where: "ingested_at >= current_timestamp - interval '{{ var('quality_lookback_days') }}' day"
+                where: >-
+                  ingested_at >= current_timestamp - interval '{{ var('quality_lookback_days') }}' day
+                  {%- if target.type == 'athena' %} and slot_date >= current_date - interval '{{ var('quality_lookback_days') }}' day{% endif %}
       - name: date_added
         data_tests:
           - not_null:
               config:
-                where: "ingested_at >= current_timestamp - interval '{{ var('quality_lookback_days') }}' day"
+                where: >-
+                  ingested_at >= current_timestamp - interval '{{ var('quality_lookback_days') }}' day
+                  {%- if target.type == 'athena' %} and slot_date >= current_date - interval '{{ var('quality_lookback_days') }}' day{% endif %}
       - name: event_date
         description: Event date according to GDELT. May be long before date_added.
       - name: action_geo_country_fips
@@ -27,6 +32,12 @@ models:
     description: GKG articles with headline, image, tone and source language.
     columns:
       - name: document_url
-        data_tests: [not_null]
+        data_tests:
+          - not_null:
+              config:
+                # Athena: recent partitions only (see stg_gdelt__events).
+                where: >-
+                  {{ "slot_date >= current_date - interval '" ~ var('quality_lookback_days') ~ "' day"
+                     if target.type == 'athena' else 'true' }}
       - name: image_url
         description: Main image (og:image). http(s) URLs only.

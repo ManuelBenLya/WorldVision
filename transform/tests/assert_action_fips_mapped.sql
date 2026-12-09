@@ -7,7 +7,7 @@
 
 select
     action_geo_country_fips,
-    any_value(action_geo_full_name) as example_location,
+    min(action_geo_full_name)       as example_location,
     count(*)                        as events
 from {{ ref('fct_events') }}
 where action_geo_country_fips is not null

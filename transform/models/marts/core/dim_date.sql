@@ -14,8 +14,8 @@ select
     extract(quarter from date_day)              as quarter,
     extract(month from date_day)                as month,
     extract(week from date_day)                 as iso_week,
-    extract(isodow from date_day)               as iso_day_of_week,
-    extract(isodow from date_day) in (6, 7)     as is_weekend,
-    date_trunc('week', date_day)::date          as week_start,
-    date_trunc('month', date_day)::date         as month_start
+    {{ iso_day_of_week('date_day') }}               as iso_day_of_week,
+    {{ iso_day_of_week('date_day') }} in (6, 7)     as is_weekend,
+    cast(date_trunc('week', date_day) as date)  as week_start,
+    cast(date_trunc('month', date_day) as date) as month_start
 from spine

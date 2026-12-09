@@ -5,7 +5,7 @@
 
 with articles as (
 
-    select source_url, left(md5(story_key), 16) as story_id
+    select source_url, substr({{ dbt.hash('story_key') }}, 1, 16) as story_id
     from {{ ref('int_map__articles') }}
 
 )
@@ -30,5 +30,4 @@ from articles as a
 join {{ ref('int_events__categorized') }} as e
     on e.source_url = a.source_url
 where not e.is_backdated
-  and e.date_added > (select max(date_added) from {{ ref('fct_events') }})
-                     - interval '{{ var("map_window_days") }} days'
+  and e.date_added > {{ map_window_start() }}

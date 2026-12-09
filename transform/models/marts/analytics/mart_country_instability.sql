@@ -74,8 +74,9 @@ windows as (
         date_day,
         day_index,
         cast(incidents_7d as bigint)                         as incidents_7d,
-        conflict_7d / nullif(incidents_7d, 0)                as conflict_share,
-        protest_7d / nullif(incidents_7d, 0)                 as protest_share,
+        -- cast: an integer division would truncate to 0 in Trino
+        cast(conflict_7d as double) / nullif(incidents_7d, 0) as conflict_share,
+        cast(protest_7d as double) / nullif(incidents_7d, 0)  as protest_share,
         goldstein_x_7d / nullif(articles_7d, 0)              as goldstein,
         tone_x_7d / nullif(articles_7d, 0)                   as tone,
         day_index >= 7 and incidents_7d >= {{ var('min_window_events') }} as has_volume
@@ -120,22 +121,36 @@ z as (
         w.tone,
         b.baseline_n,
         w.has_volume and b.baseline_n >= {{ var('baseline_min_windows') }} as coverage_ok,
+        -- greatest() ignores NULLs in DuckDB and returns NULL in Trino: a missing term
+        -- falls back to the floor, which is what DuckDB did.
         (w.conflict_share - b.conflict_mu) / greatest(
-            b.conflict_sd,
-            sqrt(b.conflict_mu * (1 - b.conflict_mu) / nullif(w.incidents_7d, 0)),
+            coalesce(b.conflict_sd, {{ var('rate_sigma_floor') }}),
+            coalesce(
+                sqrt(b.conflict_mu * (1 - b.conflict_mu) / nullif(w.incidents_7d, 0)),
+                {{ var('rate_sigma_floor') }}
+            ),
             {{ var('rate_sigma_floor') }}
         )                                        as conflict_z,
         (w.protest_share - b.protest_mu) / greatest(
-            b.protest_sd,
-            sqrt(b.protest_mu * (1 - b.protest_mu) / nullif(w.incidents_7d, 0)),
+            coalesce(b.protest_sd, {{ var('rate_sigma_floor') }}),
+            coalesce(
+                sqrt(b.protest_mu * (1 - b.protest_mu) / nullif(w.incidents_7d, 0)),
+                {{ var('rate_sigma_floor') }}
+            ),
             {{ var('rate_sigma_floor') }}
         )                                        as protest_z,
         -- negative sign: falling Goldstein or tone means deterioration
         -0.5 * (
             (w.goldstein - b.goldstein_mu)
-                / greatest(b.goldstein_sd, {{ var('sentiment_sigma_floor') }})
+                / greatest(
+                    coalesce(b.goldstein_sd, {{ var('sentiment_sigma_floor') }}),
+                    {{ var('sentiment_sigma_floor') }}
+                )
             + (w.tone - b.tone_mu)
-                / greatest(b.tone_sd, {{ var('sentiment_sigma_floor') }})
+                / greatest(
+                    coalesce(b.tone_sd, {{ var('sentiment_sigma_floor') }}),
+                    {{ var('sentiment_sigma_floor') }}
+                )
         )                                        as sentiment_z
     from windows as w
     inner join baseline as b
@@ -147,9 +162,10 @@ pillars as (
 
     select
         *,
+        {#- coalesce: a NULL z counts as 0, as DuckDB's greatest() did -#}
         {%- for p in ['conflict', 'protest', 'sentiment'] %}
         case when coverage_ok then
-            100 * least(greatest({{ p }}_z, 0), {{ var('z_max') }}) / {{ var('z_max') }}
+            100 * least(greatest(coalesce({{ p }}_z, 0), 0), {{ var('z_max') }}) / {{ var('z_max') }}
         end                                      as {{ p }}_pillar{{ ',' if not loop.last }}
         {%- endfor %}
     from z
@@ -167,18 +183,26 @@ escalation as (
 
 ),
 
--- Latest WGI estimate not after the day's year.
+-- Latest WGI estimate not after the day's year. Subqueries instead of QUALIFY, which
+-- Athena does not support.
 stability as (
 
-    select e.country_iso3, e.date_day, i.value as political_stability
-    from escalation as e
-    inner join {{ ref('stg_worldbank__indicators') }} as i
-        on e.country_iso3 = i.country_iso3
-       and i.indicator_id = 'GOV_WGI_PV.EST'
-       and i.year <= extract(year from e.date_day)
-    qualify row_number() over (
-        partition by e.country_iso3, e.date_day order by i.year desc
-    ) = 1
+    select country_iso3, date_day, political_stability
+    from (
+        select
+            e.country_iso3,
+            e.date_day,
+            i.value                              as political_stability,
+            row_number() over (
+                partition by e.country_iso3, e.date_day order by i.year desc
+            )                                    as estimate_rank
+        from escalation as e
+        inner join {{ ref('stg_worldbank__indicators') }} as i
+            on e.country_iso3 = i.country_iso3
+           and i.indicator_id = 'GOV_WGI_PV.EST'
+           and i.year <= extract(year from e.date_day)
+    ) as estimates
+    where estimate_rank = 1
 
 ),
 
@@ -214,20 +238,24 @@ fatalities as (
 -- Latest World Bank population not after the day's year; GeoNames as fallback.
 population as (
 
-    select
-        s.country_iso3,
-        s.date_day,
-        coalesce(i.value, c.population)          as population
-    from spine as s
-    left join {{ ref('stg_worldbank__indicators') }} as i
-        on s.country_iso3 = i.country_iso3
-       and i.indicator_id = 'SP.POP.TOTL'
-       and i.year <= extract(year from s.date_day)
-    left join {{ ref('dim_country') }} as c
-        on s.country_iso3 = c.country_iso3
-    qualify row_number() over (
-        partition by s.country_iso3, s.date_day order by i.year desc nulls last
-    ) = 1
+    select country_iso3, date_day, population
+    from (
+        select
+            s.country_iso3,
+            s.date_day,
+            coalesce(i.value, c.population)      as population,
+            row_number() over (
+                partition by s.country_iso3, s.date_day order by i.year desc nulls last
+            )                                    as estimate_rank
+        from spine as s
+        left join {{ ref('stg_worldbank__indicators') }} as i
+            on s.country_iso3 = i.country_iso3
+           and i.indicator_id = 'SP.POP.TOTL'
+           and i.year <= extract(year from s.date_day)
+        left join {{ ref('dim_country') }} as c
+            on s.country_iso3 = c.country_iso3
+    ) as estimates
+    where estimate_rank = 1
 
 ),
 

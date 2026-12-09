@@ -1,8 +1,8 @@
 # Secret-free profile: everything comes from environment variables.
-# WORLDVISION_DATA_DIR must be an absolute path (the Makefile exports it).
 worldvision:
   target: dev
   outputs:
+    # Local and CI. WORLDVISION_DATA_DIR must be an absolute path (the Makefile exports it).
     dev:
       type: duckdb
       path: "{{ env_var('WORLDVISION_DATA_DIR') }}/warehouse/worldvision.duckdb"
@@ -14,3 +14,18 @@ worldvision:
         memory_limit: "{{ env_var('WORLDVISION_DUCKDB_MEMORY_LIMIT', '4GB') }}"
         preserve_insertion_order: false
         threads: 4  # each thread holds its own Parquet buffers
+
+    # Athena (Phase 3, ADR-0006): `make dbt-build-aws` sets the variables from the
+    # Terraform outputs. Credentials come from the AWS SDK chain: AWS_PROFILE locally, the
+    # function's role in Lambda.
+    aws:
+      type: athena
+      region_name: "{{ env_var('AWS_REGION', 'eu-west-1') }}"
+      database: awsdatacatalog
+      schema: marts
+      # Query results go to the location the workgroup enforces (7-day expiry).
+      work_group: "{{ env_var('WORLDVISION_ATHENA_WORKGROUP', 'worldvision') }}"
+      # Tables live next to bronze in the lake: s3://<lake>/warehouse/<schema>/<table>/<uuid>/
+      s3_data_dir: "{{ env_var('WORLDVISION_LAKE_URI') }}/warehouse/"
+      s3_data_naming: schema_table_unique
+      threads: 4

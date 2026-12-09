@@ -14,7 +14,7 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 
 .PHONY: help setup lint fmt test backfill backfill-gkg latest sources seeds-refresh dbt-deps dbt-build \
         serving validate dbt-docs app fixture-lake ci up down logs clean \
-        tf-bootstrap tf-init tf-plan tf-apply tf-check bronze-schema lake-sync
+        tf-bootstrap tf-init tf-plan tf-apply tf-check bronze-schema lake-sync dbt-parse-aws dbt-build-aws
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -22,7 +22,7 @@ help:  ## Show this help
 setup:  ## Create the venv, install dependencies and dbt packages
 	test -d $(VENV) || python3 -m venv $(VENV)
 	$(BIN)/pip install -q --upgrade pip
-	$(BIN)/pip install -q -e ".[dev]"
+	$(BIN)/pip install -q -e ".[dev,aws]"
 	$(BIN)/pre-commit install || true
 	$(MAKE) dbt-deps
 
@@ -85,7 +85,7 @@ CI_DATA_DIR := $(CURDIR)/.ci-data
 
 ci:  ## Same steps as GitHub Actions, on an isolated data directory
 	rm -rf $(CI_DATA_DIR)
-	$(MAKE) lint test fixture-lake dbt-deps dbt-build WORLDVISION_DATA_DIR=$(CI_DATA_DIR)
+	$(MAKE) lint test fixture-lake dbt-deps dbt-build dbt-parse-aws WORLDVISION_DATA_DIR=$(CI_DATA_DIR)
 
 up:  ## Start Postgres + Airflow (UI at http://localhost:8080)
 	mkdir -p orchestration/logs data
@@ -127,6 +127,17 @@ lake-sync:  ## Upload local bronze files missing from the S3 lake (aws s3 sync)
 	bucket=$$($(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform output -raw lake_bucket) && \
 	$(TF_ENV) aws s3 sync $(WORLDVISION_DATA_DIR)/lake/bronze s3://$$bucket/bronze \
 	  --exclude '*.tmp' --only-show-errors
+
+# dbt on Athena: the lake bucket and the workgroup come from the Terraform outputs.
+AWS_DBT_ENV = $(TF_ENV) \
+	WORLDVISION_LAKE_URI=s3://$$($(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform output -raw lake_bucket) \
+	WORLDVISION_ATHENA_WORKGROUP=$$($(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform output -raw athena_workgroup)
+
+dbt-parse-aws:  ## Render every model for Athena without connecting to AWS (CI runs it)
+	WORLDVISION_LAKE_URI=s3://ci-placeholder $(DBT) parse $(DBT_ARGS) --target aws --target-path target/aws-parse
+
+dbt-build-aws:  ## dbt build on Athena from the S3 lake (ARGS='-s fct_events+' to narrow it)
+	$(AWS_DBT_ENV) $(DBT) build $(DBT_ARGS) --target aws --target-path target/aws $(ARGS)
 
 tf-check:  ## Terraform fmt + validate, without AWS credentials (CI)
 	$(TF) fmt -check -recursive $(TF_DIR)
