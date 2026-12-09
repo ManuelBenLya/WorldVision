@@ -95,6 +95,46 @@ old run or the new one, never a mix. Old prefixes expire after two days.
 - The account must not join AWS Organizations or Control Tower: doing so moves it to the
   paid plan.
 
+### Amendment (2026-12-09): what the dbt port settled
+
+- **Every model and seed is an Iceberg table**, not only the incremental ones. The workgroup
+  enforces its results location, so Hive tables created by dbt would land in the results
+  bucket, which expires objects after 7 days. Iceberg tables live under
+  `s3://<lake>/warehouse/`.
+- **Reading little is designed in, not left to the engine.** Bronze is pruned on its
+  `slot_date` partitions with `current_date` in the SQL: incremental runs read the last
+  `bronze_lookback_days` (2 by default), and a backfill of older days is a run with a wider
+  value. Dates are never computed in Jinja, because dbt caches parsed configs between runs.
+  `fct_events` is partitioned by `date_added_day` (Iceberg names the partition of
+  `day(date_added)` the same way, so the transform clashes with the column), and its merges
+  only touch target rows of recent days (`incremental_predicates`). The lower bound of the
+  map window is looked up first and inlined as a literal: compared with a subquery, Iceberg
+  could not skip old files.
+- **Silent differences found while porting**, besides those listed above: Trino's
+  `[[:alnum:]]` matches accented letters, and `round()` of a double halfway between two
+  decimals can go the other way. Story keys use `[a-z0-9]`, and the marts no longer round:
+  the app formats numbers anyway.
+- **Parity.** `make parity` builds the fixtures on both engines into `parity_*` databases
+  and compares every model and seed: 27 of 27 identical. On the real lake (one year, 37.2
+  million events, the same snapshot in S3 and locally) every mart matched, and so did a
+  checksum of `fct_events`. A DuckDB build with the ported SQL also matched the build from
+  before the port.
+- **Measured cost**, eu-west-1, real lake:
+
+  | Run | Billed scan | Cost |
+  |---|---|---|
+  | Full refresh of every model | about 3.2 GB | $0.016 |
+  | Hourly map path (5 models, no tests) | about 0.27 GB | $0.0014 |
+  | Daily `dbt build` with tests | about 1.5 GB | $0.007 |
+
+  Hourly runs plus one daily build come to about $1.2 a month of Athena, under the
+  estimate above. The 10 MB minimum per query makes up half of the daily build's bill.
+- **For the serverless pipeline (milestone 5):** `UNLOAD` only writes timestamps with
+  millisecond precision, so the export casts `timestamp(6)` columns to `timestamp(3)`, as
+  the parity check already does. CSV query results lose the difference between NULL and an
+  empty string, so data is read back through `UNLOAD` to Parquet. Hourly merges add small
+  files and delete files to `fct_events`, so the schedule needs `OPTIMIZE` and `VACUUM`.
+
 ## Consequences
 
 - ✅ The pipeline runs without the laptop, and the result has a public URL.

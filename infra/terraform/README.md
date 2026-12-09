@@ -41,7 +41,14 @@ make tf-plan     # what would change, saved to platform/tfplan
 make tf-apply    # apply exactly that saved plan
 make tf-check    # fmt + validate, no credentials needed (what CI runs)
 make lake-sync   # upload local bronze files missing from the S3 lake
+make dbt-build-aws  # dbt build on Athena from the S3 lake (ARGS='-s fct_events+' to narrow it)
+make parity      # build the fixtures on DuckDB and on Athena, compare every model
 ```
+
+dbt creates its tables itself, as Iceberg tables in the `staging`, `intermediate`, `marts`
+and `reference` Glue databases, with their data under `s3://<lake>/warehouse/`. `make
+parity` works in `parity_*` databases and under `s3://<lake>/parity/`, overwritten on every
+run.
 
 The bronze table columns come from `platform/bronze_tables.json`, generated from the
 ingestion code. After changing what ingestion writes, run `make bronze-schema`, then plan
@@ -70,7 +77,9 @@ The free plan ends around 2027-04-08 (ADR-0006). To remove every resource:
 1. In `platform/terraform.tfvars` set `lake_force_destroy = true`, then `make tf-plan` and
    `make tf-apply` (the lake bucket can then be deleted with its data).
 2. `AWS_PROFILE=worldvision terraform -chdir=infra/terraform/platform destroy`
-3. Empty the state bucket (it keeps old versions), then
+3. Delete the `parity_*` Glue databases left by `make parity`, which Terraform does not
+   manage: `aws glue delete-database --name <name>` for each one.
+4. Empty the state bucket (it keeps old versions), then
    `AWS_PROFILE=worldvision terraform -chdir=infra/terraform/bootstrap destroy`.
 
 The lake can be rebuilt from the GDELT, World Bank and UCDP archives.
