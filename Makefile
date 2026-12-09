@@ -15,7 +15,7 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 .PHONY: help setup lint fmt test backfill backfill-gkg latest sources seeds-refresh dbt-deps dbt-build \
         serving validate dbt-docs app fixture-lake ci up down logs clean \
         tf-bootstrap tf-init tf-plan tf-apply tf-check bronze-schema lake-sync dbt-parse-aws dbt-build-aws \
-        parity
+        parity aws-image aws-run
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -142,6 +142,29 @@ dbt-build-aws:  ## dbt build on Athena from the S3 lake (ARGS='-s fct_events+' t
 
 parity:  ## Build the fixtures on DuckDB and on Athena, compare every model (ARGS=--help)
 	$(AWS_DBT_ENV) $(BIN)/python -m validation.parity $(ARGS)
+
+# The pipeline image is tagged with the commit, plus a timestamp when the tree has changes.
+# Tags are immutable in ECR, so an image already pushed for a clean commit is reused.
+AWS_IMAGE_TAG ?= $(shell git rev-parse --short HEAD)$(shell git diff --quiet HEAD || date -u +-dirty-%Y%m%d%H%M%S)
+TF_OUTPUT = $(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform output -raw
+
+aws-image:  ## Build the pipeline image, push it to ECR and record its tag for Terraform
+	@repo=$$($(TF_OUTPUT) pipeline_repository_url) && registry=$$($(TF_OUTPUT) pipeline_registry) && \
+	if $(TF_ENV) aws ecr describe-images --repository-name worldvision-pipeline \
+	     --image-ids imageTag=$(AWS_IMAGE_TAG) >/dev/null 2>&1; then \
+	  echo "$(AWS_IMAGE_TAG) is already in ECR"; \
+	else \
+	  docker build -f orchestration/aws/Dockerfile -t $$repo:$(AWS_IMAGE_TAG) . && \
+	  $(TF_ENV) aws ecr get-login-password | docker login --username AWS --password-stdin $$registry && \
+	  docker push $$repo:$(AWS_IMAGE_TAG); \
+	fi && \
+	echo 'pipeline_image_tag = "$(AWS_IMAGE_TAG)"' > $(TF_DIR)/platform/pipeline.auto.tfvars && \
+	echo "Recorded $(AWS_IMAGE_TAG) in $(TF_DIR)/platform/pipeline.auto.tfvars: now make tf-plan and tf-apply"
+
+FN    ?= transform
+EVENT ?= {"mode": "hourly"}
+aws-run:  ## Run a pipeline function now and wait for it (FN=ingest EVENT='{"feed": "gkg"}')
+	$(TF_ENV) $(BIN)/python orchestration/aws/invoke.py $(FN) '$(EVENT)'
 
 tf-check:  ## Terraform fmt + validate, without AWS credentials (CI)
 	$(TF) fmt -check -recursive $(TF_DIR)

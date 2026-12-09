@@ -1,0 +1,8 @@
+# Dependencies of the AWS pipeline image (orchestration/aws/Dockerfile), pinned to the
+# versions of the local .venv. Bump them together. No DuckDB: dbt targets Athena here.
+boto3==1.44.18
+dbt-athena==1.11.3
+dbt-core==1.12.8
+pyarrow==26.0.1
+pydantic-settings==2.16.3
+requests==2.34.2

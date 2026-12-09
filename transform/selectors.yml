@@ -1,0 +1,15 @@
+selectors:
+  # What the AWS pipeline rebuilds every hour (ADR-0006): the news map. Everything else,
+  # tests included, runs in the daily build. Locally: dbt run --selector hourly
+  - name: hourly
+    description: The map path, from new events to the map marts.
+    definition:
+      union:
+        - method: fqn
+          value: fct_events
+        - method: fqn
+          value: int_map__articles
+        - method: fqn
+          value: mart_map_stories
+        - method: fqn
+          value: mart_map_story_events
