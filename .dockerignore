@@ -1,0 +1,19 @@
+# Build context of both images, which build from the repository root: the Airflow image
+# (docker-compose.yml) and the AWS pipeline image (orchestration/aws/Dockerfile). Neither
+# needs the data, the virtualenv or build output, and private files (Terraform variables
+# and state, .env) must never reach a builder.
+data/
+.ci-data/
+.tmp/
+.venv/
+.git/
+.env
+infra/
+app/
+docs/
+tests/
+**/__pycache__/
+transform/target/
+transform/logs/
+transform/dbt_packages/
+transform/.user.yml
