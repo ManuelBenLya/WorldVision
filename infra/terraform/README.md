@@ -9,7 +9,7 @@ deletes resources until both match. Nothing is created by hand in the console.
 | Directory | What it creates | State |
 |---|---|---|
 | `bootstrap/` | The S3 bucket that stores Terraform state | Local file, git-ignored |
-| `platform/` | Lake and Athena results buckets, Glue databases and bronze tables, Athena workgroup, budget and alerts | In the bootstrap bucket |
+| `platform/` | Lake and Athena results buckets, Glue databases and bronze tables, Athena workgroup, the pipeline (ECR, Lambda, EventBridge schedules, alarms), budget and alerts | In the bootstrap bucket |
 | `modules/private-bucket/` | Reusable private bucket: no public access, SSE-S3, HTTPS only | — |
 
 Terraform keeps a **state file** recording which real resource each block created. The
@@ -43,6 +43,8 @@ make tf-check    # fmt + validate, no credentials needed (what CI runs)
 make lake-sync   # upload local bronze files missing from the S3 lake
 make dbt-build-aws  # dbt build on Athena from the S3 lake (ARGS='-s fct_events+' to narrow it)
 make parity      # build the fixtures on DuckDB and on Athena, compare every model
+make aws-image   # build and push the pipeline image (see The pipeline below)
+make aws-run FN=transform EVENT='{"mode": "hourly"}'  # run a pipeline function now
 ```
 
 dbt creates its tables itself, as Iceberg tables in the `staging`, `intermediate`, `marts`
@@ -59,6 +61,34 @@ Read every plan before applying it: `+` creates, `~` changes in place, `-/+` rep
 
 If something is changed by hand in the console, the next plan shows it as drift and
 offers to undo it. Make the change in code instead.
+
+## The pipeline
+
+One container image runs as three Lambda functions (`orchestration/aws/`), started by
+EventBridge Scheduler: GDELT ingestion every 15 minutes, the dbt map path on Athena every
+hour (the full build with tests daily at 03:25 UTC), World Bank and UCDP monthly. Each
+transformation ends by unloading the serving marts to `s3://<lake>/serving/`.
+
+The functions need an image before they can exist, so the first deployment takes two
+rounds:
+
+1. `make tf-plan` and `make tf-apply`: the ECR repository, roles and log groups.
+2. `make aws-image`: builds the image, pushes it and records its tag in
+   `platform/pipeline.auto.tfvars` (git-ignored).
+3. `make tf-plan` and `make tf-apply` again: the functions, alarms and schedules, the
+   schedules still disabled.
+4. Try each function by hand: `make aws-run FN=ingest EVENT='{"feed": "events"}'`,
+   `make aws-run FN=transform EVENT='{"mode": "daily"}'`, `make aws-run FN=slow_sources EVENT='{}'`.
+5. Set `pipeline_schedules_enabled = true` in `platform/terraform.tfvars`, plan and apply.
+
+Code changes reach AWS the same way: `make aws-image`, then plan and apply (the functions
+point at the image by digest). Logs are in CloudWatch under `/aws/lambda/worldvision-*`
+for 14 days; errors and a transformation that stops running email the alerts topic.
+
+After loading older days into bronze (a backfill), the hourly runs will not see them:
+they read only the last `bronze_lookback_days`. Run
+`make aws-run FN=transform EVENT='{"mode": "daily", "vars": {"bronze_lookback_days": 10}}'`
+once.
 
 ## Cost guardrails
 

@@ -33,6 +33,8 @@ make lake-sync                  # upload local bronze files missing from the S3 
 make bronze-schema              # regenerate infra/terraform/platform/bronze_tables.json after changing ingested columns
 make dbt-build-aws              # dbt build on Athena from the S3 lake (ARGS='-s fct_events+' to narrow it)
 make parity                     # build the fixtures on DuckDB and on Athena and compare every model row by row
+make aws-image                  # build + push the Lambda image, record its tag in platform/pipeline.auto.tfvars (then tf-plan/tf-apply)
+make aws-run FN=transform EVENT='{"mode": "hourly"}'   # invoke a pipeline function now and wait for it
 ```
 
 dbt on a single model: `.venv/bin/dbt build --project-dir transform --profiles-dir transform -s fct_events+`.
@@ -44,10 +46,12 @@ Data flow: `ingestion/` (Python) → `data/lake/bronze/<feed>/date=YYYY-MM-DD/<Y
 
 Ingestion writes through `ingestion/lake.py`, by lake-relative key, to `data/lake` or to S3 when `WORLDVISION_LAKE_URI=s3://<bucket>` (Phase 3, ADR-0006). In AWS, Athena reads the same files through Glue tables in the `bronze` database, declared in `infra/terraform/platform/bronze.tf`. The same dbt project runs there as target `aws` (dbt-athena): sources resolve to those Glue tables, and models become Iceberg tables under `s3://<lake>/warehouse/` in the `staging`, `intermediate`, `marts` and `reference` Glue databases.
 
+The AWS pipeline is one container image (`orchestration/aws/Dockerfile`) behind three Lambda functions (`orchestration/aws/handlers.py`), started by EventBridge Scheduler (`infra/terraform/platform/{pipeline,schedules}.tf`): `ingest` (one GDELT feed every 15 min, same window as the DAG; an event with `start`/`end` backfills that range inside Lambda), `transform` (hourly: `dbt run --selector hourly`, the map path; daily at 03:25 UTC: full `dbt build` + Iceberg `OPTIMIZE`/`VACUUM`; both then export) and `slow_sources` (monthly). `serving/athena.py` exports with `UNLOAD` to `s3://<lake>/serving/runs/<run_id>/<table>/`, then rewrites `serving/_manifest.json` to point at the run and keeps the last 3 runs.
+
 - **Feeds**: `ingestion/gdelt/core.py` is the generic engine (slots, download, MD5, atomic idempotent writes). Each GDELT file type is a `Feed(name, suffix, parse)`: `events.py` (`EVENTS`, 61 cols) and `gkg.py` (`GKG`, projected to 11 of 27 cols at ingest: GCAM is 70% of the volume). A new GDELT file type (e.g. the `*.translation.*` non-English feeds) is just a new `Feed`.
 - **Slow sources**: `ingestion/worldbank.py` and `ingestion/ucdp.py` write bronze only; the monthly DAG `slow_sources` runs them and the next 15-min `dbt build` picks them up. UCDP uses the public download files (no token) and precedence final > quarterly > monthly.
 - **Instability index**: `int_country_daily_signals` (incremental by day, counts deduplicated incidents) → `mart_country_instability`. Parameters are dbt vars; formulas, validation definitions and results are in `docs/index-methodology.md`. `validation/backtest.py` repeats the default weights, so change both together. Don't tune parameters against the backtest period.
-- **The app never touches DuckDB** (single writer): it reads `data/serving/*.parquet`. The cache key is the file mtime, and a fragment polls `_manifest.json` every 60 s to rerun the page when new data lands. Adding a table to the app means adding it to `SERVING_TABLES` in `serving/export.py`.
+- **The app never touches DuckDB** (single writer): it reads `data/serving/*.parquet`. The cache key is the file mtime, and a fragment polls `_manifest.json` every 60 s to rerun the page when new data lands. Adding a table to the app means adding it to `SERVING_TABLES` in `serving/export.py` (both exports read it).
 - **Map unit = a news story, not a CAMEO event.** `int_map__articles` (one row per article in the `map_window_days` window, anchored on the latest `date_added`, not on wall-clock time) → `mart_map_stories` groups syndicated articles by normalized headline (`story_key`). `mart_map_story_events` holds the events behind each story for the detail panel. Events and GKG join on `SOURCEURL = DocumentIdentifier`.
 
 Invariants that span several files (break them and things fail in non-obvious ways):
@@ -67,6 +71,8 @@ Invariants that span several files (break them and things fail in non-obvious wa
 - **Staging views embed the absolute data path** of whoever built them (container or host): after switching, rebuild the views you select downstream of.
 - **DuckDB allows a single writer.** The DAG has `max_active_runs=1`. Don't run dbt locally while Airflow is writing. DuckDB/dbt versions are pinned in `orchestration/Dockerfile` (dbt lives in an isolated venv at `/home/airflow/dbt-venv`) so the file format matches the local `.venv`. Bump them together.
 - **Code is mounted into the Airflow containers** (`ingestion/`, `serving/`, `transform/`, `data/` → `/opt/worldvision/...`, with `PYTHONPATH=/opt/worldvision`). Python/DAG changes don't need an image rebuild; dependency changes do (`orchestration/requirements-airflow.txt`).
+- **The Lambda image bakes the code in**: any change to `ingestion/`, `serving/`, `transform/` or the handlers reaches AWS only after `make aws-image` + `make tf-plan`/`tf-apply` (functions are pinned by digest). It is Python 3.12 (dbt-athena pins `mmh3<4.2`, which has no wheels for newer Pythons) with dependencies pinned in `orchestration/aws/requirements.txt` to the local `.venv` versions, and no DuckDB: don't import `duckdb` at module level in code the handlers load. Both images build from the repo root, trimmed by `/.dockerignore` (keeps `data/`, `.venv` and `infra/` with its private tfvars out of the context).
+- **The cloud transformation runs one at a time through an S3 lock** (`pipeline/transform.lock`, created with `If-None-Match`): the account's Lambda concurrency quota (10) is too low to reserve concurrency. `make dbt-build-aws` from the laptop does not take the lock, so disable the schedules or use `make aws-run` while they are on. The functions exist only once `pipeline_image_tag` is set, and the schedules run only with `pipeline_schedules_enabled = true` in `terraform.tfvars`.
 
 ## App (`app/`)
 

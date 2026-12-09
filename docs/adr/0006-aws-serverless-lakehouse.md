@@ -135,6 +135,46 @@ old run or the new one, never a mix. Old prefixes expire after two days.
   empty string, so data is read back through `UNLOAD` to Parquet. Hourly merges add small
   files and delete files to `fct_events`, so the schedule needs `OPTIMIZE` and `VACUUM`.
 
+### Amendment (2026-12-09): the serverless pipeline as built
+
+- **No reserved concurrency.** The account's Lambda quota is 10 concurrent executions,
+  and AWS refuses any reservation that leaves fewer than 10 unreserved. Instead,
+  `transform` takes a lock object in S3 created with `If-None-Match`: a second run finds
+  it and exits. A lock older than 16 minutes (longer than any run can last) was left by
+  a killed run and is replaced with `If-Match`, so only one taker wins. The schedules
+  never start two transformations together anyway: the hourly one skips 03:25, when the
+  daily build runs.
+- **The export prunes old serving runs**, keeping the last three, rather than an S3
+  lifecycle rule: the snapshot the manifest names survives even if the pipeline stops
+  for days.
+- **Schedules (UTC):** ingestion at :02, :17, :32 and :47; the map path at :25 (`dbt run
+  --selector hourly`); the full `dbt build` with tests at 03:25, followed by `OPTIMIZE`
+  and `VACUUM` of the two merged tables; World Bank and UCDP on the 1st at 05:00. Each
+  event carries its scheduled time.
+- **The image** is Python 3.12 with no DuckDB (dbt-athena pins `mmh3 < 4.2`, which has no
+  prebuilt wheels for newer Pythons), about 370 MB compressed. Functions point at it by
+  digest; they exist only once an image has been pushed, and the schedules stay
+  disabled until `pipeline_schedules_enabled` is set.
+- **Backfills run inside Lambda**: an `ingest` event with `start` and `end` loads that
+  range, about a day of GKG per call, at AWS bandwidth instead of the laptop's. A daily
+  transform with a wider `bronze_lookback_days` then picks the days up. This filled the
+  4–9 December gap, and hours of 3–4 December that had never been ingested.
+- **Found while deploying:** Lambda has no `/dev/shm`, where dbt's multiprocessing locks
+  live, so the handler swaps in threading locks before importing dbt. Terraform's
+  `jsonencode` escapes `<` and `>`, which hid the `<aws.scheduler.scheduled-time>`
+  placeholder from the scheduler until it was inserted after encoding.
+- **Measured in Lambda:** a scheduled ingestion takes 1 to 3 seconds and up to 550 MB
+  (1536 MB are configured because a one-day GKG backfill peaks near 1.1 GB); the hourly
+  transformation about 70 seconds and the daily one about 165 seconds, both near 500 MB
+  of the 1024 MB configured. That adds up to about 85,000 GB-seconds a month, within the
+  400,000 Lambda gives for free.
+- **Athena, corrected.** The hourly figure in the previous amendment was measured while
+  the 4–9 December gap still emptied most of the map window. With a full window a
+  scheduled hourly run bills about 0.54 GB including the export ($0.0027): about $2.2 a
+  month of Athena with the daily build, still under the estimate. Most of it is the GKG headlines
+  of the 7-day window, read again every hour; an incremental articles table would remove
+  that if the cost ever matters.
+
 ## Consequences
 
 - ✅ The pipeline runs without the laptop, and the result has a public URL.
