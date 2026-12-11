@@ -149,10 +149,11 @@ lake-sync:  ## Upload local bronze files missing from the S3 lake (aws s3 sync)
 	$(TF_ENV) aws s3 sync $(WORLDVISION_DATA_DIR)/lake/bronze s3://$$bucket/bronze \
 	  --exclude '*.tmp' --only-show-errors
 
-# dbt on Athena: the lake bucket and the workgroup come from the Terraform outputs.
-AWS_DBT_ENV = $(TF_ENV) \
-	WORLDVISION_LAKE_URI=s3://$$($(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform output -raw lake_bucket) \
-	WORLDVISION_ATHENA_WORKGROUP=$$($(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform output -raw athena_workgroup)
+# dbt on Athena: the lake bucket and the workgroup come from the Terraform outputs. They are
+# read first so that a failed lookup (e.g. no network) stops the command instead of
+# running it with an error message as the bucket name.
+AWS_DBT_ENV = lake=$$($(TF_OUTPUT) lake_bucket) && workgroup=$$($(TF_OUTPUT) athena_workgroup) && \
+	$(TF_ENV) WORLDVISION_LAKE_URI=s3://$$lake WORLDVISION_ATHENA_WORKGROUP=$$workgroup
 
 dbt-parse-aws:  ## Render every model for Athena without connecting to AWS (CI runs it)
 	WORLDVISION_LAKE_URI=s3://ci-placeholder $(DBT) parse $(DBT_ARGS) --target aws --target-path target/aws-parse
