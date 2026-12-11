@@ -22,13 +22,8 @@ aws = [
     "worldvision[dbt]",
     "dbt-athena>=1.11,<2",
 ]
-app = [
-    "streamlit>=1.50",
-    "pydeck>=0.9",
-    "plotly>=6",
-]
 dev = [
-    "worldvision[dbt,app]",
+    "worldvision[dbt]",
     "pytest>=8",
     "responses>=0.25",
     "moto[server]>=5.1",  # local S3 server for the lake tests

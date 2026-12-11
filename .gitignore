@@ -26,7 +26,6 @@ orchestration/logs/*
 *.json.key
 .env.*
 !.env.example
-.streamlit/secrets.toml
 *.pem
 *.key
 # Cloud credentials and Terraform state (phase 3)

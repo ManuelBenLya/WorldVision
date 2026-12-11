@@ -13,7 +13,7 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 .NOTPARALLEL:
 
 .PHONY: help setup lint fmt test backfill backfill-gkg latest sources seeds-refresh dbt-deps dbt-build \
-        serving validate dbt-docs app fixture-lake ci up down logs clean \
+        serving validate dbt-docs fixture-lake ci up down logs clean \
         tf-bootstrap tf-init tf-plan tf-apply tf-check bronze-schema lake-sync dbt-parse-aws dbt-build-aws \
         parity aws-image aws-run
 
@@ -72,9 +72,6 @@ validate:  ## Backtest the instability index against UCDP (needs a built warehou
 dbt-docs:  ## Generate and serve dbt docs
 	$(DBT) docs generate $(DBT_ARGS)
 	$(DBT) docs serve $(DBT_ARGS)
-
-app:  ## Dashboard and map at http://localhost:8501
-	$(BIN)/streamlit run app/streamlit_app.py
 
 fixture-lake:  ## Minimal lake from the test fixtures (for CI)
 	$(BIN)/worldvision gdelt load-file --feed events tests/fixtures/20261201210000.export.CSV

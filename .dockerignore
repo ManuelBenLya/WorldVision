@@ -9,7 +9,6 @@ data/
 .git/
 .env
 infra/
-app/
 docs/
 tests/
 **/__pycache__/
