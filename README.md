@@ -14,9 +14,10 @@ detector of rising violence ([results](#instability-index-experimental)).
 
 ## Architecture (local batch)
 
-**What you can see:** a **world news map**, near real time (≤ 15-30 min delay). Each point
-is a story (syndicated articles are grouped); clicking it shows its image, headline,
-actors, place and the extracted CAMEO events. Filters by time window, category, country,
+**What you can see:** a **world news map**, near real time (≤ 15-30 min delay), drawn on
+a dark globe that turns slowly while idle. Each point is a story (syndicated articles are
+grouped); hovering it sends ripples across the surface, and clicking it shows its image,
+headline, actors, place and the extracted CAMEO events. Filters by time window, category, country,
 importance and text. There is also a **dashboard** with a choropleth map, a country
 ranking and daily trends. The **instability index** page ranks countries by how unusual
 their week is, with the pillars, trend and stories behind each score.
@@ -83,7 +84,7 @@ flowchart LR
 
 ## Screenshots
 
-![Live news map with the detail panel of a story](docs/images/live-map.png)
+![Live news map on a dark globe, with the detail panel of a story](docs/images/live-map.png)
 
 ![Dashboard with the protest choropleth, country ranking and daily trends](docs/images/dashboard.png)
 

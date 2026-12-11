@@ -55,6 +55,10 @@ A backend comes back in Phase 4, when streaming needs to push updates to the map
   the generic decoder bundle (Brotli, GZIP, LZ4) added 72 KB gzipped for nothing.
   DuckDB writes timestamps as INT64 and Athena as INT96; both decode to the same epoch
   milliseconds, which unit tests check on both encodings.
+- **Decoding runs in Web Workers** (a pool of up to two, `web/src/data/parquet.worker.ts`).
+  The page fetches each file and transfers its bytes; the worker returns the rows. On the
+  main thread, switching the map to a week (about 100k stories in 8 files) blocked the
+  page for up to 190 ms at a time.
 
 ### Front end
 
@@ -62,15 +66,34 @@ A backend comes back in Phase 4, when streaming needs to push updates to the map
   - **react-router** keeps filters and the selected story in the URL.
   - **TanStack Query** polls the manifest every 60 seconds and caches files by path,
     which never changes content.
-- **The news map** uses MapLibre GL over CARTO's keyless basemaps.
-  - Stories are drawn as a circle layer, with hover and selection through feature state,
-    plus a heatmap view.
-  - New data replaces the sources without touching the camera.
+- **The news map** is a dark globe in space in both page themes, with MapLibre GL's globe
+  projection.
+  - CARTO's keyless dark style is cut from 95 layers to about a dozen (land, sea, country
+    borders, place names) and recoloured. Changing the page theme no longer reloads it.
+  - The sun sits low behind the globe: a thin rim of atmosphere lights up and the disc
+    stays dark. A sun in front washes the whole disc out, because MapLibre's atmosphere
+    covers it too.
+  - Stories are dots with a soft glow, laid on the surface, plus a heatmap view. Hover and
+    selection use feature state.
+  - Hovering a story starts water-drop ripples, a click splashes and the open story
+    pulses. They are DOM markers on the surface, animated by CSS `transform` and
+    `opacity` only, so the browser's compositor plays them without redrawing the map.
+    Reduced motion shows a still ring.
+  - The globe turns slowly after 8 seconds without interaction and stops at the first
+    pointer, wheel, touch or key, or while a story is open. It does not turn with reduced
+    motion.
+  - MapLibre's feature queries also return dots on the far side of the globe; hit testing
+    keeps only dots whose screen position maps back to themselves.
+  - New data replaces the sources without touching the camera. Opening a story changes
+    only `?story=`, so the filters and the stories they select are not recomputed.
+- **Pointer moves** are handled once per frame, and only a change of story under the
+  pointer does any work.
 - **Charts and choropleths** use Observable Plot, with Natural Earth 1:110m shapes
   (`world-atlas`).
 - **Colour** follows the validated palette of ADR-0004: three categorical colours plus
   grey. Dark mode flips the anchor of the sequential ramp, so low values recede into the
-  dark surface.
+  dark surface. The globe draws its stories in the dark-mode colours, which pass every
+  check against both its sea and its land colour.
 
 ### Hosting (`infra/terraform/platform/web.tf`)
 
@@ -90,7 +113,7 @@ A backend comes back in Phase 4, when streaming needs to push updates to the map
   - a Content-Security-Policy based on `default-src 'self'`;
   - images from any HTTPS news outlet;
   - CARTO in `connect-src`;
-  - `blob:` workers for MapLibre;
+  - workers from the app's origin (Parquet) and `blob:` (MapLibre);
   - inline styles, which Plot needs;
   - HSTS, `nosniff`, `frame-ancestors 'none'` and DENY framing, and a referrer policy.
 - **`make web-deploy`** uploads the hashed assets first, then `index.html`, then deletes
@@ -113,12 +136,25 @@ A backend comes back in Phase 4, when streaming needs to push updates to the map
 
 | What | Size |
 |---|---|
-| App shell (React, router, query, Parquet reader) | 118 KB gzipped |
-| Map page chunk (MapLibre) | 307 KB gzipped |
+| App shell (React, router, query) | 96 KB gzipped |
+| Parquet decoder, in its worker (and on demand where workers fail) | 22 KB gzipped |
+| Map page chunk (MapLibre) | 312 KB gzipped |
 | Charts chunk (Plot, d3) | 134 KB gzipped |
 | Data for the map's default view (24 hours) | 1.3 MB |
 | Data for opening a story (one shard of details and events) | 0.56 MB |
 | The whole `map_stories` export the Streamlit app loaded | 22 MB |
+
+Main-thread long tasks (over 50 ms) on the map page, measured with Playwright on an Intel
+UHD laptop GPU against a week of real data. Before means the first version of the map, on
+a flat projection:
+
+| Interaction | Before | Globe |
+|---|---|---|
+| Switch to 7 days (about 100k stories) | 5 tasks, 479 ms in all, longest 186 ms | 1 task, 53 ms |
+| Show 3,000 stories | 1 task, 111 ms | none |
+| Hover, drag, open and close a story | none, 60 fps | none, 60 fps |
+| Wheel zoom | none | 1 task, 52 ms (MapLibre's tiles) |
+| First load | 3 tasks, longest 126 ms | 4 tasks, longest 98 ms |
 
 ## Consequences
 
