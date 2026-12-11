@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-01
+- **Amended by:** ADR-0008 (story colours need the headline and the actors to agree)
 
 ## Context
 
@@ -46,15 +47,16 @@ stories don't flatten the scale.
 
 ### Anti-clutter
 Defaults: 24 h window, the 750 most important stories, no noisy categories (statements
-and verbal tension) and **no country-only events**, which a toggle enables. Stories
-sharing a coordinate are spread in a **deterministic spiral** so all of them are
-clickable. There is also a density view (weighted heatmap).
+and verbal tension; since ADR-0008, "Other news") and **no country-only events**, which a
+toggle enables. Stories sharing a coordinate are spread in a **deterministic spiral** so
+all of them are clickable. There is also a density view (weighted heatmap).
 
 ### Colour
 Validated palette (dataviz skill, `--pairs all`): a map compares every colour against
 every other, so the maximum is **3 categorical colours**. The 10 categories collapse into
 conflict, protests and cooperation, plus grey for the rest. The filter still works on the
-detailed categories.
+detailed categories. Since ADR-0008 a story only takes a colour when its headline and the
+actors of one of its events agree.
 
 ### Technology
 Streamlit + pydeck (WebGL, selection with `on_select`) in phase 1. In phase 4 the live

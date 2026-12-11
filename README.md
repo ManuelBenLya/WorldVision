@@ -16,8 +16,11 @@ detector of rising violence ([results](#instability-index-experimental)).
 
 **What you can see:** a **world news map**, near real time (≤ 15-30 min delay), drawn on
 a dark globe that turns slowly while idle. Each point is a story (syndicated articles are
-grouped); hovering it sends ripples across the surface, and clicking it shows its image,
-headline, actors, place and the extracted CAMEO events. Filters by time window, category, country,
+grouped), coloured as conflict, protest or cooperation only when its headline and the
+actors of its events agree (61% right on a held-out labelled day, against 12% before;
+[ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md)). Hovering a point
+sends ripples across the surface, and clicking it shows its image, headline, actors,
+place and the extracted CAMEO events. Filters by time window, category, country,
 importance and text. There is also a **dashboard** with a choropleth map, a country
 ranking and daily trends. The **instability index** page ranks countries by how unusual
 their week is, with the pillars, trend and stories behind each score.
@@ -153,7 +156,7 @@ make down
 ingestion/          Python connectors (GDELT, World Bank, UCDP, reference) + `worldvision` CLI
 serving/            exports the serving tables as runs behind a manifest (serving/contract.py)
 web/                React + TypeScript app: news map (MapLibre GL), dashboard and index (Observable Plot)
-validation/         backtest of the index against UCDP
+validation/         backtest of the index against UCDP, engine parity, map colours against labels
 transform/          dbt project (staging → intermediate → marts, tests, seeds)
 orchestration/      Airflow DAGs + Dockerfile
 infra/              Postgres init; Terraform for AWS (lake, Athena, Lambda pipeline, CloudFront)
@@ -171,6 +174,7 @@ tests/              pytest + fixtures
 - [ADR-0005](docs/adr/0005-instability-index.md) · Country instability index v1: sources and design ([methodology](docs/index-methodology.md))
 - [ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md) · Phase 3 on AWS: a serverless lakehouse within the free plan
 - [ADR-0007](docs/adr/0007-static-web-front-end.md) · A static web front end on CloudFront (replaces Streamlit)
+- [ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md) · A map story takes a colour only when its headline and its actors agree
 
 ## Roadmap
 
