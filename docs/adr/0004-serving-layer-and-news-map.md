@@ -71,3 +71,19 @@ the view, data pushed over SSE), reusing `mart_map_stories`.
   that is the main reason to move to MapLibre in phase 4.
 - ⚠️ Grouping by headline is a heuristic: two different stories with the same generic
   headline would merge. Unlikely within a 7-day window; documented here.
+
+## Amendment (2026-12-11): the map leaves Streamlit in Phase 3
+
+The move to MapLibre GL planned for Phase 4 happened in Phase 3, and without FastAPI.
+A static web app reads the serving layer straight from the browser ([ADR-0007](0007-static-web-front-end.md)).
+
+- **The serving layer keeps its role:** atomic snapshots behind a manifest.
+- **Its contract is now version 2:**
+  - every export is a run under `runs/<run_id>/`;
+  - the manifest lists each file;
+  - dbt views in `transform/models/serving/` shape the stories for the browser. Map
+    points are split by day, and details and events by shard.
+- **The map design above carries over unchanged:** story unit, importance, defaults,
+  spiral, density view, and the three categorical colours plus grey.
+- **Streamlit is retired.** With it go the cache on file `mtime` and the rerun-per-click
+  limitation.

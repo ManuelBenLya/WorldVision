@@ -175,6 +175,18 @@ old run or the new one, never a mix. Old prefixes expire after two days.
   of the 7-day window, read again every hour; an incremental articles table would remove
   that if the cost ever matters.
 
+### Amendment (2026-12-11): the public demo is a static site
+
+- **Section 6 changes: no read-only key.** The demo is not Streamlit Community Cloud with
+  a read-only key. A CloudFront distribution reads the lake's `serving/*` prefix with
+  origin access control, and the web app's static build from a second private bucket
+  ([ADR-0007](0007-static-web-front-end.md)). No IAM user or access key exists for the
+  demo, and the lake still blocks all public access.
+- **Section 4 is extended.** The export writes serving contract v2: one folder per table
+  in each run, partitioned where the browser needs it, and a manifest that lists every
+  file. `UNLOAD` writes no file for an empty result, so an empty table is listed with no
+  files, and the parity check treats it as equal to an empty DuckDB table.
+
 ## Consequences
 
 - ✅ The pipeline runs without the laptop, and the result has a public URL.

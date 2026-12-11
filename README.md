@@ -8,6 +8,8 @@
 compared with its own normal, and why*. Backtested against UCDP, it is **not** a reliable
 detector of rising violence ([results](#instability-index-experimental)).
 
+**Live demo:** <https://d32z3g75q7i860.cloudfront.net>, updated every hour from AWS.
+
 ---
 
 ## Architecture (local batch)
@@ -39,8 +41,8 @@ flowchart LR
         INT[intermediate<br/>FIPS→ISO-3]
         M[marts<br/>fct_events · dims · aggregates<br/>mart_map_stories<br/>mart_country_instability]
     end
-    SV[(data/serving<br/>atomic Parquet)]
-    APP[Streamlit<br/>map · dashboard · index]
+    SV[(data/serving<br/>runs + manifest)]
+    APP[Web app · React<br/>map · dashboard · index]
     A{{Airflow 3<br/>15 min · monthly}}
     G --> I
     K --> I
@@ -59,13 +61,33 @@ flowchart LR
 | Staging | silver | `transform/models/staging` | snake_case renaming, typing with `try_cast` |
 | Intermediate | silver | `transform/models/intermediate` | Reusable logic (e.g. FIPS → ISO-3 mapping) |
 | Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events`; index: `mart_country_instability` |
-| Serving | — | `data/serving/*.parquet` | Atomic mart snapshots read by the app (DuckDB allows a single writer) |
+| Serving | — | `data/serving/runs/<run>/` | Parquet runs behind a manifest that lists their files, read by the web app in the browser (DuckDB allows a single writer) |
+
+### In AWS (Phase 3)
+
+The same code runs serverless ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)), and
+the web app is a static site on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md)):
+no server and no credentials sit between a visitor and the data.
+
+```mermaid
+flowchart LR
+    EB{{EventBridge Scheduler}} --> LI[Lambda ingest<br/>every 15 min]
+    EB --> LT[Lambda transform<br/>hourly · daily build]
+    LI --> BR[(S3 lake<br/>bronze)]
+    BR --> AT[Athena + Glue<br/>dbt · Iceberg]
+    LT -.runs.-> AT
+    AT -->|UNLOAD| SR[(S3 lake<br/>serving runs + manifest)]
+    WB[(S3<br/>web build)] --> CF[CloudFront<br/>origin access control]
+    SR --> CF --> BW[Browser<br/>React · MapLibre · Plot]
+```
 
 ## Screenshots
 
 ![Live news map with the detail panel of a story](docs/images/live-map.png)
 
-![Dashboard with the protest choropleth, country ranking and daily trend](docs/images/dashboard.png)
+![Dashboard with the protest choropleth, country ranking and daily trends](docs/images/dashboard.png)
+
+![Instability index: escalation ranking, world map and the detail of one country](docs/images/instability.png)
 
 ## Instability index (experimental)
 
@@ -92,7 +114,7 @@ Improving the formula is left for a v2, to be tested on data not used here.
 
 ## Getting started
 
-Requirements: Python ≥ 3.12, Docker (Airflow only), `make`.
+Requirements: Python ≥ 3.12, Node 26 (web app), Docker (Airflow only), `make`.
 
 ```bash
 cp .env.example .env
@@ -101,10 +123,11 @@ make backfill DAYS=90      # 90 days of GDELT events (≈ 800 MB, a few minutes)
 make sources               # World Bank and UCDP (required by dbt-build)
 make backfill-gkg          # 7 days of GKG: headlines and images (≈ 4.7 GB download → 300 MB)
 make dbt-build             # seeds + models + tests in DuckDB + export to data/serving
-make app                   # map and dashboard at http://localhost:8501
+make web-setup             # web app dependencies (npm ci)
+make web-dev               # map, dashboard and index at http://localhost:5173
 make validate              # backtest of the index against UCDP
 make test                  # tests (unit + end-to-end integration on fixtures)
-make ci                    # lint, tests and dbt build on an isolated .ci-data/ directory
+make ci                    # lint, tests, dbt build and the web app checks on an isolated .ci-data/ directory
 ```
 
 The index needs at least 9 weeks of events; the backtest used a year (`DAYS=365`, about
@@ -127,12 +150,12 @@ make down
 
 ```
 ingestion/          Python connectors (GDELT, World Bank, UCDP, reference) + `worldvision` CLI
-serving/            exports the marts to data/serving (serving layer)
-app/                Streamlit: live map (pydeck), dashboard and instability index (plotly)
+serving/            exports the serving tables as runs behind a manifest (serving/contract.py)
+web/                React + TypeScript app: news map (MapLibre GL), dashboard and index (Observable Plot)
 validation/         backtest of the index against UCDP
 transform/          dbt project (staging → intermediate → marts, tests, seeds)
 orchestration/      Airflow DAGs + Dockerfile
-infra/              infrastructure scripts (Postgres; Terraform in phase 3)
+infra/              Postgres init; Terraform for AWS (lake, Athena, Lambda pipeline, CloudFront)
 docs/adr/           architecture decision records
 docs/data-quality.md  log of data problems found and how they were solved
 tests/              pytest + fixtures
@@ -146,6 +169,7 @@ tests/              pytest + fixtures
 - [ADR-0004](docs/adr/0004-serving-layer-and-news-map.md) · Parquet serving layer and news map design
 - [ADR-0005](docs/adr/0005-instability-index.md) · Country instability index v1: sources and design ([methodology](docs/index-methodology.md))
 - [ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md) · Phase 3 on AWS: a serverless lakehouse within the free plan
+- [ADR-0007](docs/adr/0007-static-web-front-end.md) · A static web front end on CloudFront (replaces Streamlit)
 
 ## Roadmap
 
@@ -154,8 +178,8 @@ tests/              pytest + fixtures
 - [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; experimental ([ADR-0005](docs/adr/0005-instability-index.md))
   - v2: a formula that tracks violence, tested on data from November 2026 on
   - v1.1: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
-- [ ] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform, public demo ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md))
-- [ ] **Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + live map with FastAPI + MapLibre GL
+- [ ] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
+- [ ] **Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map
 - [ ] **Phase 5** · NLP/AI (NER, embeddings, pgvector, RAG)
 - [ ] **Phase 6** · Polish and publication
 
@@ -163,6 +187,8 @@ tests/              pytest + fixtures
 
 - [GDELT Project](https://www.gdeltproject.org/): open data, free to use with attribution.
 - Map images are **not stored**: they load from the original outlet publishing the story.
+- Basemap: [CARTO](https://carto.com/attributions) styles with [OpenStreetMap](https://www.openstreetmap.org/copyright) data.
+- Country shapes: [Natural Earth](https://www.naturalearthdata.com/) 1:110m (public domain), via `world-atlas`.
 - [GeoNames](https://www.geonames.org/) (CC BY 4.0): ISO / FIPS country codes.
 - CAMEO codes published by GDELT.
 - [UCDP](https://ucdp.uu.se/) Georeferenced Event Dataset, final and candidate (CC BY 4.0).
