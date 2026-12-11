@@ -96,7 +96,7 @@ export function effectiveCategories(filters: MapFilters, available: string[]): S
 }
 
 export interface Filtered {
-  /** Every story passing the filters, most important first. */
+  /** Every story passing the filters, in no particular order. */
   matching: MapPoint[]
   /** The top `topN` of them: what the map draws. */
   shown: MapPoint[]
@@ -120,8 +120,30 @@ export function filterStories(
       (query === '' || p.title.toLowerCase().includes(query)) &&
       (filters.includeCountryLevel || p.geo_precision !== 'country'),
   )
-  matching.sort((a, b) => b.importance - a.importance || a.story_id.localeCompare(b.story_id))
-  return { matching, shown: matching.slice(0, filters.topN) }
+  return { matching, shown: topStories(matching, filters.topN) }
+}
+
+function byImportance(a: MapPoint, b: MapPoint): number {
+  // Ties by id with a plain comparison: ids are lowercase hex, so it is the order
+  // localeCompare gives, far faster.
+  return (
+    b.importance - a.importance || (a.story_id < b.story_id ? -1 : a.story_id > b.story_id ? 1 : 0)
+  )
+}
+
+/**
+ * The `n` most important stories, most important first (ties by id). A week holds about
+ * 100k stories and the map shows a few thousand: only those at or above the n-th
+ * importance, ties included, are sorted.
+ */
+export function topStories(stories: MapPoint[], n: number): MapPoint[] {
+  let candidates = stories
+  if (stories.length > n) {
+    const importances = Float64Array.from(stories, (p) => p.importance).sort()
+    const cutoff = importances[importances.length - n] ?? -Infinity
+    candidates = stories.filter((p) => p.importance >= cutoff)
+  }
+  return candidates.toSorted(byImportance).slice(0, n)
 }
 
 const SPIRAL_STEP: Record<GeoPrecision, number> = { city: 0.03, region: 0.08, country: 0.15 }

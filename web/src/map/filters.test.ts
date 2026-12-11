@@ -9,6 +9,7 @@ import {
   filtersToParams,
   radiusScale,
   spiralPositions,
+  topStories,
 } from './filters'
 
 const HOUR = 3_600_000
@@ -96,23 +97,40 @@ describe('filterStories', () => {
   ]
   const categories = new Set(['protest'])
 
+  const ids = (stories: MapPoint[]) => stories.map((p) => p.story_id)
+
   it('keeps the window, drops country-level stories and sorts by importance', () => {
     const { matching, shown } = filterStories(points, DEFAULT_FILTERS, categories, anchor)
-    expect(matching.map((p) => p.story_id)).toEqual(['spain', 'a', 'b'])
-    expect(shown).toEqual(matching)
+    expect(ids(matching).sort()).toEqual(['a', 'b', 'spain'])
+    expect(ids(shown)).toEqual(['spain', 'a', 'b'])
   })
 
   it('filters by country and headline, and caps what the map shows', () => {
     const byCountry = { ...DEFAULT_FILTERS, countries: ['FRA'], includeCountryLevel: true }
-    expect(
-      filterStories(points, byCountry, categories, anchor).matching.map((p) => p.story_id),
-    ).toEqual(['country', 'a', 'b'])
+    expect(ids(filterStories(points, byCountry, categories, anchor).shown)).toEqual([
+      'country',
+      'a',
+      'b',
+    ])
     const byQuery = { ...DEFAULT_FILTERS, query: '  STRIKE ' }
-    expect(
-      filterStories(points, byQuery, categories, anchor).matching.map((p) => p.story_id),
-    ).toEqual(['spain'])
+    expect(ids(filterStories(points, byQuery, categories, anchor).matching)).toEqual(['spain'])
+    // The cut falls inside a tie (a and b): the id decides, as a full sort would.
     const top = { ...DEFAULT_FILTERS, topN: 2 }
-    expect(filterStories(points, top, categories, anchor).shown).toHaveLength(2)
+    expect(ids(filterStories(points, top, categories, anchor).shown)).toEqual(['spain', 'a'])
+  })
+})
+
+describe('topStories', () => {
+  it('matches a full sort, ties included', () => {
+    const stories = Array.from({ length: 500 }, (_, i) =>
+      point({ story_id: (i * 7919).toString(16).padStart(8, '0'), importance: i % 13 }),
+    )
+    const full = stories.toSorted(
+      (a, b) => b.importance - a.importance || a.story_id.localeCompare(b.story_id),
+    )
+    for (const n of [1, 37, 250, 499, 500, 600]) {
+      expect(topStories(stories, n)).toEqual(full.slice(0, n))
+    }
   })
 })
 

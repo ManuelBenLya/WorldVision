@@ -27,10 +27,19 @@ import { categoryGroup, GROUP_ORDER, GROUPS, groupColor } from '../theme'
 
 const TABLE_LIMIT = 300
 
+/** The query string without the selected story, as a stable string. */
+function withoutStory(params: URLSearchParams): string {
+  const rest = new URLSearchParams(params)
+  rest.delete('story')
+  return rest.toString()
+}
+
 export default function MapPage() {
   const { mode } = useTheme()
   const [params, setParams] = useSearchParams()
-  const filters = useMemo(() => filtersFromParams(params), [params])
+  // Opening a story changes only ?story=: the filters, and the stories they select, stay put.
+  const filterKey = withoutStory(params)
+  const filters = useMemo(() => filtersFromParams(new URLSearchParams(filterKey)), [filterKey])
   const rawStory = params.get('story')
   const selected = rawStory && STORY_ID.test(rawStory) ? rawStory : null
 
@@ -73,25 +82,26 @@ export default function MapPage() {
     )
   }
 
-  const categoryOptions = useMemo(() => {
+  // The categories and countries present, in one pass over the window's stories.
+  const { categoryOptions, countryOptions } = useMemo(() => {
     const names = new Map<string, string>()
+    const present = new Set<string | null>()
     for (const p of points.data ?? []) {
       if (p.category_key && !names.has(p.category_key)) {
         names.set(p.category_key, p.category_name ?? p.category_key)
       }
+      present.add(p.country_iso3)
     }
     const rank = (key: string) => GROUP_ORDER.indexOf(categoryGroup(key))
-    return [...names]
-      .sort(([a, an], [b, bn]) => rank(a) - rank(b) || an.localeCompare(bn))
-      .map(([value, label]) => ({ value, label }))
-  }, [points.data])
-
-  const countryOptions = useMemo(() => {
-    const present = new Set((points.data ?? []).map((p) => p.country_iso3))
-    return (countries.data ?? [])
-      .filter((c) => present.has(c.country_iso3))
-      .map((c) => ({ value: c.country_iso3, label: c.country_name }))
-      .sort((a, b) => a.label.localeCompare(b.label))
+    return {
+      categoryOptions: [...names]
+        .sort(([a, an], [b, bn]) => rank(a) - rank(b) || an.localeCompare(bn))
+        .map(([value, label]) => ({ value, label })),
+      countryOptions: (countries.data ?? [])
+        .filter((c) => present.has(c.country_iso3))
+        .map((c) => ({ value: c.country_iso3, label: c.country_name }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    }
   }, [points.data, countries.data])
 
   const categories = useMemo(
