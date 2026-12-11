@@ -13,3 +13,5 @@ selectors:
           value: mart_map_stories
         - method: fqn
           value: mart_map_story_events
+        - method: path
+          value: models/serving

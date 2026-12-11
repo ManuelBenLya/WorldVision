@@ -128,6 +128,9 @@ def compare_tables(name: str, left: pa.Table, right: pa.Table) -> Comparison:
     left = left.rename_columns([c.lower() for c in left.column_names])
     right = right.rename_columns([c.lower() for c in right.column_names])
 
+    # UNLOAD writes no file for an empty result, so an empty Athena table has no columns.
+    if left.num_rows == 0 and right.num_rows == 0 and not right.column_names:
+        return result
     if set(left.column_names) != set(right.column_names):
         only_left = sorted(set(left.column_names) - set(right.column_names))
         only_right = sorted(set(right.column_names) - set(left.column_names))

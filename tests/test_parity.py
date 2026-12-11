@@ -40,3 +40,10 @@ def test_reports_missing_columns_row_counts_and_types():
     as_float = pa.table({"a": [1.0, 2.0], "b": ["x", "y"]})
     [problem] = compare_tables("t", duck, as_float).problems
     assert problem == "a: type int64 in DuckDB, double in Athena"
+
+
+def test_an_empty_unload_without_columns_matches_an_empty_table():
+    duck = pa.table({"story_id": pa.array([], pa.string())})
+    assert compare_tables("t", duck, pa.table({})).ok
+    [problem] = compare_tables("t", pa.table({"story_id": ["a"]}), pa.table({})).problems
+    assert "columns only in DuckDB" in problem

@@ -1,0 +1,52 @@
+version: 2
+
+# Views shaped for the web app (ADR-0007). serving/contract.py exports them with the other
+# serving tables; the partition column comes last because Athena's UNLOAD requires it.
+models:
+  - name: srv_map_points
+    description: >
+      One row per map story with the fields the map draws, filters and labels. Exported
+      in one folder per `day` of `last_seen`.
+    columns:
+      - name: story_id
+        data_tests: [unique, not_null]
+      - name: shard
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: 0, max_value: 63}
+      - name: day
+        data_tests: [not_null]
+
+  - name: srv_story_details
+    description: The detail panel of each story, exported in 64 shards of `story_id`.
+    columns:
+      - name: story_id
+        data_tests: [unique, not_null]
+      - name: shard
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: 0, max_value: 63}
+
+  - name: srv_story_events
+    description: CAMEO events of each story, in the same shards as `srv_story_details`.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: shard
+        data_tests: [not_null]
+
+  - name: srv_country_top_stories
+    description: >
+      Up to three stories per scored country explaining its latest index value, most
+      covered first.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [country_iso3, story_rank]
+    columns:
+      - name: story_rank
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments: {min_value: 1, max_value: 3}

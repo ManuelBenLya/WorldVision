@@ -52,6 +52,10 @@ models:
     marts:
       +schema: marts
       +materialized: table
+    # Thin views over the marts, shaped for the web app; they live with the marts.
+    serving:
+      +schema: marts
+      +materialized: view
 
 seeds:
   worldvision:
