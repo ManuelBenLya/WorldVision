@@ -1,35 +1,37 @@
-"""Serving export on AWS: the marts unloaded from Athena to the S3 lake (ADR-0006).
+"""Serving export on AWS: the serving tables unloaded from Athena to the S3 lake (ADR-0006).
 
-The same contract as ``serving/export.py`` (ADR-0004): readers never see half of a
-snapshot. Each run unloads every table to a new prefix, ``serving/runs/<run_id>/<name>/``
+It follows the serving contract (``serving/contract.py``) under the lake's ``serving/``
+prefix: each run unloads every table to a new prefix, ``serving/runs/<run_id>/<name>/``
 (UNLOAD needs an empty one), and only then rewrites ``serving/_manifest.json``, in one
-PUT, to point at it. Readers go through the manifest, so they see the previous run or the
-new one, never a mix.
+PUT, to point at it.
 
-Old runs are deleted by the export itself, not by an S3 lifecycle rule: it keeps the last
-``KEEP_RUNS``, so a reader that fetched the previous manifest can still finish, and the
-snapshot the manifest names survives even if the pipeline stops for days.
+Old runs are deleted by the export itself, not by an S3 lifecycle rule: the snapshot the
+manifest names survives even if the pipeline stops for days.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any
 
-import pyarrow.dataset as ds
-
 from ingestion.settings import Settings
-from serving.export import MANIFEST, SERVING_TABLES
+from serving.contract import (
+    KEEP_RUNS,
+    RUNS_DIR,
+    SERVING_TABLES,
+    build_manifest,
+    describe_table,
+    join,
+    new_run_id,
+    prune_runs,
+    write_manifest,
+)
 
 log = logging.getLogger(__name__)
 
 SERVING_PREFIX = "serving"
-RUNS_DIR = "runs"
-KEEP_RUNS = 3
 
 
 class AthenaQueryError(RuntimeError):
@@ -72,11 +74,15 @@ class Athena:
         return rows[1]["Data"][0].get("VarCharValue") if len(rows) > 1 else None
 
 
-def unload_select_list(glue: Any, database: str, table: str) -> str:
-    """Select list for UNLOAD, which only writes timestamps with millisecond precision."""
+def unload_select_list(glue: Any, database: str, table: str, *, last: str | None = None) -> str:
+    """Select list for UNLOAD, which only writes timestamps with millisecond precision.
+
+    ``last`` moves a column to the end: UNLOAD's partition columns must come last.
+    """
     columns = glue.get_table(DatabaseName=database, Name=table)["Table"]["StorageDescriptor"]
+    columns = sorted(columns["Columns"], key=lambda column: column["Name"] == last)
     names = []
-    for column in columns["Columns"]:
+    for column in columns:
         quoted = f'"{column["Name"]}"'
         if column["Type"].startswith("timestamp"):
             quoted = f"cast({quoted} as timestamp(3)) as {quoted}"
@@ -84,15 +90,10 @@ def unload_select_list(glue: Any, database: str, table: str) -> str:
     return ", ".join(names)
 
 
-def new_run_id(now: datetime | None = None) -> str:
-    """Sortable run name: lexicographic order is chronological order."""
-    return (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
-
-
 def export_marts_athena(
     settings: Settings, *, athena: Athena | None = None, glue: Any = None
 ) -> dict:
-    """Unload the serving marts to a new run prefix, switch the manifest, prune old runs."""
+    """Unload the serving tables to a new run prefix, switch the manifest, prune old runs."""
     if athena is None or glue is None:
         import boto3
 
@@ -100,21 +101,21 @@ def export_marts_athena(
         glue = glue or boto3.client("glue")
     lake = settings.lake
     run_id = new_run_id()
-    run_dir = f"{SERVING_PREFIX}/{RUNS_DIR}/{run_id}"
 
-    rows, tables = {}, {}
-    for name, relation in SERVING_TABLES.items():
-        schema, table = relation.split(".")
+    tables = {}
+    for name, table in SERVING_TABLES.items():
+        schema, relation = table.relation.split(".")
         schema = f"{settings.schema_prefix}{schema}"
-        key = f"{run_dir}/{name}/"
-        select = unload_select_list(glue, schema, table)
+        key = join(SERVING_PREFIX, RUNS_DIR, run_id, name) + "/"
+        select = unload_select_list(glue, schema, relation, last=table.partition_by)
+        options = "format = 'PARQUET', compression = 'ZSTD'"
+        if table.partition_by:
+            options += f", partitioned_by = ARRAY['{table.partition_by}']"
         athena.run(
-            f'unload (select {select} from "{schema}"."{table}") '
-            f"to '{lake.location(key)}' with (format = 'PARQUET', compression = 'ZSTD')"
+            f'unload (select {select} from "{schema}"."{relation}") '
+            f"to '{lake.location(key)}' with ({options})"
         )
-        # Parquet footers only: cheaper than a count(*) query.
-        rows[name] = ds.dataset(lake.path(key), filesystem=lake.fs, format="parquet").count_rows()
-        tables[name] = f"{RUNS_DIR}/{run_id}/{name}/"
+        tables[name] = describe_table(lake, SERVING_PREFIX, key, table)
 
     fct_events = f'"{settings.schema_prefix}marts"."fct_events"'
     # The recent partitions hold the answer and cost a fraction of a full scan.
@@ -122,30 +123,7 @@ def export_marts_athena(
         f"select max(date_added) from {fct_events} "
         "where date_added_day >= current_date - interval '2' day"
     ) or athena.scalar(f"select max(date_added) from {fct_events}")
-    manifest = {
-        "run_id": run_id,
-        "exported_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "data_until_utc": datetime.fromisoformat(data_until).isoformat() if data_until else None,
-        "rows": rows,
-        # Relative to the serving prefix.
-        "tables": tables,
-    }
-    lake.write_bytes(
-        json.dumps(manifest, indent=2).encode(),
-        f"{SERVING_PREFIX}/{MANIFEST}",
-        content_type="application/json",
-    )
-    prune_runs(settings, keep=KEEP_RUNS, current=run_id)
+    manifest = build_manifest(run_id, data_until, tables)
+    write_manifest(lake, SERVING_PREFIX, manifest)
+    prune_runs(lake, SERVING_PREFIX, keep=KEEP_RUNS, current=run_id)
     return manifest
-
-
-def prune_runs(settings: Settings, *, keep: int, current: str) -> list[str]:
-    """Delete all but the newest ``keep`` runs, never the current one."""
-    lake = settings.lake
-    runs = lake.list_dirs(f"{SERVING_PREFIX}/{RUNS_DIR}")
-    old = [run for run in runs[:-keep] if run != current]
-    for run in old:
-        lake.delete_dir(f"{SERVING_PREFIX}/{RUNS_DIR}/{run}")
-    if old:
-        log.info("Deleted %d old serving runs, up to %s", len(old), old[-1])
-    return old

@@ -1,16 +1,20 @@
 {#-
-    Marts exported to the serving layer must not contain HUGEINT/DECIMAL: pyarrow turns
-    them into decimal128 and pandas into Decimal objects, which break float arithmetic in
-    the app. Regression for a real dashboard failure. DuckDB and Athena both expose
-    information_schema; Athena writes type names in lowercase.
+    Relations exported to the serving layer (serving/contract.py) must not contain
+    HUGEINT/DECIMAL: DuckDB's sum() of integers is HUGEINT, which Parquet stores as a
+    decimal, while Athena returns bigint, so the two exports would hand the web app
+    different types. Cast sums to bigint. Regression for a real dashboard failure.
+    DuckDB and Athena both expose information_schema; Athena writes type names in lowercase.
 -#}
--- depends_on: {{ ref('mart_map_stories') }}
--- depends_on: {{ ref('mart_map_story_events') }}
 -- depends_on: {{ ref('agg_country_daily_events') }}
 -- depends_on: {{ ref('dim_country') }}
 -- depends_on: {{ ref('mart_country_instability') }}
+-- depends_on: {{ ref('srv_map_points') }}
+-- depends_on: {{ ref('srv_story_details') }}
+-- depends_on: {{ ref('srv_story_events') }}
+-- depends_on: {{ ref('srv_country_top_stories') }}
 select table_name, column_name, data_type
 from information_schema.columns
 where table_schema = '{{ generate_schema_name('marts', none) }}'
-  and table_name in ('mart_map_stories', 'mart_map_story_events', 'agg_country_daily_events', 'dim_country', 'mart_country_instability')
+  and table_name in ('agg_country_daily_events', 'dim_country', 'mart_country_instability',
+                     'srv_map_points', 'srv_story_details', 'srv_story_events', 'srv_country_top_stories')
   and (upper(data_type) like 'HUGEINT%' or upper(data_type) like 'DECIMAL%')

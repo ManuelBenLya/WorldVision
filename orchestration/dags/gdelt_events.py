@@ -79,9 +79,10 @@ def gdelt_events():
     @task
     def export_serving() -> dict:
         from ingestion.settings import Settings
+        from serving.contract import summary
         from serving.export import export_marts
 
-        return export_marts(Settings())
+        return summary(export_marts(Settings()))
 
     [ingest_events(), ingest_gkg()] >> dbt_build >> export_serving()
 

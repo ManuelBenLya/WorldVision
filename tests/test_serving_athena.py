@@ -8,7 +8,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from serving import athena as serving_athena
-from serving.export import SERVING_TABLES
+from serving.contract import SERVING_TABLES
 
 COLUMNS = [
     {"Name": "story_id", "Type": "string"},
@@ -23,7 +23,10 @@ class FakeGlue:
 
 
 class FakeAthena:
-    """Writes one small Parquet file where UNLOAD would, and remembers every statement."""
+    """Writes small Parquet files where UNLOAD would, and remembers every statement.
+
+    A partitioned UNLOAD gets two partitions, 0 and 1, with one row each.
+    """
 
     def __init__(self, lake):
         self.lake = lake
@@ -32,11 +35,13 @@ class FakeAthena:
     def run(self, sql):
         self.statements.append(sql)
         target = re.search(r"to '([^']+)'", sql).group(1).removeprefix("s3://")
-        if self.lake.is_local:
-            self.lake.fs.create_dir(target)
-        pq.write_table(
-            pa.table({"story_id": ["a", "b"]}), f"{target}part-0", filesystem=self.lake.fs
-        )
+        partition = re.search(r"partitioned_by = ARRAY\['(\w+)'\]", sql)
+        folders = [f"{target}{partition.group(1)}={i}/" for i in (0, 1)] if partition else [target]
+        for folder in folders:
+            if self.lake.is_local:
+                self.lake.fs.create_dir(folder)
+            rows = ["a"] if partition else ["a", "b"]
+            pq.write_table(pa.table({"story_id": rows}), f"{folder}part-0", filesystem=self.lake.fs)
         return {"QueryExecutionId": "q"}
 
     def scalar(self, sql):
@@ -50,10 +55,15 @@ def read_manifest(lake):
 
 
 def test_unload_select_list_keeps_millisecond_timestamps():
-    select = serving_athena.unload_select_list(FakeGlue(), "marts", "mart_map_stories")
+    select = serving_athena.unload_select_list(FakeGlue(), "marts", "srv_story_details")
     assert select == (
         '"story_id", cast("date_added" as timestamp(3)) as "date_added", "importance"'
     )
+
+
+def test_unload_select_list_puts_the_partition_column_last():
+    select = serving_athena.unload_select_list(FakeGlue(), "marts", "t", last="story_id")
+    assert select.endswith(', "story_id"')
 
 
 def test_export_unloads_every_table_then_points_the_manifest_at_the_run(lake_settings):
@@ -64,14 +74,22 @@ def test_export_unloads_every_table_then_points_the_manifest_at_the_run(lake_set
 
     run = manifest["run_id"]
     assert read_manifest(lake) == manifest
+    assert manifest["version"] == 2
     assert manifest["data_until_utc"] == "2026-12-09T15:15:00"
-    assert manifest["rows"] == dict.fromkeys(SERVING_TABLES, 2)
-    assert manifest["tables"] == {name: f"runs/{run}/{name}/" for name in SERVING_TABLES}
+    for name, table in SERVING_TABLES.items():
+        entry = manifest["tables"][name]
+        assert entry["rows"] == 2
+        assert all(file["path"].startswith(f"runs/{run}/{name}/") for file in entry["files"])
+        if table.partition_by:
+            assert [file["partition"] for file in entry["files"]] == [0, 1]
     unloads = [sql for sql in fake.statements if sql.startswith("unload")]
     assert len(unloads) == len(SERVING_TABLES)
-    assert '"marts"."mart_map_stories"' in unloads[0]
-    assert 'cast("date_added" as timestamp(3))' in unloads[0]
-    assert f"/serving/runs/{run}/map_stories/'" in unloads[0]
+    points = next(sql for sql in unloads if '"srv_map_points"' in sql)
+    assert "partitioned_by = ARRAY['day']" in points
+    assert f"/serving/runs/{run}/map_points/'" in points
+    top = next(sql for sql in unloads if '"marts"."srv_country_top_stories"' in sql)
+    assert 'cast("date_added" as timestamp(3))' in top
+    assert "partitioned_by" not in top
 
 
 def test_export_keeps_the_last_runs(lake_settings, monkeypatch):

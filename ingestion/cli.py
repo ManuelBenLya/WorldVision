@@ -127,10 +127,11 @@ def reference_refresh(seeds_dir: Path = SEEDS_DIR) -> None:
 
 @serving_app.command("export")
 def serving_export() -> None:
-    """Export the marts used by the dashboard to data/serving/*.parquet."""
+    """Export the serving tables to a new run in data/serving and switch its manifest."""
+    from serving.contract import summary
     from serving.export import export_marts
 
-    _echo(export_marts(get_settings()))
+    _echo(summary(export_marts(get_settings())))
 
 
 if __name__ == "__main__":

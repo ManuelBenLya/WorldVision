@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 
 import duckdb
@@ -32,22 +33,58 @@ def test_parse_gkg_tolerates_invalid_utf8():
     assert "�" in table.column("Extras")[0].as_py()
 
 
-def test_export_marts_writes_snapshots_and_manifest(settings):
-    settings.warehouse_path.parent.mkdir(parents=True)
+def _fake_warehouse(settings, *, latest="2026-12-01 21:00"):
+    settings.warehouse_path.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(settings.warehouse_path))
-    con.execute("create schema marts")
-    for relation in SERVING_TABLES.values():
-        con.execute(f"create table {relation} as select 1 as x")
+    con.execute("create schema if not exists marts")
+    for table in SERVING_TABLES.values():
+        partition = f", 'p' || (range % 2) as {table.partition_by}" if table.partition_by else ""
+        con.execute(
+            f"create or replace table {table.relation} as "
+            f"select range as x{partition} from range(3)"
+        )
     con.execute(
-        "create table marts.fct_events as select timestamp '2026-12-01 21:00' as date_added"
+        f"create or replace table marts.fct_events as select timestamp '{latest}' as date_added"
     )
     con.close()
 
+
+def test_export_writes_a_run_and_a_manifest_listing_its_files(settings):
+    _fake_warehouse(settings)
+    out = serving_dir(settings)
+    out.mkdir(parents=True)
+    (out / "map_stories.parquet").write_bytes(b"first manifest version")
+
     manifest = export_marts(settings)
 
-    out = serving_dir(settings)
-    for name in SERVING_TABLES:
-        assert pq.read_table(out / f"{name}.parquet").num_rows == 1
-    assert (out / MANIFEST).exists()
+    assert json.loads((out / MANIFEST).read_text()) == manifest
+    assert manifest["version"] == 2
     assert manifest["data_until_utc"] == "2026-12-01T21:00:00"
-    assert not list(out.glob(".*.tmp"))
+    for name, table in SERVING_TABLES.items():
+        entry = manifest["tables"][name]
+        assert entry["rows"] == 3
+        assert entry["partition_by"] == table.partition_by
+        paths = [out / file["path"] for file in entry["files"]]
+        assert all(path.is_relative_to(out / "runs" / manifest["run_id"] / name) for path in paths)
+        assert sum(pq.read_table(path).num_rows for path in paths) == 3
+        if table.partition_by:
+            assert [file["partition"] for file in entry["files"]] == ["p0", "p1"]
+            # The partition lives in the folder name, not in the files.
+            assert table.partition_by not in pq.read_schema(paths[0]).names
+    assert not list(out.glob("*.parquet"))
+    assert not list(out.rglob(".*.tmp"))
+
+
+def test_export_keeps_the_last_three_runs(settings, monkeypatch):
+    from serving import export
+
+    _fake_warehouse(settings)
+    run_ids = iter(f"20261211T1{i}0000Z" for i in range(5))
+    monkeypatch.setattr(export, "new_run_id", lambda: next(run_ids))
+
+    for _ in range(5):
+        manifest = export_marts(settings)
+
+    runs = sorted(path.name for path in (serving_dir(settings) / "runs").iterdir())
+    assert runs == ["20261211T120000Z", "20261211T130000Z", "20261211T140000Z"]
+    assert manifest["run_id"] == runs[-1]

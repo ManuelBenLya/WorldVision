@@ -79,7 +79,7 @@ def transform_env(handlers, monkeypatch):
 
     def fake_export(settings):
         calls["exported"] += 1
-        return {"run_id": "r1", "data_until_utc": "2026-12-09T15:15:00"}
+        return {"run_id": "r1", "data_until_utc": "2026-12-09T15:15:00", "tables": {}}
 
     monkeypatch.setattr(handlers, "maintain_tables", fake_maintain)
     monkeypatch.setattr(serving.athena, "export_marts_athena", fake_export)

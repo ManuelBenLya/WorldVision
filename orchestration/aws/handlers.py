@@ -103,6 +103,7 @@ def slow_sources(event: dict, context: Any = None) -> dict:
 
 def transform(event: dict, context: Any = None) -> dict:
     from serving.athena import Athena, export_marts_athena
+    from serving.contract import summary
 
     mode = event.get("mode", "hourly")
     if mode not in ("hourly", "daily"):
@@ -124,7 +125,7 @@ def transform(event: dict, context: Any = None) -> dict:
         manifest = export_marts_athena(settings)
     finally:
         lock.release()
-    return {"status": "ok", "mode": mode, **manifest}
+    return {"status": "ok", "mode": mode, **summary(manifest)}
 
 
 def use_thread_locks() -> None:
