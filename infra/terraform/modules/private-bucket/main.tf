@@ -1,6 +1,6 @@
 # A private S3 bucket with the settings every WorldVision bucket shares: no public access,
 # objects owned by the bucket owner, SSE-S3 encryption, HTTPS only, and a lifecycle that
-# cleans up abandoned multipart uploads.
+# cleans up abandoned multipart uploads. Callers can add statements to the bucket policy.
 
 resource "aws_s3_bucket" "this" {
   bucket        = var.name
@@ -44,7 +44,10 @@ resource "aws_s3_bucket_versioning" "this" {
   }
 }
 
-data "aws_iam_policy_document" "https_only" {
+data "aws_iam_policy_document" "this" {
+  # Grants of the caller (e.g. CloudFront reading part of the bucket), with the deny below.
+  source_policy_documents = var.policy_documents
+
   statement {
     sid       = "DenyInsecureTransport"
     effect    = "Deny"
@@ -66,7 +69,7 @@ data "aws_iam_policy_document" "https_only" {
 
 resource "aws_s3_bucket_policy" "this" {
   bucket = aws_s3_bucket.this.id
-  policy = data.aws_iam_policy_document.https_only.json
+  policy = data.aws_iam_policy_document.this.json
 
   # S3 rejects a bucket policy while the public access block is still being applied.
   depends_on = [aws_s3_bucket_public_access_block.this]

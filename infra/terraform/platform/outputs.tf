@@ -42,3 +42,18 @@ output "pipeline_functions" {
   description = "Lambda functions of the pipeline, by handler."
   value       = { for key, fn in aws_lambda_function.pipeline : key => fn.function_name }
 }
+
+output "web_url" {
+  description = "Public address of the web app (CloudFront)."
+  value       = "https://${aws_cloudfront_distribution.web.domain_name}"
+}
+
+output "web_bucket" {
+  description = "Bucket that holds the web app build (`make web-deploy` uploads to it)."
+  value       = module.web.name
+}
+
+output "web_distribution_id" {
+  description = "CloudFront distribution of the web app."
+  value       = aws_cloudfront_distribution.web.id
+}

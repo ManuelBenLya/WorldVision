@@ -11,6 +11,9 @@ module "lake" {
 
   name          = "${local.bucket_prefix}-lake"
   force_destroy = var.lake_force_destroy
+
+  # The web distribution reads the serving exports, and nothing else (web.tf).
+  policy_documents = [data.aws_iam_policy_document.cloudfront_reads_serving.json]
 }
 
 # Athena writes every query result here; nothing in it is worth keeping for long.

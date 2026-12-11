@@ -15,7 +15,7 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 .PHONY: help setup lint fmt test backfill backfill-gkg latest sources seeds-refresh dbt-deps dbt-build \
         serving validate dbt-docs fixture-lake ci up down logs clean \
         tf-bootstrap tf-init tf-plan tf-apply tf-check bronze-schema lake-sync dbt-parse-aws dbt-build-aws \
-        parity aws-image aws-run web-setup web-dev web-lint web-test web-build web-e2e
+        parity aws-image aws-run web-setup web-dev web-lint web-test web-build web-e2e web-deploy
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -167,6 +167,18 @@ parity:  ## Build the fixtures on DuckDB and on Athena, compare every model (ARG
 # Tags are immutable in ECR, so an image already pushed for a clean commit is reused.
 AWS_IMAGE_TAG ?= $(shell git rev-parse --short HEAD)$(shell git diff --quiet HEAD || date -u +-dirty-%Y%m%d%H%M%S)
 TF_OUTPUT = $(TF_ENV) $(TF) -chdir=$(TF_DIR)/platform output -raw
+
+# Hashed assets first, then index.html (which points at them), then the stale assets go.
+web-deploy: web-build  ## Upload the web build to its bucket behind CloudFront
+	@bucket=$$($(TF_OUTPUT) web_bucket) && \
+	$(TF_ENV) aws s3 sync web/dist/assets "s3://$$bucket/assets" --only-show-errors \
+	  --cache-control "public, max-age=31536000, immutable" && \
+	$(TF_ENV) aws s3 sync web/dist "s3://$$bucket" --only-show-errors \
+	  --exclude 'assets/*' --exclude index.html --cache-control "public, max-age=3600" && \
+	$(TF_ENV) aws s3 cp web/dist/index.html "s3://$$bucket/index.html" --only-show-errors \
+	  --cache-control "no-cache" && \
+	$(TF_ENV) aws s3 sync web/dist/assets "s3://$$bucket/assets" --only-show-errors --delete && \
+	echo "Deployed: $$($(TF_OUTPUT) web_url)"
 
 aws-image:  ## Build the pipeline image, push it to ECR and record its tag for Terraform
 	@repo=$$($(TF_OUTPUT) pipeline_repository_url) && registry=$$($(TF_OUTPUT) pipeline_registry) && \

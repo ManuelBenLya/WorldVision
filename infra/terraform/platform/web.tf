@@ -1,0 +1,243 @@
+# The public web app (ADR-0007): the static Vite build in a private bucket and the serving
+# exports in the lake, both behind one CloudFront distribution that reads them with origin
+# access control. Nothing in S3 is public, and the bucket names (which hold the account
+# number) never appear in a public URL: the app fetches /serving/... from its own origin.
+
+locals {
+  web_origin   = "web"
+  lake_origin  = "lake"
+  carto_origin = "https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com"
+
+  # Outlet images come from any news site; the basemap (styles, tiles, glyphs, sprites)
+  # from CARTO; MapLibre starts its worker from a blob: URL.
+  content_security_policy = join("; ", [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' ${local.carto_origin}",
+    "worker-src 'self' blob:",
+    "font-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ])
+
+  # Browser caching per behaviour, on top of the same security headers. Runs never change
+  # once written (a new export is a new run_id), the manifest changes every hour.
+  web_cache_control = {
+    default   = null
+    manifest  = "no-cache"
+    immutable = "public, max-age=31536000, immutable"
+  }
+}
+
+module "web" {
+  source = "../modules/private-bucket"
+
+  name = "${local.bucket_prefix}-web"
+  # Only build output, which `make web-deploy` uploads again.
+  force_destroy = true
+
+  policy_documents = [data.aws_iam_policy_document.cloudfront_reads_web.json]
+}
+
+data "aws_iam_policy_document" "cloudfront_reads_web" {
+  statement {
+    sid       = "CloudFrontReadsTheWebApp"
+    actions   = ["s3:GetObject"]
+    resources = ["${module.web.arn}/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.web.arn]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "cloudfront_reads_serving" {
+  statement {
+    sid       = "CloudFrontReadsServingExports"
+    actions   = ["s3:GetObject"]
+    resources = ["${module.lake.arn}/serving/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.web.arn]
+    }
+  }
+}
+
+resource "aws_cloudfront_origin_access_control" "s3" {
+  name                              = "worldvision-s3"
+  description                       = "CloudFront signs its S3 requests (SigV4)"
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}
+
+resource "aws_cloudfront_function" "spa_routes" {
+  name    = "worldvision-spa-routes"
+  runtime = "cloudfront-js-2.0"
+  comment = "Serve index.html for the web app's routes"
+  publish = true
+  code    = file("${path.module}/functions/spa_routes.js")
+}
+
+data "aws_cloudfront_cache_policy" "optimized" {
+  name = "Managed-CachingOptimized"
+}
+
+resource "aws_cloudfront_cache_policy" "manifest" {
+  name        = "worldvision-serving-manifest"
+  comment     = "The serving manifest changes every hour: edges keep it for a minute"
+  min_ttl     = 0
+  default_ttl = 60
+  max_ttl     = 60
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    enable_accept_encoding_gzip   = true
+    enable_accept_encoding_brotli = true
+
+    cookies_config {
+      cookie_behavior = "none"
+    }
+    headers_config {
+      header_behavior = "none"
+    }
+    query_strings_config {
+      query_string_behavior = "none"
+    }
+  }
+}
+
+resource "aws_cloudfront_response_headers_policy" "web" {
+  for_each = local.web_cache_control
+
+  name    = "worldvision-web-${each.key}"
+  comment = "Security headers${each.value == null ? "" : ", Cache-Control: ${each.value}"}"
+
+  security_headers_config {
+    content_security_policy {
+      content_security_policy = local.content_security_policy
+      override                = true
+    }
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = true
+      override                   = true
+    }
+    content_type_options {
+      override = true
+    }
+    frame_options {
+      frame_option = "DENY"
+      override     = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+  }
+
+  custom_headers_config {
+    items {
+      header   = "Permissions-Policy"
+      value    = "camera=(), microphone=(), geolocation=()"
+      override = true
+    }
+
+    dynamic "items" {
+      for_each = each.value == null ? [] : [each.value]
+      content {
+        header   = "Cache-Control"
+        value    = items.value
+        override = true
+      }
+    }
+  }
+}
+
+resource "aws_cloudfront_distribution" "web" {
+  enabled             = true
+  comment             = "WorldVision web app"
+  default_root_object = "index.html"
+  http_version        = "http2and3"
+  is_ipv6_enabled     = true
+  # North America and Europe edges: the cheapest class, and the free tier covers it.
+  price_class = "PriceClass_100"
+
+  origin {
+    origin_id                = local.web_origin
+    domain_name              = module.web.regional_domain_name
+    origin_access_control_id = aws_cloudfront_origin_access_control.s3.id
+  }
+
+  # Paths keep their /serving prefix, which is where the exports live in the lake.
+  origin {
+    origin_id                = local.lake_origin
+    domain_name              = module.lake.regional_domain_name
+    origin_access_control_id = aws_cloudfront_origin_access_control.s3.id
+  }
+
+  # The app: index.html is uploaded with no-cache, hashed assets as immutable.
+  default_cache_behavior {
+    target_origin_id           = local.web_origin
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = data.aws_cloudfront_cache_policy.optimized.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.web["default"].id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.spa_routes.arn
+    }
+  }
+
+  ordered_cache_behavior {
+    path_pattern               = "/serving/_manifest.json"
+    target_origin_id           = local.lake_origin
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = aws_cloudfront_cache_policy.manifest.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.web["manifest"].id
+  }
+
+  ordered_cache_behavior {
+    path_pattern               = "/serving/runs/*"
+    target_origin_id           = local.lake_origin
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = data.aws_cloudfront_cache_policy.optimized.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.web["immutable"].id
+  }
+
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
+
+  viewer_certificate {
+    cloudfront_default_certificate = true
+  }
+}

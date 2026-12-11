@@ -9,8 +9,8 @@ deletes resources until both match. Nothing is created by hand in the console.
 | Directory | What it creates | State |
 |---|---|---|
 | `bootstrap/` | The S3 bucket that stores Terraform state | Local file, git-ignored |
-| `platform/` | Lake and Athena results buckets, Glue databases and bronze tables, Athena workgroup, the pipeline (ECR, Lambda, EventBridge schedules, alarms), budget and alerts | In the bootstrap bucket |
-| `modules/private-bucket/` | Reusable private bucket: no public access, SSE-S3, HTTPS only | — |
+| `platform/` | Lake and Athena results buckets, Glue databases and bronze tables, Athena workgroup, the pipeline (ECR, Lambda, EventBridge schedules, alarms), the web app (bucket and CloudFront), budget and alerts | In the bootstrap bucket |
+| `modules/private-bucket/` | Reusable private bucket: no public access, SSE-S3, HTTPS only, plus any policy statements the caller adds | — |
 
 Terraform keeps a **state file** recording which real resource each block created. The
 platform state lives in S3, versioned and locked with a lock file, so it survives the
@@ -90,6 +90,21 @@ they read only the last `bronze_lookback_days`. Run
 `make aws-run FN=transform EVENT='{"mode": "daily", "vars": {"bronze_lookback_days": 10}}'`
 once.
 
+## The web app
+
+`platform/web.tf` puts the web app's build and the serving exports behind one CloudFront
+distribution ([ADR-0007](../../docs/adr/0007-static-web-front-end.md)). Both buckets stay
+private: CloudFront reads them with origin access control, and the lake's policy grants it
+`serving/*` only. The public address is the `web_url` output.
+
+```bash
+make web-deploy  # build web/, upload it to the web_bucket output, print the address
+```
+
+Deploying uploads the hashed assets first, then `index.html`, then removes assets no
+build refers to. A new serving run needs no deploy: the app polls the manifest. Changes to
+`web.tf` (headers, cache rules) take a few minutes to reach every edge after `tf-apply`.
+
 ## Cost guardrails
 
 - Budget of $5 a month, measured **before credits** (credits would hide all spend on the
@@ -98,6 +113,9 @@ once.
 - The Athena workgroup enforces its settings and cancels any query scanning more than
   `athena_bytes_scanned_cutoff_gb` (5 GiB, at most $0.025).
 - Athena query results expire after 7 days, old state versions after 90.
+- CloudFront uses the cheapest price class (North America and Europe edges); the always-free
+  tier covers 1 TB and 10 million requests a month. Pay-as-you-go has no hard cap, so the
+  budget alerts are the guard against abusive traffic.
 - No KMS customer keys, NAT gateways, Secrets Manager secrets or Glue crawlers.
 
 ## Tearing everything down

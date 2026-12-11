@@ -25,3 +25,9 @@ variable "lifecycle_rules" {
   }))
   default = []
 }
+
+variable "policy_documents" {
+  description = "Extra bucket policy documents (JSON), merged with the HTTPS-only deny."
+  type        = list(string)
+  default     = []
+}
