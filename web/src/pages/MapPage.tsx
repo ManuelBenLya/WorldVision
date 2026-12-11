@@ -23,7 +23,7 @@ import type { MapFilters } from '../map/filters'
 import { StoryMap } from '../map/StoryMap'
 import { StoryPanel, Swatch, TopStories } from '../map/StoryPanel'
 import type { Group } from '../theme'
-import { categoryGroup, GROUP_ORDER, GROUPS, groupColor } from '../theme'
+import { categoryGroup, GROUP_ORDER, GROUPS, groupColor, MAP_MODE } from '../theme'
 
 const TABLE_LIMIT = 300
 
@@ -164,22 +164,25 @@ export default function MapPage() {
       </div>
       <div className="map-layout">
         <div className="map-column">
-          <ul className="legend" aria-label="Legend">
-            {GROUP_ORDER.filter((g) => groupCounts.get(g)).map((group) => (
-              <li key={group}>
-                <Swatch color={groupColor(group, mode)} />
-                {GROUPS[group].label} ({fmtInt(groupCounts.get(group))})
-              </li>
-            ))}
-          </ul>
-          <StoryMap
-            shown={shown}
-            matching={matching}
-            view={filters.view}
-            mode={mode}
-            selected={selected}
-            onSelect={select}
-          />
+          <div className="map-frame">
+            <StoryMap
+              shown={shown}
+              matching={matching}
+              view={filters.view}
+              selected={selected}
+              onSelect={select}
+            />
+            {filters.view === 'stories' && (
+              <ul className="legend map-legend" aria-label="Legend">
+                {GROUP_ORDER.filter((g) => groupCounts.get(g)).map((group) => (
+                  <li key={group}>
+                    <Swatch color={groupColor(group, MAP_MODE)} />
+                    {GROUPS[group].label} ({fmtInt(groupCounts.get(group))})
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <p className="caption">
             {filters.view === 'density'
               ? 'Importance-weighted density. Switch to “Stories” to click.'

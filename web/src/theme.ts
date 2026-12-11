@@ -39,6 +39,23 @@ export function groupColor(group: Group, mode: Mode): string {
   return GROUPS[group][mode]
 }
 
+/**
+ * The news map is always dark, a globe in space, whatever the page theme: it draws its
+ * stories in the dark-mode colours. The three categorical colours pass every check of
+ * validate_palette.js --mode dark --pairs all on both `ocean` and `land`; grey keeps 3:1.
+ */
+export const MAP_MODE: Mode = 'dark'
+export const SPACE = {
+  /** Behind the globe. */
+  void: '#03060c',
+  ocean: '#0b1220',
+  land: '#16233a',
+  border: '#2d4468',
+  label: '#7d8ca3',
+  oceanLabel: '#3b4d6b',
+  ink: '#e6edf7',
+} as const
+
 export const SURFACE: Record<Mode, string> = { light: '#ffffff', dark: '#191919' }
 export const INK: Record<Mode, string> = { light: '#191919', dark: '#efefef' }
 export const NO_DATA: Record<Mode, string> = { light: '#efefef', dark: '#383838' }

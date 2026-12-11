@@ -1,50 +1,67 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import type { GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { GeoJSONSource, PointLike } from 'maplibre-gl'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { MapPoint } from '../data/types'
-import type { Mode } from '../theme'
-import { categoryGroup, groupColor, INK, sequentialRamp, SURFACE } from '../theme'
-import { basemapStyle } from './basemap'
+import { categoryGroup, groupColor, MAP_MODE, sequentialRamp, SPACE } from '../theme'
+import { basemapStyle, spaceStyle } from './basemap'
 import type { MapView } from './filters'
 import { radiusScale, spiralPositions } from './filters'
+import { Ripples } from './ripple'
+import { idleSpin } from './spin'
 
 // MapLibre finds its worker next to its own module, which a bundler moves: point at it.
 setWorkerUrl(workerUrl)
 
 const STORIES = 'stories'
+const GLOW = 'stories-glow'
 const DENSITY = 'density'
+/** Pixels around the pointer that still count as a hit: targets larger than the dots. */
+const HIT_SLOP = 5
 
 interface Props {
   shown: MapPoint[]
   matching: MapPoint[]
   view: MapView
-  mode: Mode
   selected: string | null
   onSelect: (storyId: string) => void
 }
 
 type Collection = GeoJSON.FeatureCollection<GeoJSON.Point>
+type Position = [number, number]
 
-function storyFeatures(shown: MapPoint[], mode: Mode): Collection {
+/** Where and how each story is drawn: its spiral position, colour and radius. */
+interface Drawn {
+  id: number
+  at: Position
+  color: string
+  radius: number
+}
+
+function layout(shown: MapPoint[]): Drawn[] {
   const positions = spiralPositions(shown)
   const radius = radiusScale(shown)
+  return shown.map((p, i) => ({
+    id: i,
+    at: positions[i] ?? [p.lon, p.lat],
+    color: groupColor(categoryGroup(p.category_key), MAP_MODE),
+    radius: radius(p.importance),
+  }))
+}
+
+function storyFeatures(shown: MapPoint[], drawn: Drawn[]): Collection {
   return {
     type: 'FeatureCollection',
-    features: shown.map((p, i) => ({
-      type: 'Feature',
-      id: i,
-      geometry: { type: 'Point', coordinates: positions[i] ?? [p.lon, p.lat] },
-      properties: {
-        story_id: p.story_id,
-        title: p.title,
-        detail: [p.category_name, p.location_name].filter(Boolean).join(' · '),
-        source: p.source_name ?? '',
-        color: groupColor(categoryGroup(p.category_key), mode),
-        radius: radius(p.importance),
-      },
-    })),
+    features: shown.map((p, i) => {
+      const d = drawn[i] ?? { at: [p.lon, p.lat], color: SPACE.ink, radius: 4 }
+      return {
+        type: 'Feature',
+        id: i,
+        geometry: { type: 'Point', coordinates: d.at },
+        properties: { story_id: p.story_id, color: d.color, radius: d.radius },
+      }
+    }),
   }
 }
 
@@ -59,17 +76,17 @@ function densityFeatures(matching: MapPoint[]): Collection {
   }
 }
 
-function tooltip(properties: Record<string, unknown>): HTMLElement {
+function tooltip(story: MapPoint): HTMLElement {
   // Built with text nodes: headlines come from third-party pages.
   const box = document.createElement('div')
   box.className = 'map-tooltip'
-  for (const [tag, key] of [
-    ['strong', 'title'],
-    ['div', 'detail'],
-    ['div', 'source'],
-  ] as const) {
-    const value = properties[key]
-    if (typeof value === 'string' && value) {
+  const lines: [string, string | null][] = [
+    ['strong', story.title],
+    ['div', [story.category_name, story.location_name].filter(Boolean).join(' · ')],
+    ['div', story.source_name],
+  ]
+  for (const [tag, value] of lines) {
+    if (value) {
       const el = document.createElement(tag)
       el.textContent = value
       box.append(el)
@@ -78,43 +95,85 @@ function tooltip(properties: Record<string, unknown>): HTMLElement {
   return box
 }
 
+/** Degrees of arc between two points on the sphere. */
+function arcDegrees([lng1, lat1]: Position, [lng2, lat2]: Position): number {
+  const rad = Math.PI / 180
+  const cos =
+    Math.sin(lat1 * rad) * Math.sin(lat2 * rad) +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.cos((lng2 - lng1) * rad)
+  return Math.acos(Math.min(1, Math.max(-1, cos))) / rad
+}
+
 /**
- * The story map. MapLibre owns the canvas: React hands it data, and the map keeps its
- * camera when stories, filters or the run change (only the sources' data is replaced).
+ * Whether a point is on the near side of the globe. MapLibre's queryRenderedFeatures also
+ * returns circles on the far side, at screen positions off the globe: a point is visible
+ * when the surface drawn at its projected pixel is the point itself.
  */
-export function StoryMap({ shown, matching, view, mode, selected, onSelect }: Props) {
+function onNearSide(map: MapLibreMap, at: Position): boolean {
+  const back = map.unproject(map.project(at))
+  return arcDegrees([back.lng, back.lat], at) < 1
+}
+
+/**
+ * The story map: a dark globe in space, whatever the page theme. MapLibre owns the
+ * canvas: React hands it data, and the map keeps its camera when stories, filters or the
+ * run change (only the sources' data is replaced). Hover and click effects are DOM
+ * markers animated by CSS (ripple.ts); the globe turns slowly while idle (spin.ts).
+ */
+export function StoryMap({ shown, matching, view, selected, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
-  const latest = useRef({ shown, matching, view, mode, selected, onSelect })
+  const drawn = useMemo(() => layout(shown), [shown])
+  const latest = useRef({ shown, drawn, matching, view, selected, onSelect })
   useLayoutEffect(() => {
-    latest.current = { shown, matching, view, mode, selected, onSelect }
+    latest.current = { shown, drawn, matching, view, selected, onSelect }
   })
-  const selectedFeature = useRef<number | null>(null)
-  const updaters = useRef<{ applyView: () => void; applySelection: () => void } | null>(null)
+  const updaters = useRef<{
+    applyStories: () => void
+    applyView: () => void
+    applySelection: () => void
+    applyDensity: () => void
+  } | null>(null)
 
   // Create the map once.
   useEffect(() => {
     if (!container.current) return
     const map = new MapLibreMap({
       container: container.current,
-      style: basemapStyle(latest.current.mode),
-      center: [12, 25],
-      zoom: 1.1,
-      minZoom: 0.5,
+      style: basemapStyle(),
+      transformStyle: spaceStyle,
+      center: [12, 22],
+      zoom: 1.9,
+      minZoom: 0.8,
       maxZoom: 14,
+      // Sharp on high-density screens without drawing 9x the pixels on a 3x phone.
+      pixelRatio: Math.min(window.devicePixelRatio, 2),
+      fadeDuration: 150,
       attributionControl: { compact: true },
       dragRotate: false,
+      renderWorldCopies: false,
     })
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
     map.touchZoomRotate.disableRotation()
     mapRef.current = map
-    const popup = new Popup({ closeButton: false, closeOnClick: false, maxWidth: '320px' })
+
+    const popup = new Popup({
+      closeButton: false,
+      closeOnClick: false,
+      maxWidth: '320px',
+      className: 'story-popup',
+    })
+    const ripples = new Ripples(map)
+    const spin = idleSpin(map, () => latest.current.selected === null)
     let hovered: number | null = null
+    let selectedFeature: number | null = null
+    let densityStale = true
 
     const install = () => {
-      const { shown: s, matching: m, mode: md } = latest.current
-      map.addSource(STORIES, { type: 'geojson', data: storyFeatures(s, md) })
-      map.addSource(DENSITY, { type: 'geojson', data: densityFeatures(m) })
+      const { shown: s, drawn } = latest.current
+      map.addSource(STORIES, { type: 'geojson', data: storyFeatures(s, drawn) })
+      map.addSource(DENSITY, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      densityStale = true
       map.addLayer({
         id: DENSITY,
         type: 'heatmap',
@@ -129,10 +188,23 @@ export function StoryMap({ shown, matching, view, mode, selected, onSelect }: Pr
             ['heatmap-density'],
             0,
             'rgba(0,0,0,0)',
-            ...sequentialRamp(md)
+            ...sequentialRamp(MAP_MODE)
               .slice(1)
               .flatMap((color, i, ramp) => [(i + 1) / ramp.length, color]),
           ],
+        },
+      })
+      // A soft glow under each dot, then the dot: both lie on the globe's surface.
+      map.addLayer({
+        id: GLOW,
+        type: 'circle',
+        source: STORIES,
+        paint: {
+          'circle-color': ['get', 'color'],
+          'circle-radius': ['*', ['get', 'radius'], 2.6],
+          'circle-blur': 1,
+          'circle-opacity': 0.32,
+          'circle-pitch-alignment': 'map',
         },
       })
       map.addLayer({
@@ -141,98 +213,182 @@ export function StoryMap({ shown, matching, view, mode, selected, onSelect }: Pr
         source: STORIES,
         paint: {
           'circle-color': ['get', 'color'],
-          'circle-opacity': 0.85,
+          'circle-opacity': 0.95,
           'circle-radius': [
             '+',
             ['get', 'radius'],
-            ['case', ['boolean', ['feature-state', 'hover'], false], 2, 0],
+            ['case', ['boolean', ['feature-state', 'hover'], false], 1.5, 0],
           ],
           'circle-stroke-color': [
             'case',
             ['boolean', ['feature-state', 'selected'], false],
-            INK[md],
-            SURFACE[md],
+            SPACE.ink,
+            SPACE.ocean,
           ],
-          'circle-stroke-width': ['case', ['boolean', ['feature-state', 'selected'], false], 3, 1],
+          'circle-stroke-width': [
+            'case',
+            ['boolean', ['feature-state', 'selected'], false],
+            2.5,
+            0.75,
+          ],
+          'circle-pitch-alignment': 'map',
         },
       })
       applyView()
-      selectedFeature.current = null
+      selectedFeature = null
       applySelection()
+    }
+
+    const applyStories = () => {
+      clearHover()
+      const { shown: s, drawn } = latest.current
+      void map
+        .getSource<GeoJSONSource>(STORIES)
+        ?.setData(storyFeatures(s, drawn))
+        .then(applySelection)
+    }
+
+    // The heatmap's data is only sent to MapLibre while the density view is on.
+    const applyDensity = () => {
+      if (latest.current.view !== 'density') {
+        densityStale = true
+        return
+      }
+      densityStale = false
+      void map.getSource<GeoJSONSource>(DENSITY)?.setData(densityFeatures(latest.current.matching))
     }
 
     const applyView = () => {
       const density = latest.current.view === 'density'
+      if (density && densityStale) applyDensity()
+      if (density) clearHover()
       map.setLayoutProperty(STORIES, 'visibility', density ? 'none' : 'visible')
+      map.setLayoutProperty(GLOW, 'visibility', density ? 'none' : 'visible')
       map.setLayoutProperty(DENSITY, 'visibility', density ? 'visible' : 'none')
     }
 
     const applySelection = () => {
-      if (selectedFeature.current !== null) {
-        map.setFeatureState({ source: STORIES, id: selectedFeature.current }, { selected: false })
+      if (selectedFeature !== null) {
+        map.setFeatureState({ source: STORIES, id: selectedFeature }, { selected: false })
       }
-      const index = latest.current.shown.findIndex((p) => p.story_id === latest.current.selected)
-      selectedFeature.current = index >= 0 ? index : null
-      if (index >= 0) map.setFeatureState({ source: STORIES, id: index }, { selected: true })
+      const { shown: s, drawn, selected: storyId } = latest.current
+      const index = storyId === null ? -1 : s.findIndex((p) => p.story_id === storyId)
+      const target = drawn[index]
+      selectedFeature = target ? index : null
+      ripples.select(target ?? null)
+      if (!target) return
+      map.setFeatureState({ source: STORIES, id: index }, { selected: true })
+      spin.interrupt()
+      // Chosen from the list on the far side of the globe: turn it into view.
+      const center = map.getCenter()
+      const point = map.project(target.at)
+      const { clientWidth: width, clientHeight: height } = map.getContainer()
+      const offscreen = point.x < 0 || point.y < 0 || point.x > width || point.y > height
+      const far = arcDegrees([center.lng, center.lat], target.at) > 60
+      if (offscreen || far || !onNearSide(map, target.at)) {
+        map.easeTo({ center: target.at, duration: 900 })
+      }
     }
 
-    map.on('style.load', install)
-    map.on('mousemove', STORIES, (event: MapLayerMouseEvent) => {
-      const feature = event.features?.[0]
-      if (!feature || typeof feature.id !== 'number') return
-      if (hovered !== null) map.setFeatureState({ source: STORIES, id: hovered }, { hover: false })
-      hovered = feature.id
-      map.setFeatureState({ source: STORIES, id: hovered }, { hover: true })
-      map.getCanvas().style.cursor = 'pointer'
-      popup.setLngLat(event.lngLat).setDOMContent(tooltip(feature.properties)).addTo(map)
-    })
-    map.on('mouseleave', STORIES, () => {
+    function clearHover() {
       if (hovered !== null) map.setFeatureState({ source: STORIES, id: hovered }, { hover: false })
       hovered = null
-      map.getCanvas().style.cursor = ''
+      ripples.leave()
       popup.remove()
-    })
-    map.on('click', STORIES, (event: MapLayerMouseEvent) => {
-      const storyId: unknown = event.features?.[0]?.properties.story_id
-      if (typeof storyId === 'string') latest.current.onSelect(storyId)
-    })
+      map.getCanvas().style.cursor = ''
+    }
 
-    // Expose the updaters to the effects below.
-    updaters.current = { applyView, applySelection }
+    /** The index of the story drawn nearest the pointer, within HIT_SLOP of its dot. */
+    const storyAt = (point: { x: number; y: number }): number | null => {
+      if (latest.current.view === 'density' || !map.getLayer(STORIES)) return null
+      const box: [PointLike, PointLike] = [
+        [point.x - HIT_SLOP, point.y - HIT_SLOP],
+        [point.x + HIT_SLOP, point.y + HIT_SLOP],
+      ]
+      let best: number | null = null
+      let bestDistance = Infinity
+      for (const feature of map.queryRenderedFeatures(box, { layers: [STORIES] })) {
+        const d = typeof feature.id === 'number' ? latest.current.drawn[feature.id] : undefined
+        if (!d) continue
+        const p = map.project(d.at)
+        const distance = Math.hypot(p.x - point.x, p.y - point.y)
+        if (distance > d.radius + HIT_SLOP || !onNearSide(map, d.at)) continue
+        if (distance < bestDistance) {
+          best = d.id
+          bestDistance = distance
+        }
+      }
+      return best
+    }
+
+    // Pointer moves are handled once per frame, and only a change of story does any work.
+    let pointer: { x: number; y: number } | null = null
+    let frame = 0
+    const onFrame = () => {
+      frame = 0
+      if (!pointer) return
+      const index = storyAt(pointer)
+      if (index === hovered) return
+      clearHover()
+      const story = index === null ? undefined : latest.current.shown[index]
+      const d = index === null ? undefined : latest.current.drawn[index]
+      if (index === null || !story || !d) return
+      hovered = index
+      spin.interrupt() // a story under the pointer holds the globe still
+      map.setFeatureState({ source: STORIES, id: index }, { hover: true })
+      map.getCanvas().style.cursor = 'pointer'
+      ripples.hover(story.story_id, d.at, d.color, d.radius)
+      popup
+        .setLngLat(d.at)
+        // Clear of most of the ripple, which spreads RIPPLE_SCALE times the dot's size.
+        .setOffset(d.radius * 4 + 6)
+        .setDOMContent(tooltip(story))
+        .addTo(map)
+    }
+    const onLeave = () => {
+      pointer = null
+      clearHover()
+    }
+    map.on('mousemove', (event) => {
+      pointer = event.point
+      if (!frame) frame = requestAnimationFrame(onFrame)
+    })
+    map.getCanvas().addEventListener('mouseleave', onLeave)
+    map.on('click', (event) => {
+      const index = storyAt(event.point)
+      const story = index === null ? undefined : latest.current.shown[index]
+      const d = index === null ? undefined : latest.current.drawn[index]
+      if (!story || !d) return
+      ripples.splash(d.at, d.color, d.radius)
+      latest.current.onSelect(story.story_id)
+    })
+    map.on('style.load', install)
+
+    updaters.current = { applyStories, applyView, applySelection, applyDensity }
     return () => {
+      cancelAnimationFrame(frame)
+      map.getCanvas().removeEventListener('mouseleave', onLeave)
+      spin.dispose()
+      ripples.remove()
       popup.remove()
       map.remove()
       mapRef.current = null
     }
   }, [])
 
-  // New stories or colours: replace the data, keep the camera.
+  // New stories: replace the data, keep the camera.
   useEffect(() => {
-    const map = mapRef.current
-    const source = map?.getSource<GeoJSONSource>(STORIES)
-    if (!map || !source) return
-    void source.setData(storyFeatures(shown, mode)).then(() => updaters.current?.applySelection())
-  }, [shown, mode])
-
+    if (mapRef.current?.getSource(STORIES)) updaters.current?.applyStories()
+  }, [shown])
   useEffect(() => {
-    void mapRef.current?.getSource<GeoJSONSource>(DENSITY)?.setData(densityFeatures(matching))
+    if (mapRef.current?.getLayer(DENSITY)) updaters.current?.applyDensity()
   }, [matching])
-
   useEffect(() => {
     if (mapRef.current?.getLayer(STORIES)) updaters.current?.applyView()
   }, [view])
-
   useEffect(() => {
     if (mapRef.current?.getLayer(STORIES)) updaters.current?.applySelection()
   }, [selected])
-
-  // A new basemap drops every layer; style.load puts them back.
-  const firstMode = useRef(mode)
-  useEffect(() => {
-    if (mode === firstMode.current) return
-    firstMode.current = mode
-    mapRef.current?.setStyle(basemapStyle(mode), { diff: false })
-  }, [mode])
 
   return (
     <div ref={container} className="story-map" aria-label="Map of news stories" role="region" />

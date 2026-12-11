@@ -23,9 +23,12 @@ test('the map opens a story from the top stories list', async ({ page }) => {
   await expect(page).toHaveURL(/[?&]story=[0-9a-f]{16}\b/)
   await expect(page.locator('.story-title')).toContainText(title.slice(0, 20))
   await expect(page.getByText(/Extracted CAMEO events/)).toBeVisible()
+  // The globe marks the open story with a pulse (a DOM marker on its surface).
+  await expect(page.locator('.story-map .ripple-selected')).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page).not.toHaveURL(/story=/)
+  await expect(page.locator('.story-map .ripple-selected')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
