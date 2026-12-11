@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import {
+  decodeEntities,
+  fmtDateTime,
+  fmtInt,
+  fmtPercent,
+  fmtSigned,
+  safeUrl,
+  splitNames,
+  titleCase,
+} from './format'
+
+describe('number formats', () => {
+  it('show a dash for missing values', () => {
+    expect(fmtInt(null)).toBe('—')
+    expect(fmtInt(Number.NaN)).toBe('—')
+    expect(fmtSigned(undefined)).toBe('—')
+  })
+
+  it('format counts, signs and shares', () => {
+    expect(fmtInt(2892812)).toBe('2,892,812')
+    expect(fmtSigned(2.25)).toBe('+2.3')
+    expect(fmtSigned(-1)).toBe('-1.0')
+    expect(fmtPercent(0.236)).toBe('24%')
+  })
+})
+
+describe('fmtDateTime', () => {
+  it('always shows UTC, whatever the reader’s zone', () => {
+    expect(fmtDateTime(Date.UTC(2026, 11, 4, 13, 15))).toBe('04 Dec 2026, 13:15 UTC')
+  })
+})
+
+describe('names', () => {
+  it('deduplicates GDELT name lists in order and title-cases them', () => {
+    expect(splitNames('xavi davies;eoin o’meara;xavi davies; ;jean-luc picard')).toEqual([
+      'Xavi Davies',
+      'Eoin O’meara',
+      'Jean-Luc Picard',
+    ])
+    expect(splitNames('a;b;c', 2)).toEqual(['A', 'B'])
+    expect(splitNames(null)).toEqual([])
+  })
+
+  it('capitalises accented letters', () => {
+    expect(titleCase('ÉMILE ZOLA')).toBe('Émile Zola')
+  })
+})
+
+describe('safeUrl', () => {
+  it('lets only http(s) links through', () => {
+    expect(safeUrl('https://example.com/a?b=1')).toBe('https://example.com/a?b=1')
+    expect(safeUrl('javascript:alert(1)')).toBeUndefined()
+    expect(safeUrl('data:text/html,<script>')).toBeUndefined()
+    expect(safeUrl('not a url')).toBeUndefined()
+    expect(safeUrl(null)).toBeUndefined()
+  })
+})
+
+describe('decodeEntities', () => {
+  it('decodes named and numeric entities as text', () => {
+    expect(decodeEntities('Q&amp;A: it&#39;s &quot;over&quot; &#x2014; &lt;b&gt;')).toBe(
+      'Q&A: it\'s "over" — <b>',
+    )
+  })
+
+  it('leaves unknown or invalid entities alone', () => {
+    expect(decodeEntities('&bogus; &#0; &#x110000; AT&T')).toBe('&bogus; &#0; &#x110000; AT&T')
+  })
+})

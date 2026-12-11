@@ -1,0 +1,376 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { Kpi } from '../components/Kpi'
+import { MultiSelect } from '../components/MultiSelect'
+import { DataState } from '../components/Notice'
+import { useTheme } from '../components/ThemeProvider'
+import { useFiles, useManifest } from '../data/hooks'
+import { dataUntil, tableFiles } from '../data/manifest'
+import { STORY_ID, storyShard } from '../data/shard'
+import type { Country, MapPoint, StoryDetails, StoryEvent } from '../data/types'
+import { decodeEntities, fmtDecimal, fmtInt, fmtPercent, fmtShortDateTime } from '../format'
+import {
+  daysInWindow,
+  effectiveCategories,
+  filterStories,
+  filtersFromParams,
+  filtersToParams,
+  TOP_N,
+  WINDOWS,
+  windowMs,
+} from '../map/filters'
+import type { MapFilters } from '../map/filters'
+import { StoryMap } from '../map/StoryMap'
+import { StoryPanel, Swatch, TopStories } from '../map/StoryPanel'
+import type { Group } from '../theme'
+import { categoryGroup, GROUP_ORDER, GROUPS, groupColor } from '../theme'
+
+const TABLE_LIMIT = 300
+
+export default function MapPage() {
+  const { mode } = useTheme()
+  const [params, setParams] = useSearchParams()
+  const filters = useMemo(() => filtersFromParams(params), [params])
+  const rawStory = params.get('story')
+  const selected = rawStory && STORY_ID.test(rawStory) ? rawStory : null
+
+  const manifest = useManifest()
+  const anchor = manifest.data ? dataUntil(manifest.data) : null
+
+  // Only the days of the window: the default 24 hours is one or two files.
+  const days = anchor === null ? null : daysInWindow(anchor, windowMs(filters.window))
+  const dayKey = days ? [...days].sort().join(',') : ''
+  const pointFiles = useMemo(
+    () => (days ? tableFiles(manifest.data, 'map_points', (d) => days.has(String(d))) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [manifest.data, dayKey],
+  )
+  const points = useFiles<MapPoint>(pointFiles)
+  const countries = useFiles<Country>(tableFiles(manifest.data, 'countries'))
+
+  const shard = selected ? storyShard(selected) : null
+  const details = useFiles<StoryDetails>(
+    shard === null ? [] : tableFiles(manifest.data, 'story_details', (p) => p === shard),
+    `shard-${shard}`,
+  )
+  const events = useFiles<StoryEvent>(
+    shard === null ? [] : tableFiles(manifest.data, 'story_events', (p) => p === shard),
+    `shard-${shard}`,
+  )
+
+  const update = (change: Partial<MapFilters>) => {
+    setParams((current) => filtersToParams({ ...filters, ...change }, current), { replace: true })
+  }
+  const select = (storyId: string | null) => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (storyId) next.set('story', storyId)
+        else next.delete('story')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const categoryOptions = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const p of points.data ?? []) {
+      if (p.category_key && !names.has(p.category_key)) {
+        names.set(p.category_key, p.category_name ?? p.category_key)
+      }
+    }
+    const rank = (key: string) => GROUP_ORDER.indexOf(categoryGroup(key))
+    return [...names]
+      .sort(([a, an], [b, bn]) => rank(a) - rank(b) || an.localeCompare(bn))
+      .map(([value, label]) => ({ value, label }))
+  }, [points.data])
+
+  const countryOptions = useMemo(() => {
+    const present = new Set((points.data ?? []).map((p) => p.country_iso3))
+    return (countries.data ?? [])
+      .filter((c) => present.has(c.country_iso3))
+      .map((c) => ({ value: c.country_iso3, label: c.country_name }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  }, [points.data, countries.data])
+
+  const categories = useMemo(
+    () =>
+      effectiveCategories(
+        filters,
+        categoryOptions.map((o) => o.value),
+      ),
+    [filters, categoryOptions],
+  )
+  const { matching, shown } = useMemo(
+    () =>
+      points.data && anchor !== null
+        ? filterStories(points.data, filters, categories, anchor)
+        : { matching: [], shown: [] },
+    [points.data, filters, categories, anchor],
+  )
+
+  const error = manifest.error ?? points.error
+  if (error || !manifest.data || !points.data) {
+    return (
+      <>
+        <h1>World events map</h1>
+        <DataState error={error} loading={!error} />
+      </>
+    )
+  }
+
+  const groupCounts = new Map<Group, number>()
+  for (const p of shown) {
+    const group = categoryGroup(p.category_key)
+    groupCounts.set(group, (groupCounts.get(group) ?? 0) + 1)
+  }
+  const conflictShare = shown.length ? (groupCounts.get('conflict') ?? 0) / shown.length : 0
+  const windowLabel = WINDOWS.find((w) => w.key === filters.window)?.label ?? ''
+  const story = selected ? details.data?.find((s) => s.story_id === selected) : undefined
+
+  return (
+    <div className="map-page">
+      <h1>World events map</h1>
+      <FilterBar
+        filters={filters}
+        update={update}
+        categoryOptions={categoryOptions}
+        selectedCategories={[...categories]}
+        countryOptions={countryOptions}
+      />
+      <div className="kpis">
+        <Kpi
+          label="Stories on the map"
+          value={fmtInt(shown.length)}
+          note={`of ${fmtInt(matching.length)} filtered`}
+        />
+        <Kpi label="Countries" value={fmtInt(new Set(shown.map((p) => p.country_iso3)).size)} />
+        <Kpi
+          label="Distinct outlets"
+          value={fmtInt(new Set(shown.map((p) => p.source_name)).size)}
+        />
+        <Kpi label="Conflict stories" value={fmtPercent(conflictShare)} />
+      </div>
+      <div className="map-layout">
+        <div className="map-column">
+          <ul className="legend" aria-label="Legend">
+            {GROUP_ORDER.filter((g) => groupCounts.get(g)).map((group) => (
+              <li key={group}>
+                <Swatch color={groupColor(group, mode)} />
+                {GROUPS[group].label} ({fmtInt(groupCounts.get(group))})
+              </li>
+            ))}
+          </ul>
+          <StoryMap
+            shown={shown}
+            matching={matching}
+            view={filters.view}
+            mode={mode}
+            selected={selected}
+            onSelect={select}
+          />
+          <p className="caption">
+            {filters.view === 'density'
+              ? 'Importance-weighted density. Switch to “Stories” to click.'
+              : 'Size = importance. Stories in the same city are spread in a spiral: positions are approximate (GDELT geolocates to the city centre).'}{' '}
+            Window: {windowLabel.toLowerCase()} up to {fmtShortDateTime(anchor ?? 0)} UTC.
+          </p>
+          {shown.length === 0 && (
+            <p className="notice notice-info">
+              No story matches the filters. Widen the time window or the categories.
+            </p>
+          )}
+        </div>
+        <aside className="panel-column">
+          {selected ? (
+            <StoryPanel
+              story={story}
+              events={(events.data ?? []).filter((e) => e.story_id === selected)}
+              loading={details.isLoading || events.isLoading}
+              blurImages={filters.blurImages}
+              mode={mode}
+              onClose={() => {
+                select(null)
+              }}
+            />
+          ) : (
+            <TopStories shown={shown} mode={mode} onSelect={select} />
+          )}
+        </aside>
+      </div>
+      <details className="table-section">
+        <summary>Table of the {fmtInt(shown.length)} stories on the map</summary>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Headline</th>
+                <th>Category</th>
+                <th>Location</th>
+                <th>Outlet</th>
+                <th className="num">Outlets</th>
+                <th className="num">Importance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.slice(0, TABLE_LIMIT).map((p) => (
+                <tr key={p.story_id} aria-selected={p.story_id === selected}>
+                  <td>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => {
+                        select(p.story_id)
+                      }}
+                    >
+                      {decodeEntities(p.title)}
+                    </button>
+                  </td>
+                  <td>{p.category_name}</td>
+                  <td>{p.location_name}</td>
+                  <td>{p.source_name}</td>
+                  <td className="num">{fmtInt(p.n_outlets)}</td>
+                  <td className="num">{fmtDecimal(p.importance)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {shown.length > TABLE_LIMIT && (
+          <p className="caption">The {fmtInt(TABLE_LIMIT)} most important are listed.</p>
+        )}
+      </details>
+    </div>
+  )
+}
+
+function FilterBar({
+  filters,
+  update,
+  categoryOptions,
+  selectedCategories,
+  countryOptions,
+}: {
+  filters: MapFilters
+  update: (change: Partial<MapFilters>) => void
+  categoryOptions: { value: string; label: string }[]
+  selectedCategories: string[]
+  countryOptions: { value: string; label: string }[]
+}) {
+  // Typing updates the URL a moment after the last key, not on every key.
+  const [query, setQuery] = useState(filters.query)
+  useEffect(() => {
+    if (query === filters.query) return
+    const timer = setTimeout(() => {
+      update({ query })
+    }, 300)
+    return () => {
+      clearTimeout(timer)
+    }
+  })
+  return (
+    <form
+      className="filter-bar"
+      aria-label="Map filters"
+      onSubmit={(e) => {
+        e.preventDefault()
+      }}
+    >
+      <fieldset className="segmented" aria-label="Time window">
+        {WINDOWS.map((w) => (
+          <button
+            key={w.key}
+            type="button"
+            aria-pressed={filters.window === w.key}
+            onClick={() => {
+              update({ window: w.key })
+            }}
+          >
+            {w.label}
+          </button>
+        ))}
+      </fieldset>
+      <MultiSelect
+        label="Categories"
+        options={categoryOptions}
+        selected={selectedCategories}
+        onChange={(categories) => {
+          update({ categories })
+        }}
+        placeholder="None"
+      />
+      <MultiSelect
+        label="Countries"
+        options={countryOptions}
+        selected={filters.countries}
+        onChange={(countries) => {
+          update({ countries })
+        }}
+      />
+      <label className="field">
+        <span className="field-label">Search headlines</span>
+        <input
+          type="search"
+          placeholder="e.g. ceasefire, election…"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+          }}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">Maximum stories</span>
+        <select
+          value={filters.topN}
+          onChange={(e) => {
+            update({ topN: Number(e.target.value) })
+          }}
+        >
+          {[250, 500, TOP_N.default, 1000, 2000, 3000, TOP_N.max].map((n) => (
+            <option key={n} value={n}>
+              {fmtInt(n)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <fieldset className="segmented" aria-label="View">
+        {(['stories', 'density'] as const).map((view) => (
+          <button
+            key={view}
+            type="button"
+            aria-pressed={filters.view === view}
+            onClick={() => {
+              update({ view })
+            }}
+          >
+            {view === 'stories' ? 'Stories' : 'Density'}
+          </button>
+        ))}
+      </fieldset>
+      <label
+        className="toggle"
+        title="23% of events only name the country: they would all be drawn at its centre."
+      >
+        <input
+          type="checkbox"
+          checked={filters.includeCountryLevel}
+          onChange={(e) => {
+            update({ includeCountryLevel: e.target.checked })
+          }}
+        />
+        Country-level stories
+      </label>
+      <label className="toggle" title="Useful with violent content.">
+        <input
+          type="checkbox"
+          checked={filters.blurImages}
+          onChange={(e) => {
+            update({ blurImages: e.target.checked })
+          }}
+        />
+        Blur images
+      </label>
+    </form>
+  )
+}

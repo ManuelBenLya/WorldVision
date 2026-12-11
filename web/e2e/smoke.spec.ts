@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+/** Console errors and uncaught exceptions of a page, checked at the end of each test. */
+function collectErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  page.on('pageerror', (error) => errors.push(error.message))
+  return errors
+}
+
+test('the map opens a story from the top stories list', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'World events map' })).toBeVisible()
+  await expect(page.locator('.story-map canvas')).toBeVisible()
+
+  const first = page.locator('.top-stories button').first()
+  const title = (await first.innerText()).split('·')[0]?.trim() ?? ''
+  await first.click()
+  await expect(page).toHaveURL(/[?&]story=[0-9a-f]{16}\b/)
+  await expect(page.locator('.story-title')).toContainText(title.slice(0, 20))
+  await expect(page.getByText(/Extracted CAMEO events/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page).not.toHaveURL(/story=/)
+  expect(errors).toEqual([])
+})
+
+test('map filters live in the URL and survive a reload', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto('/')
+  await expect(page.locator('.top-stories button').first()).toBeVisible()
+
+  await page.getByRole('button', { name: '7 days' }).click()
+  await expect(page).toHaveURL(/window=7d/)
+  await page.getByRole('button', { name: 'Density' }).click()
+  await expect(page).toHaveURL(/view=density/)
+  await page.getByLabel('Search headlines').fill('zzzz no such headline')
+  await expect(page).toHaveURL(/q=zzzz/)
+  await expect(page.getByText(/No story matches/)).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByLabel('Search headlines')).toHaveValue('zzzz no such headline')
+  await expect(page.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
+  expect(errors).toEqual([])
+})
+
+test('the dashboard and the index page render', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Dashboard' }).click()
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
+  await expect(page.locator('.plot svg').first()).toBeVisible()
+
+  await page.getByRole('button', { name: '90 days' }).click()
+  await expect(page).toHaveURL(/period=90/)
+
+  await page.getByRole('link', { name: 'Instability index' }).click()
+  await expect(page.getByRole('heading', { name: 'Instability index', level: 1 })).toBeVisible()
+  await expect(page.getByText(/Experimental \(v1\)/)).toBeVisible()
+  // One day of fixtures cannot be scored: the page says so instead of breaking.
+  await expect(page.getByText(/No country has a score yet/)).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('an unknown path shows the not-found page', async ({ page }) => {
+  await page.goto('/no/such/page')
+  await expect(page.getByRole('link', { name: /back to the map/i })).toBeVisible()
+})

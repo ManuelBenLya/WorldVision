@@ -1,0 +1,208 @@
+import type { MapPoint, StoryDetails, StoryEvent } from '../data/types'
+import {
+  decodeEntities,
+  fmtDecimal,
+  fmtInt,
+  fmtShortDateTime,
+  fmtSigned,
+  safeUrl,
+  splitNames,
+  titleCase,
+} from '../format'
+import type { Mode } from '../theme'
+import { categoryGroup, groupColor } from '../theme'
+
+const PRECISION: Record<string, string> = {
+  city: 'city',
+  region: 'region',
+  country: 'country only',
+}
+
+export function Swatch({ color }: { color: string }) {
+  return <span className="swatch" style={{ background: color }} aria-hidden="true" />
+}
+
+export function StoryPanel({
+  story,
+  events,
+  loading,
+  blurImages,
+  mode,
+  onClose,
+}: {
+  story: StoryDetails | undefined
+  events: StoryEvent[]
+  loading: boolean
+  blurImages: boolean
+  mode: Mode
+  onClose: () => void
+}) {
+  if (!story) {
+    return (
+      <section className="story-panel" aria-live="polite">
+        <p className="loading">
+          {loading ? 'Loading the story…' : 'This story is no longer on the map.'}
+        </p>
+        <button type="button" className="button" onClick={onClose}>
+          Close
+        </button>
+      </section>
+    )
+  }
+  const color = groupColor(categoryGroup(story.category_key), mode)
+  const url = safeUrl(story.source_url)
+  const image = safeUrl(story.image_url)
+  const others = story.n_outlets - 1
+  const actors = [story.actor1_name, story.actor2_name].filter(Boolean).join(' → ')
+  const persons = splitNames(story.persons_raw)
+  const organizations = splitNames(story.organizations_raw)
+  return (
+    <section className="story-panel" aria-label="Story details">
+      {image ? (
+        <figure className={blurImages ? 'story-image blurred' : 'story-image'}>
+          <img src={image} alt="" referrerPolicy="no-referrer" loading="lazy" />
+          <figcaption>
+            {blurImages ? 'Hover to see the image · ' : ''}Image loaded from the original outlet.
+          </figcaption>
+        </figure>
+      ) : (
+        <div
+          className="story-image-placeholder"
+          style={{ background: `${color}22` }}
+          aria-hidden="true"
+        >
+          📰
+        </div>
+      )}
+      <h2 className="story-title">
+        {url ? (
+          <a href={url} target="_blank" rel="noreferrer">
+            {decodeEntities(story.title)}
+          </a>
+        ) : (
+          decodeEntities(story.title)
+        )}
+      </h2>
+      <p className="story-meta">
+        <Swatch color={color} />
+        {story.category_name ?? 'Uncategorized'} · <strong>{story.source_name}</strong>
+        {others > 0 && ` and ${fmtInt(others)} more outlets`}
+      </p>
+      <dl className="story-metrics">
+        <div>
+          <dt>Importance</dt>
+          <dd>{fmtDecimal(story.importance)}</dd>
+        </div>
+        <div>
+          <dt>Sources</dt>
+          <dd>{fmtInt(story.num_sources)}</dd>
+        </div>
+        <div>
+          <dt>Tone</dt>
+          <dd>{fmtSigned(story.tone)}</dd>
+        </div>
+      </dl>
+      <dl className="story-facts">
+        <dt>What</dt>
+        <dd>
+          {story.event_description ?? story.event_code ?? '—'}
+          {story.root_description && ` (${story.root_description.toLowerCase()})`}
+        </dd>
+        {actors && (
+          <>
+            <dt>Actors</dt>
+            <dd>{titleCase(actors)}</dd>
+          </>
+        )}
+        <dt>Where</dt>
+        <dd>
+          {story.location_name ?? '—'} · precision: {PRECISION[story.geo_precision ?? ''] ?? '—'}
+        </dd>
+        <dt>First seen</dt>
+        <dd>{fmtShortDateTime(story.first_seen)} UTC</dd>
+        {persons.length > 0 && (
+          <>
+            <dt>People</dt>
+            <dd>{persons.join(', ')}</dd>
+          </>
+        )}
+        {organizations.length > 0 && (
+          <>
+            <dt>Organizations</dt>
+            <dd>{organizations.join(', ')}</dd>
+          </>
+        )}
+      </dl>
+      <details className="story-events">
+        <summary>Extracted CAMEO events ({fmtInt(events.length)})</summary>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>Actor 1</th>
+                <th>Actor 2</th>
+                <th>Location</th>
+                <th className="num">Sources</th>
+              </tr>
+            </thead>
+            <tbody>
+              {events.map((e) => (
+                <tr key={e.event_id}>
+                  <td>{e.event_description ?? e.event_code}</td>
+                  <td>{e.actor1_name ? titleCase(e.actor1_name) : ''}</td>
+                  <td>{e.actor2_name ? titleCase(e.actor2_name) : ''}</td>
+                  <td>{e.location_name}</td>
+                  <td className="num">{fmtInt(e.num_sources)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <div className="story-actions">
+        {url && (
+          <a className="button primary" href={url} target="_blank" rel="noreferrer">
+            Read the story at the source ↗
+          </a>
+        )}
+        <button type="button" className="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** Shown before any story is picked: the top stories, as buttons (keyboard friendly). */
+export function TopStories({
+  shown,
+  mode,
+  onSelect,
+}: {
+  shown: MapPoint[]
+  mode: Mode
+  onSelect: (storyId: string) => void
+}) {
+  return (
+    <section className="story-panel" aria-label="Top stories">
+      <h2 className="panel-heading">Click a point on the map</h2>
+      <p className="caption">Or start with the top stories of the window:</p>
+      <ol className="top-stories">
+        {shown.slice(0, 6).map((story) => (
+          <li key={story.story_id}>
+            <button
+              type="button"
+              onClick={() => {
+                onSelect(story.story_id)
+              }}
+            >
+              <Swatch color={groupColor(categoryGroup(story.category_key), mode)} />
+              <span>{decodeEntities(story.title)}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}

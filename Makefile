@@ -15,10 +15,10 @@ export WORLDVISION_DATA_DIR ?= $(CURDIR)/data
 .PHONY: help setup lint fmt test backfill backfill-gkg latest sources seeds-refresh dbt-deps dbt-build \
         serving validate dbt-docs fixture-lake ci up down logs clean \
         tf-bootstrap tf-init tf-plan tf-apply tf-check bronze-schema lake-sync dbt-parse-aws dbt-build-aws \
-        parity aws-image aws-run
+        parity aws-image aws-run web-setup web-dev web-lint web-test web-build web-e2e
 
 help:  ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
 setup:  ## Create the venv, install dependencies and dbt packages
 	test -d $(VENV) || python3 -m venv $(VENV)
@@ -73,6 +73,28 @@ dbt-docs:  ## Generate and serve dbt docs
 	$(DBT) docs generate $(DBT_ARGS)
 	$(DBT) docs serve $(DBT_ARGS)
 
+# The web app (web/, Node 26 as in web/.nvmrc) reads $(WORLDVISION_DATA_DIR)/serving.
+WEB := npm --prefix web
+
+web-setup:  ## Install the web app's dependencies (npm ci)
+	$(WEB) ci
+
+web-dev:  ## Web app at http://localhost:5173 on the local serving layer
+	$(WEB) run dev
+
+web-lint:  ## ESLint, Prettier and the TypeScript compiler on the web app
+	$(WEB) run lint
+	$(WEB) run typecheck
+
+web-test:  ## Unit tests of the web app (Vitest)
+	$(WEB) test
+
+web-build:  ## Production build of the web app into web/dist
+	$(WEB) run build
+
+web-e2e:  ## Browser smoke tests on the serving layer of WORLDVISION_DATA_DIR (Playwright)
+	$(WEB) run e2e
+
 fixture-lake:  ## Minimal lake from the test fixtures (for CI)
 	$(BIN)/worldvision gdelt load-file --feed events tests/fixtures/20261201210000.export.CSV
 	$(BIN)/worldvision gdelt load-file --feed gkg tests/fixtures/20261201210000.gkg.csv
@@ -83,7 +105,8 @@ CI_DATA_DIR := $(CURDIR)/.ci-data
 
 ci:  ## Same steps as GitHub Actions, on an isolated data directory
 	rm -rf $(CI_DATA_DIR)
-	$(MAKE) lint test fixture-lake dbt-deps dbt-build dbt-parse-aws WORLDVISION_DATA_DIR=$(CI_DATA_DIR)
+	$(MAKE) lint test fixture-lake dbt-deps dbt-build dbt-parse-aws \
+	  web-lint web-test web-build web-e2e WORLDVISION_DATA_DIR=$(CI_DATA_DIR)
 
 up:  ## Start Postgres + Airflow (UI at http://localhost:8080)
 	mkdir -p orchestration/logs data

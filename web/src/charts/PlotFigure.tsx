@@ -1,0 +1,46 @@
+import { plot } from '@observablehq/plot'
+import type { PlotOptions } from '@observablehq/plot'
+import { useEffect, useRef, useState } from 'react'
+
+/** The width of an element, kept up to date. */
+function useWidth(ref: React.RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(Math.floor(entry.contentRect.width))
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [ref])
+  return width
+}
+
+/**
+ * An Observable Plot chart sized to its container. `build` gets the width and returns
+ * the plot options; the figure re-renders when either changes.
+ */
+export function PlotFigure({
+  build,
+  label,
+}: {
+  build: (width: number) => PlotOptions
+  label: string
+}) {
+  const container = useRef<HTMLDivElement>(null)
+  const width = useWidth(container)
+  useEffect(() => {
+    const element = container.current
+    if (!element || width === 0) return
+    const figure = plot({ ...build(width), width })
+    figure.setAttribute('aria-label', label)
+    element.replaceChildren(figure)
+    return () => {
+      figure.remove()
+    }
+  }, [build, width, label])
+  return <div ref={container} className="plot" />
+}

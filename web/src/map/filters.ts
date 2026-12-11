@@ -1,0 +1,159 @@
+import type { GeoPrecision, MapPoint } from '../data/types'
+import { NOISY_CATEGORIES } from '../theme'
+
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+export const WINDOWS = [
+  { key: '1h', label: 'Last hour', ms: HOUR },
+  { key: '6h', label: '6 hours', ms: 6 * HOUR },
+  { key: '24h', label: '24 hours', ms: DAY },
+  { key: '3d', label: '3 days', ms: 3 * DAY },
+  { key: '7d', label: '7 days', ms: 7 * DAY },
+] as const
+
+export type WindowKey = (typeof WINDOWS)[number]['key']
+export type MapView = 'stories' | 'density'
+
+export const TOP_N = { min: 100, max: 5000, step: 50, default: 750 }
+
+export interface MapFilters {
+  window: WindowKey
+  /** Selected category keys; null means the default (every category but the noisy ones). */
+  categories: string[] | null
+  countries: string[]
+  query: string
+  topN: number
+  includeCountryLevel: boolean
+  view: MapView
+  blurImages: boolean
+}
+
+export const DEFAULT_FILTERS: MapFilters = {
+  window: '24h',
+  categories: null,
+  countries: [],
+  query: '',
+  topN: TOP_N.default,
+  includeCountryLevel: false,
+  view: 'stories',
+  blurImages: false,
+}
+
+function list(value: string | null): string[] {
+  return value ? value.split(',').filter(Boolean) : []
+}
+
+/** Filters live in the URL, so a view can be shared and survives a reload. */
+export function filtersFromParams(params: URLSearchParams): MapFilters {
+  const window = WINDOWS.find((w) => w.key === params.get('window'))?.key ?? DEFAULT_FILTERS.window
+  const topN = Number(params.get('top'))
+  return {
+    window,
+    categories: params.has('cat') ? list(params.get('cat')) : null,
+    countries: list(params.get('country')),
+    query: params.get('q') ?? '',
+    topN: Number.isInteger(topN) && topN >= TOP_N.min && topN <= TOP_N.max ? topN : TOP_N.default,
+    includeCountryLevel: params.get('countryLevel') === '1',
+    view: params.get('view') === 'density' ? 'density' : 'stories',
+    blurImages: params.get('blur') === '1',
+  }
+}
+
+/** Writes the filters into `params`, leaving out defaults and keeping other keys. */
+export function filtersToParams(filters: MapFilters, params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params)
+  const set = (key: string, value: string | null) => {
+    if (value === null) next.delete(key)
+    else next.set(key, value)
+  }
+  set('window', filters.window === DEFAULT_FILTERS.window ? null : filters.window)
+  set('cat', filters.categories === null ? null : filters.categories.join(','))
+  set('country', filters.countries.length ? filters.countries.join(',') : null)
+  set('q', filters.query.trim() ? filters.query : null)
+  set('top', filters.topN === TOP_N.default ? null : String(filters.topN))
+  set('countryLevel', filters.includeCountryLevel ? '1' : null)
+  set('view', filters.view === 'density' ? 'density' : null)
+  set('blur', filters.blurImages ? '1' : null)
+  return next
+}
+
+export function windowMs(key: WindowKey): number {
+  return WINDOWS.find((w) => w.key === key)?.ms ?? DAY
+}
+
+/** The map_points partitions (UTC days of last_seen) that can hold stories of a window. */
+export function daysInWindow(anchor: number, ms: number): Set<string> {
+  const days = new Set<string>()
+  for (let t = Math.floor((anchor - ms) / DAY) * DAY; t <= anchor; t += DAY) {
+    days.add(new Date(t).toISOString().slice(0, 10))
+  }
+  return days
+}
+
+export function effectiveCategories(filters: MapFilters, available: string[]): Set<string> {
+  return new Set(filters.categories ?? available.filter((key) => !NOISY_CATEGORIES.includes(key)))
+}
+
+export interface Filtered {
+  /** Every story passing the filters, most important first. */
+  matching: MapPoint[]
+  /** The top `topN` of them: what the map draws. */
+  shown: MapPoint[]
+}
+
+export function filterStories(
+  points: MapPoint[],
+  filters: MapFilters,
+  categories: Set<string>,
+  anchor: number,
+): Filtered {
+  const start = anchor - windowMs(filters.window)
+  const countries = new Set(filters.countries)
+  const query = filters.query.trim().toLowerCase()
+  const matching = points.filter(
+    (p) =>
+      p.last_seen >= start &&
+      p.category_key !== null &&
+      categories.has(p.category_key) &&
+      (countries.size === 0 || (p.country_iso3 !== null && countries.has(p.country_iso3))) &&
+      (query === '' || p.title.toLowerCase().includes(query)) &&
+      (filters.includeCountryLevel || p.geo_precision !== 'country'),
+  )
+  matching.sort((a, b) => b.importance - a.importance || a.story_id.localeCompare(b.story_id))
+  return { matching, shown: matching.slice(0, filters.topN) }
+}
+
+const SPIRAL_STEP: Record<GeoPrecision, number> = { city: 0.03, region: 0.08, country: 0.15 }
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+
+/**
+ * Where each story is drawn. GDELT places stories at city or country centroids, so many
+ * share a coordinate: they are spread on a deterministic golden-angle spiral, most
+ * important at the centre, so every one stays clickable. `shown` must be sorted by
+ * importance (filterStories does).
+ */
+export function spiralPositions(shown: MapPoint[]): [number, number][] {
+  const rankAt = new Map<string, number>()
+  return shown.map((p) => {
+    const key = `${p.lat},${p.lon}`
+    const rank = rankAt.get(key) ?? 0
+    rankAt.set(key, rank + 1)
+    const radius = SPIRAL_STEP[p.geo_precision ?? 'city'] * Math.sqrt(rank)
+    const angle = rank * GOLDEN_ANGLE
+    const lat = Math.max(-85, Math.min(85, p.lat + radius * Math.sin(angle)))
+    return [p.lon + radius * Math.cos(angle), lat]
+  })
+}
+
+/** Marker radius in pixels: 3 to 11 by importance within what is shown. */
+export function radiusScale(shown: MapPoint[]): (importance: number) => number {
+  let min = Infinity
+  let max = -Infinity
+  for (const p of shown) {
+    min = Math.min(min, p.importance)
+    max = Math.max(max, p.importance)
+  }
+  const spread = max - min || 1
+  return (importance) => 3 + (8 * (importance - min)) / spread
+}

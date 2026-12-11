@@ -50,6 +50,41 @@ jobs:
       - name: Export serving layer
         run: worldvision serving export
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Web app dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Web lint, typecheck and unit tests
+        working-directory: web
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: Web build
+        working-directory: web
+        run: npm run build
+
+      # The three pages on a production build, reading the fixture export above.
+      - name: Web smoke tests (Playwright)
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          retention-days: 7
+
       # Renders every model and macro for Athena; no connection is opened.
       - name: dbt parse for the Athena target (no AWS credentials)
         working-directory: transform
