@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { readParquet } from './parquet'
+import { readParquet } from './decode'
 
 function fixture(name: string): ArrayBuffer {
   const bytes = readFileSync(new URL(`./fixtures/${name}.parquet`, import.meta.url))
