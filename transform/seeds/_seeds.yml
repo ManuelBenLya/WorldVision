@@ -1,0 +1,65 @@
+version: 2
+
+# Story classification of the map: hand-written and measured against labelled stories
+# (ADR-0008). Measure again after changing them.
+seeds:
+  - name: ref_story_topics
+    description: >
+      What a map story's headline can name, most specific first (`priority`). A story is
+      coloured only when one of these topics vouches for one of its events.
+    columns:
+      - name: topic_key
+        data_tests: [unique, not_null]
+      - name: topic_name
+        description: The concrete label shown on the map (e.g. Air and missile strikes).
+        data_tests: [not_null]
+      - name: priority
+        description: Lower is more specific; it picks the label when several topics vouch.
+        data_tests: [unique, not_null]
+
+  - name: ref_story_topic_words
+    description: >
+      The words and phrases that name each topic in a headline. Headlines are matched
+      lowercase, with every run of characters other than a-z and 0-9 turned into one
+      space (the story_key form), so a word is listed in every form it takes ("strike",
+      "strikes") and "air-strike" is the phrase "air strike".
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [word, topic_key]
+    columns:
+      - name: word
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "= trim(word)"
+      - name: topic_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_story_topics')
+                field: topic_key
+
+  - name: ref_story_topic_categories
+    description: The CAMEO event categories each headline topic vouches for.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [topic_key, category_key]
+    columns:
+      - name: topic_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_story_topics')
+                field: topic_key
+      - name: category_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_event_categories')
+                field: category_key

@@ -12,6 +12,7 @@ select
     importance,
     category_key,
     category_name,
+    topic_name,
     location_name,
     country_iso3,
     geo_precision,

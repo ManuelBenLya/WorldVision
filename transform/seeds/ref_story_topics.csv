@@ -1,0 +1,19 @@
+topic_key,topic_name,priority
+air_strikes,Air and missile strikes,1
+bombings,Bombings and attacks,2
+killings,Killings and massacres,3
+terrorism,Terrorism and kidnappings,4
+fighting,War and armed clashes,5
+military_moves,Military moves,6
+arrests,Arrests and crackdowns,7
+sanctions,Sanctions and expulsions,8
+protests,Protests and rallies,9
+strikes,Strikes,10
+riots,Riots and unrest,11
+boycotts,Boycotts,12
+peace,Ceasefires and peace,13
+aid,Aid and assistance,14
+agreements,Agreements and deals,15
+talks,Talks and negotiations,16
+visits,Visits and summits,17
+cooperation,Cooperation and ties,18

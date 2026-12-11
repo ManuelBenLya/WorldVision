@@ -30,12 +30,30 @@ models:
         data_tests: [unique, not_null]
 
   - name: int_map__articles
-    description: Map window articles with their primary event and GKG headline/image.
+    description: >
+      Map window articles with their primary event, category and topic (ADR-0008), and
+      GKG headline/image.
     columns:
       - name: source_url
         data_tests: [unique, not_null]
       - name: story_key
         data_tests: [not_null]
+      - name: category_key
+        description: >
+          The primary event's category when the headline and the event's actors vouch for
+          it; `other_news` when nothing does.
+      - name: event_category_key
+        description: The primary event's own CAMEO category, before the theme check.
+      - name: is_corroborated
+        description: Whether a headline topic vouches for the primary event, between political actors.
+        data_tests: [not_null]
+      - name: topic_key
+        description: The most specific headline topic that vouches for the primary event; NULL for other news.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('ref_story_topics')
+                field: topic_key
 
   - name: int_events__categorized
     description: >
@@ -70,3 +88,54 @@ unit_tests:
     expect:
       rows:
         - {country_iso3: ESP, event_day: 2026-12-01, incidents: 2, conflict_incidents: 1, protest_incidents: 1, articles: 10}
+
+  - name: headline_and_actors_choose_the_primary_event_and_the_rest_is_other_news
+    model: int_map__articles
+    overrides:
+      macros:
+        map_window_start: "timestamp '2026-11-30 00:00:00'"
+    given:
+      - input: ref('int_events__categorized')
+        rows:
+          # strike: the root event has more coverage, the vouched one wins
+          - {date_added: "2026-12-01 10:00:00", is_backdated: false, action_geo_lat: 40.4, action_geo_long: -3.7, num_sources: 1, source_url: "https://a.example/strike", event_id: 1, is_root_event: true, num_articles: 10, category_key: diplomacy, category_name: diplomacy, actor1_code: USA, actor1_country_code: USA, actor1_type1_code: null, actor2_code: RUS, actor2_country_code: RUS, actor2_type1_code: null}
+          - {date_added: "2026-12-01 10:00:00", is_backdated: false, action_geo_lat: 40.4, action_geo_long: -3.7, num_sources: 1, source_url: "https://a.example/strike", event_id: 2, is_root_event: false, num_articles: 2, category_key: armed_violence, category_name: armed_violence, actor1_code: RUS, actor1_country_code: RUS, actor1_type1_code: null, actor2_code: UKR, actor2_country_code: UKR, actor2_type1_code: null}
+          # quiet: the headline names no topic
+          - {date_added: "2026-12-01 10:00:00", is_backdated: false, action_geo_lat: 40.4, action_geo_long: -3.7, num_sources: 1, source_url: "https://a.example/quiet", event_id: 3, is_root_event: true, num_articles: 3, category_key: armed_violence, category_name: armed_violence, actor1_code: RUS, actor1_country_code: RUS, actor1_type1_code: null, actor2_code: UKR, actor2_country_code: UKR, actor2_type1_code: null}
+          # stocks: "rally" vouches for protest, but a business does not protest
+          - {date_added: "2026-12-01 10:00:00", is_backdated: false, action_geo_lat: 40.4, action_geo_long: -3.7, num_sources: 1, source_url: "https://a.example/stocks", event_id: 4, is_root_event: true, num_articles: 3, category_key: protest, category_name: protest, actor1_code: BUS, actor1_country_code: null, actor1_type1_code: BUS, actor2_code: null, actor2_country_code: null, actor2_type1_code: null}
+          # local: an airstrike headline, but both actors are from one country
+          - {date_added: "2026-12-01 10:00:00", is_backdated: false, action_geo_lat: 40.4, action_geo_long: -3.7, num_sources: 1, source_url: "https://a.example/local", event_id: 5, is_root_event: true, num_articles: 3, category_key: armed_violence, category_name: armed_violence, actor1_code: USAGOV, actor1_country_code: USA, actor1_type1_code: GOV, actor2_code: USA, actor2_country_code: USA, actor2_type1_code: null}
+          # nogkg: no GKG record, so no headline
+          - {date_added: "2026-12-01 10:00:00", is_backdated: false, action_geo_lat: 40.4, action_geo_long: -3.7, num_sources: 1, source_url: "https://a.example/nogkg", event_id: 6, is_root_event: true, num_articles: 3, category_key: armed_violence, category_name: armed_violence, actor1_code: RUS, actor1_country_code: RUS, actor1_type1_code: null, actor2_code: UKR, actor2_country_code: UKR, actor2_type1_code: null}
+          # old: outside the map window
+          - {date_added: "2026-11-01 10:00:00", is_backdated: false, action_geo_lat: 40.4, action_geo_long: -3.7, num_sources: 1, source_url: "https://a.example/old", event_id: 7, is_root_event: true, num_articles: 3, category_key: armed_violence, category_name: armed_violence, actor1_code: RUS, actor1_country_code: RUS, actor1_type1_code: null, actor2_code: UKR, actor2_country_code: UKR, actor2_type1_code: null}
+      - input: ref('int_gdelt__articles')
+        rows:
+          - {document_url: "https://a.example/strike", page_title: "Missile strikes hit Kyiv - Example News"}
+          - {document_url: "https://a.example/quiet", page_title: "Markets close higher"}
+          - {document_url: "https://a.example/stocks", page_title: "Stocks rally on rate hopes"}
+          - {document_url: "https://a.example/local", page_title: "Air-strike drill held downtown"}
+      - input: ref('ref_story_topics')
+        rows:
+          - {topic_key: air_strikes, topic_name: Air and missile strikes, priority: 1}
+          - {topic_key: protests, topic_name: Protests and rallies, priority: 9}
+      - input: ref('ref_story_topic_words')
+        rows:
+          - {word: missile, topic_key: air_strikes}
+          - {word: missiles, topic_key: air_strikes}
+          - {word: air strike, topic_key: air_strikes}
+          - {word: rally, topic_key: protests}
+      - input: ref('ref_story_topic_categories')
+        rows:
+          - {topic_key: air_strikes, category_key: armed_violence}
+          - {topic_key: protests, category_key: protest}
+      - input: ref('fct_events')
+        rows: []
+    expect:
+      rows:
+        - {source_url: "https://a.example/strike", primary_event_id: 2, category_key: armed_violence, is_corroborated: true, topic_key: air_strikes}
+        - {source_url: "https://a.example/quiet", primary_event_id: 3, category_key: other_news, is_corroborated: false, topic_key: null}
+        - {source_url: "https://a.example/stocks", primary_event_id: 4, category_key: other_news, is_corroborated: false, topic_key: null}
+        - {source_url: "https://a.example/local", primary_event_id: 5, category_key: other_news, is_corroborated: false, topic_key: null}
+        - {source_url: "https://a.example/nogkg", primary_event_id: 6, category_key: other_news, is_corroborated: false, topic_key: null}

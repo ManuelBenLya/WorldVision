@@ -69,6 +69,10 @@ select
 
     r.category_key,
     r.category_name,
+    r.topic_key,
+    r.topic_name,
+    r.event_category_key,
+    r.is_corroborated,
     r.event_code,
     r.event_description,
     r.root_description,

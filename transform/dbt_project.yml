@@ -82,6 +82,19 @@ seeds:
     ref_event_categories:
       +column_types:
         event_root_code: varchar
+    ref_story_topics:
+      +column_types:
+        topic_key: varchar
+        topic_name: varchar
+        priority: integer
+    ref_story_topic_words:
+      +column_types:
+        word: varchar
+        topic_key: varchar
+    ref_story_topic_categories:
+      +column_types:
+        topic_key: varchar
+        category_key: varchar
     ref_gw_to_iso3:
       +column_types:
         gw_code: integer

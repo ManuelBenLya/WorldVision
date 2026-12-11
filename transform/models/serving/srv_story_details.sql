@@ -15,6 +15,7 @@ select
     importance,
     category_key,
     category_name,
+    topic_name,
     event_code,
     event_description,
     root_description,

@@ -105,10 +105,16 @@ models:
   - name: mart_map_stories
     description: >
       Map points: one story (syndicated articles grouped) from the last `map_window_days`
-      days, with headline, image, category and importance.
+      days, with headline, image, category, topic and importance.
     columns:
       - name: story_id
         data_tests: [unique, not_null]
+      - name: category_key
+        description: >
+          Story category, from its representative article: a CAMEO category its headline
+          and the event's actors vouch for, or `other_news` (ADR-0008).
+      - name: topic_name
+        description: What the headline names (e.g. Air and missile strikes); NULL for other news.
       - name: title
         data_tests: [not_null]
       - name: importance
