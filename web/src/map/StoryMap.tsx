@@ -82,7 +82,10 @@ function tooltip(story: MapPoint): HTMLElement {
   box.className = 'map-tooltip'
   const lines: [string, string | null][] = [
     ['strong', story.title],
-    ['div', [story.category_name, story.location_name].filter(Boolean).join(' · ')],
+    [
+      'div',
+      [story.category_name, story.topic_name, story.location_name].filter(Boolean).join(' · '),
+    ],
     ['div', story.source_name],
   ]
   for (const [tag, value] of lines) {

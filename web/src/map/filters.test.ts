@@ -24,6 +24,7 @@ function point(overrides: Partial<MapPoint>): MapPoint {
     importance: 1,
     category_key: 'protest',
     category_name: 'Protest',
+    topic_name: 'Protests and rallies',
     location_name: 'Paris, France',
     country_iso3: 'FRA',
     geo_precision: 'city',
@@ -67,14 +68,14 @@ describe('URL filters', () => {
 })
 
 describe('effectiveCategories', () => {
-  it('hides the noisy categories by default only', () => {
-    const available = ['protest', 'statements', 'verbal_tension', 'armed_violence']
+  it('hides other news by default only', () => {
+    const available = ['protest', 'other_news', 'armed_violence']
     expect([...effectiveCategories(DEFAULT_FILTERS, available)]).toEqual([
       'protest',
       'armed_violence',
     ])
-    const chosen = { ...DEFAULT_FILTERS, categories: ['statements'] }
-    expect([...effectiveCategories(chosen, available)]).toEqual(['statements'])
+    const chosen = { ...DEFAULT_FILTERS, categories: ['other_news'] }
+    expect([...effectiveCategories(chosen, available)]).toEqual(['other_news'])
   })
 })
 

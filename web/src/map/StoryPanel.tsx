@@ -85,7 +85,9 @@ export function StoryPanel({
       </h2>
       <p className="story-meta">
         <Swatch color={color} />
-        {story.category_name ?? 'Uncategorized'} · <strong>{story.source_name}</strong>
+        {[story.category_name ?? 'Uncategorized', story.topic_name]
+          .filter(Boolean)
+          .join(' · ')} · <strong>{story.source_name}</strong>
         {others > 0 && ` and ${fmtInt(others)} more outlets`}
       </p>
       <dl className="story-metrics">

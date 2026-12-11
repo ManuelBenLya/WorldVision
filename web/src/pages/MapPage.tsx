@@ -23,7 +23,7 @@ import type { MapFilters } from '../map/filters'
 import { StoryMap } from '../map/StoryMap'
 import { StoryPanel, Swatch, TopStories } from '../map/StoryPanel'
 import type { Group } from '../theme'
-import { categoryGroup, GROUP_ORDER, GROUPS, groupColor, MAP_MODE } from '../theme'
+import { categoryGroup, GROUP_ORDER, groupColor, MAP_MODE, mapGroupLabel } from '../theme'
 
 const TABLE_LIMIT = 300
 
@@ -177,7 +177,7 @@ export default function MapPage() {
                 {GROUP_ORDER.filter((g) => groupCounts.get(g)).map((group) => (
                   <li key={group}>
                     <Swatch color={groupColor(group, MAP_MODE)} />
-                    {GROUPS[group].label} ({fmtInt(groupCounts.get(group))})
+                    {mapGroupLabel(group)} ({fmtInt(groupCounts.get(group))})
                   </li>
                 ))}
               </ul>
@@ -220,6 +220,7 @@ export default function MapPage() {
               <tr>
                 <th>Headline</th>
                 <th>Category</th>
+                <th>Topic</th>
                 <th>Location</th>
                 <th>Outlet</th>
                 <th className="num">Outlets</th>
@@ -241,6 +242,7 @@ export default function MapPage() {
                     </button>
                   </td>
                   <td>{p.category_name}</td>
+                  <td>{p.topic_name}</td>
                   <td>{p.location_name}</td>
                   <td>{p.source_name}</td>
                   <td className="num">{fmtInt(p.n_outlets)}</td>

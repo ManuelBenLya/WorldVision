@@ -11,9 +11,11 @@ function collectErrors(page: Page): string[] {
   return errors
 }
 
+// The fixture slot has no story whose headline and actors back an event (ADR-0008): all
+// three are other news, hidden by default, so these tests ask for them in the URL.
 test('the map opens a story from the top stories list', async ({ page }) => {
   const errors = collectErrors(page)
-  await page.goto('/')
+  await page.goto('/?cat=other_news')
   await expect(page.getByRole('heading', { name: 'World events map' })).toBeVisible()
   await expect(page.locator('.story-map canvas')).toBeVisible()
 
@@ -34,7 +36,7 @@ test('the map opens a story from the top stories list', async ({ page }) => {
 
 test('map filters live in the URL and survive a reload', async ({ page }) => {
   const errors = collectErrors(page)
-  await page.goto('/')
+  await page.goto('/?cat=other_news')
   await expect(page.locator('.top-stories button').first()).toBeVisible()
 
   await page.getByRole('button', { name: '7 days' }).click()

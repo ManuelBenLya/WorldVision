@@ -26,10 +26,18 @@ export const CATEGORY_GROUP: Record<string, Group> = {
   concessions: 'cooperation',
   statements: 'other',
   verbal_tension: 'other',
+  // Map stories whose headline and actors back none of their events (ADR-0008).
+  other_news: 'other',
 }
 
-/** Noisy categories (about half of all events), hidden from the map by default. */
-export const NOISY_CATEGORIES = ['statements', 'verbal_tension']
+/** Hidden from the map by default: stories whose headline and actors back none of their
+ *  events (company news, weather, crime, statements). */
+export const NOISY_CATEGORIES = ['other_news']
+
+/** On the map the grey stories are other news, not the statements of the event charts. */
+export function mapGroupLabel(group: Group): string {
+  return group === 'other' ? 'Other news' : GROUPS[group].label
+}
 
 export function categoryGroup(categoryKey: string | null): Group {
   return (categoryKey && CATEGORY_GROUP[categoryKey]) || 'other'

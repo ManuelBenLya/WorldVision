@@ -10,6 +10,8 @@ export interface MapPoint {
   importance: number
   category_key: string | null
   category_name: string | null
+  /** The topic its headline names (e.g. Air and missile strikes); null for other news (ADR-0008). */
+  topic_name: string | null
   location_name: string | null
   country_iso3: string | null
   geo_precision: GeoPrecision | null
