@@ -9,12 +9,12 @@ locals {
   # The Glue databases dbt writes to; it only reads bronze.
   dbt_databases = ["reference", "staging", "intermediate", "marts"]
 
-  # Bronze prefixes each function writes: the sources, and the headline classes the
-  # transformation asks an LLM for (ADR-0009).
+  # Bronze prefixes each function writes: the sources, and the headline labels the
+  # transformation asks an LLM for (ADR-0011).
   bronze_writes = {
     ingest       = ["bronze/gdelt_events/", "bronze/gdelt_gkg/"]
     slow_sources = ["bronze/worldbank_indicators/", "bronze/ucdp_ged/"]
-    transform    = ["bronze/headline_classes/"]
+    transform    = ["bronze/headline_labels/"]
   }
 
   # The one model the transformation may call (enrichment/headlines.py).
