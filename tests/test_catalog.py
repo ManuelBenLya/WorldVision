@@ -5,6 +5,7 @@ from pathlib import Path
 import pyarrow.parquet as pq
 from conftest import FIXTURES, SAMPLE_CSV
 
+from enrichment import headlines
 from ingestion import catalog, ucdp, worldbank
 from ingestion.gdelt import core
 from ingestion.gdelt.events import EVENTS
@@ -30,8 +31,9 @@ def test_glue_columns_match_the_parquet_files_ingestion_writes(settings):
     core.ingest_file(GKG, FIXTURES / "20261201210000.gkg.csv", settings)
     worldbank.load_file(FIXTURES / "worldbank_indicators.json", settings)
     ucdp.load_file(FIXTURES / "GEDEvent_v26_0_10.csv", settings)
+    headlines.load_file(FIXTURES / "headline_classes.csv", settings.lake)
 
     tables = catalog.bronze_tables()
-    assert len(tables) == 4
+    assert len(tables) == 5
     for name, table in tables.items():
         assert _written_columns(settings, name) == table["columns"], name

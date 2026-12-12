@@ -9,8 +9,11 @@ started by an EventBridge schedule that passes the scheduled time in the event:
   about one day of GKG per invocation;
 - ``transform``: dbt on Athena, then the serving export. ``{"mode": "hourly"}`` runs
   only the map path (selector ``hourly``); ``{"mode": "daily"}`` runs the full
-  ``dbt build`` with tests and compacts the merged Iceberg tables. An optional
-  ``"vars"`` object goes to dbt, e.g. ``{"bronze_lookback_days": 7}`` after a backfill;
+  ``dbt build`` with tests and compacts the merged Iceberg tables. Either way dbt runs in
+  two passes: between them, an LLM classifies the headlines of new map stories
+  (ADR-0009), so the map stories built in the second pass already use their classes. An
+  optional ``"vars"`` object goes to dbt, e.g. ``{"bronze_lookback_days": 7}`` after a
+  backfill;
 - ``slow_sources``: World Bank and UCDP into bronze, monthly.
 
 The account's concurrency quota is too low to reserve one execution for ``transform``,
@@ -47,6 +50,9 @@ MAINTAINED_TABLES = {
     "marts.fct_events": "date_added_day >= current_date - interval '7' day",
     "intermediate.int_country_daily_signals": None,
 }
+
+# Built after the headline classification: the map stories and what reads them.
+MAP_STORIES = "mart_map_stories+"
 
 LOCK_KEY = "pipeline/transform.lock"
 # A function stops after 15 minutes, so an older lock was left by a run that was killed.
@@ -114,10 +120,13 @@ def transform(event: dict, context: Any = None) -> dict:
         log.warning("Another transform run holds %s: skipping this one", LOCK_KEY)
         return {"status": "skipped", "mode": mode}
     try:
-        args = ["build"] if mode == "daily" else ["run", "--selector", "hourly"]
-        if event.get("vars"):
-            args += ["--vars", json.dumps(event["vars"])]
-        run_dbt(args)
+        dbt_vars = ["--vars", json.dumps(event["vars"])] if event.get("vars") else []
+        if mode == "daily":
+            run_dbt(["build", "--exclude", MAP_STORIES, *dbt_vars])
+        else:
+            run_dbt(["run", "--selector", "hourly_before_classes", *dbt_vars])
+        headlines = classify_headlines(settings)
+        run_dbt(["build" if mode == "daily" else "run", "--select", MAP_STORIES, *dbt_vars])
         if mode == "daily":
             import boto3
 
@@ -125,7 +134,30 @@ def transform(event: dict, context: Any = None) -> dict:
         manifest = export_marts_athena(settings)
     finally:
         lock.release()
-    return {"status": "ok", "mode": mode, **summary(manifest)}
+    return {"status": "ok", "mode": mode, "headlines": headlines, **summary(manifest)}
+
+
+def classify_headlines(settings: Settings) -> dict:
+    """Classes for the map stories that need one (ADR-0009). A failure here leaves those
+    stories with the word list's colour until the next run: it never stops the map."""
+    import boto3
+
+    from enrichment.headlines import PENDING_SQL, HeadlineClassifier, classify_pending
+    from serving.athena import Athena
+
+    try:
+        athena = Athena(settings.athena_workgroup, boto3.client("athena"))
+        pending = athena.rows(
+            PENDING_SQL.format(
+                schema=f"{settings.schema_prefix}intermediate",
+                limit=settings.classify_max_stories,
+            )
+        )
+        classifier = HeadlineClassifier(max_usd=settings.classify_max_usd)
+        return classify_pending(pending, settings.lake, classifier)
+    except Exception as exc:
+        log.exception("Headline classification failed: new stories keep the word list's colour")
+        return {"error": f"{type(exc).__name__}: {exc}"}
 
 
 def use_thread_locks() -> None:

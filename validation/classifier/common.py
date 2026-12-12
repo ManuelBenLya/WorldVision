@@ -11,7 +11,6 @@ REPO = Path(__file__).resolve().parents[2]
 WAREHOUSE = REPO / "data" / "warehouse" / "worldvision.duckdb"
 LABELS = REPO / "validation" / "story_labels.csv"
 GOLD = REPO / "validation" / "story_labels_gold.csv"
-RUBRIC = Path(__file__).with_name("RUBRIC.md")
 WORK = Path(
     os.environ.get("WORLDVISION_CLASSIFIER_WORK", Path.home() / ".cache/worldvision-bakeoff/work")
 )

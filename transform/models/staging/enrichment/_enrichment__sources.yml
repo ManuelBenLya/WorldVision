@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: enrichment
+    description: >
+      What models add to the lake on top of the sources (Phase 5), kept in bronze like them:
+      the classes an LLM gives map headlines (enrichment/headlines.py, ADR-0009).
+      DuckDB reads the files from external_location; Athena reads the Glue table of the
+      `bronze` database, partitioned by `slot_date` (the day the classes were written).
+    schema: "{{ env_var('WORLDVISION_SCHEMA_PREFIX', '') }}bronze"
+    tables:
+      - name: headline_classes
+        identifier: headline_classes
+        description: One Parquet per classification run, every column as text plus `_ingested_at`.
+        config:
+          external_location: >-
+            {%- if target.type == 'duckdb' -%}
+            read_parquet('{{ env_var("WORLDVISION_DATA_DIR") }}/lake/bronze/headline_classes/*/*.parquet',
+            hive_partitioning = false, union_by_name = true)
+            {%- endif -%}
+        columns:
+          - name: story_key
+            description: The story's normalized headline (int_map__articles.story_key).
+          - name: title
+            description: The headline the model read.
+          - name: label
+            description: conflict, protest, cooperation, talk or other (enrichment/RUBRIC.md).
+          - name: model
+            description: The Bedrock model id, or `fixture` in tests.
+          - name: _ingested_at
+            description: When the run wrote the classes.

@@ -19,6 +19,7 @@ import sys
 
 import pyarrow as pa
 
+from enrichment import headlines
 from ingestion import ucdp, worldbank
 from ingestion.gdelt.core import META_INGESTED_AT, META_SLOT_TS, META_SOURCE_FILE
 from ingestion.gdelt.events import EVENTS
@@ -48,9 +49,10 @@ def _columns(text_columns: tuple[str, ...], lineage: dict[str, str]) -> list[dic
 def bronze_tables() -> dict[str, dict]:
     """Glue table name → description, partitioning and columns.
 
-    ``partitioned`` tables are the 15-minute GDELT feeds: Terraform adds a ``slot_date``
-    partition, resolved by partition projection from the ``date=`` folders. The other
-    tables are small and unpartitioned; Athena reads every file under their folder.
+    ``partitioned`` tables are written in ``date=`` folders (the 15-minute GDELT feeds and
+    the headline classes of each run): Terraform adds a ``slot_date`` partition, resolved
+    by partition projection. The other tables are small and unpartitioned; Athena reads
+    every file under their folder.
     """
     return {
         EVENTS.name: {
@@ -62,6 +64,11 @@ def bronze_tables() -> dict[str, dict]:
             "description": "GDELT 2.1 GKG articles (11 of 27 columns), one Parquet per slot",
             "partitioned": True,
             "columns": _columns(GKG_KEPT_COLUMNS, GDELT_LINEAGE),
+        },
+        headlines.TABLE: {
+            "description": "Map headline classes from an LLM (ADR-0009), one Parquet per run",
+            "partitioned": True,
+            "columns": _columns(headlines.COLUMNS, {headlines.INGESTED_AT: "timestamp"}),
         },
         worldbank.TABLE: {
             "description": "World Bank indicator snapshots, one Parquet per indicator and day",

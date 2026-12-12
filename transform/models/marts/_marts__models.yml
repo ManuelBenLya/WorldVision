@@ -111,10 +111,23 @@ models:
         data_tests: [unique, not_null]
       - name: category_key
         description: >
-          Story category, from its representative article: a CAMEO category its headline
-          and the event's actors vouch for, or `other_news` (ADR-0008).
+          Story category, from its representative article: the CAMEO category of an event
+          between political actors whose colour the headline vouches for, or `other_news`.
+          The headline is read by an LLM once it has classified the story (ADR-0009), by
+          the word list of ADR-0008 until then.
       - name: topic_name
-        description: What the headline names (e.g. Air and missile strikes); NULL for other news.
+        description: >
+          What the headline's words name (e.g. Air and missile strikes), when they agree
+          with the story's colour; NULL for other news.
+      - name: colour_source
+        description: >
+          Who read the headline: `model` (the LLM's class, ADR-0009) or `rule` (the word
+          list, for stories not classified yet or with var story_classifier: rule).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [model, rule]
       - name: title
         data_tests: [not_null]
       - name: importance
@@ -148,3 +161,68 @@ models:
                 field: story_id
       - name: event_id
         data_tests: [unique, not_null]
+
+unit_tests:
+  - name: the_llm_class_picks_the_colour_behind_the_actor_gate
+    model: mart_map_stories
+    given:
+      # SQL rather than rows: Athena runs unit tests through Hive tables, which only take
+      # millisecond timestamps, and first_seen would otherwise be cast to microseconds.
+      - input: ref('int_map__articles')
+        format: sql
+        rows: |
+          {%- set base %}
+          cast(null as varchar) as image_url, 1 as max_num_sources, 1 as max_num_articles, 1 as n_events,
+          timestamp '2026-12-01 10:00:00.000' as first_seen, 'Example' as source_name,
+          cast(null as varchar) as event_category_key, false as is_corroborated,
+          cast(null as varchar) as event_description, cast(null as varchar) as root_description,
+          1 as quad_class, cast(null as double) as goldstein_scale, cast(null as double) as article_tone,
+          cast(null as double) as event_avg_tone, cast(null as varchar) as actor1_name,
+          cast(null as varchar) as actor2_name, cast(null as varchar) as persons_raw,
+          cast(null as varchar) as organizations_raw, cast(null as varchar) as source_language,
+          cast(null as varchar) as action_geo_full_name, cast(null as varchar) as action_country_iso3,
+          4 as action_geo_type, cast(50.4 as double) as action_geo_lat, cast(30.5 as double) as action_geo_long
+          {%- endset %}
+          -- strike: words and LLM agree on conflict; the LLM's candidate event is primary
+          select {{ base }}, 'missile strikes hit kyiv' as story_key, 'https://a.example/strike' as source_url,
+                 'Missile strikes hit Kyiv' as page_title, 'armed_violence' as category_key,
+                 'Armed violence' as category_name, 'air_strikes' as topic_key,
+                 'Air and missile strikes' as topic_name, '190' as event_code
+          union all
+          -- warns: the words saw a strike, the LLM a statement
+          select {{ base }}, 'minister warns of missile threat', 'https://a.example/warns',
+                 'Minister warns of missile threat', 'armed_violence', 'Armed violence', 'air_strikes',
+                 'Air and missile strikes', '190'
+          union all
+          -- summit: no listed word, the LLM sees diplomacy between two countries
+          select {{ base }}, 'leaders meet in geneva', 'https://a.example/summit', 'Leaders meet in Geneva',
+                 'other_news', 'Other news', cast(null as varchar), cast(null as varchar), '010'
+          union all
+          -- march: the LLM says protest, but no protest event passes the actor test
+          select {{ base }}, 'students march', 'https://a.example/march', 'Students march',
+                 'other_news', 'Other news', cast(null as varchar), cast(null as varchar), '010'
+          union all
+          -- fresh: not classified yet, the words' colour stays
+          select {{ base }}, 'drone strike on depot', 'https://a.example/fresh', 'Drone strike on depot',
+                 'armed_violence', 'Armed violence', 'air_strikes', 'Air and missile strikes', '190'
+      - input: ref('stg_enrichment__headline_classes')
+        rows:
+          - {story_key: missile strikes hit kyiv, label: conflict}
+          - {story_key: minister warns of missile threat, label: talk}
+          - {story_key: leaders meet in geneva, label: cooperation}
+          - {story_key: students march, label: protest}
+      - input: ref('int_map__article_candidates')
+        rows:
+          - {source_url: "https://a.example/strike", colour: conflict, event_id: 11, event_code: "195", category_key: armed_violence, category_name: Armed violence, action_geo_type: 4, action_geo_lat: 50.4, action_geo_long: 30.5}
+          - {source_url: "https://a.example/warns", colour: conflict, event_id: 12, event_code: "190", category_key: armed_violence, category_name: Armed violence, action_geo_type: 4, action_geo_lat: 50.4, action_geo_long: 30.5}
+          - {source_url: "https://a.example/summit", colour: cooperation, event_id: 13, event_code: "043", category_key: diplomacy, category_name: Diplomacy, action_geo_type: 4, action_geo_lat: 46.2, action_geo_long: 6.1}
+          - {source_url: "https://a.example/march", colour: conflict, event_id: 14, event_code: "173", category_key: coercion, category_name: Coercion, action_geo_type: 4, action_geo_lat: 40.4, action_geo_long: -3.7}
+      - input: ref('dim_country')
+        rows: []
+    expect:
+      rows:
+        - {title: Missile strikes hit Kyiv, category_key: armed_violence, topic_name: Air and missile strikes, colour_source: model, event_code: "195"}
+        - {title: Minister warns of missile threat, category_key: other_news, topic_name: null, colour_source: model, event_code: "190"}
+        - {title: Leaders meet in Geneva, category_key: diplomacy, topic_name: null, colour_source: model, event_code: "043"}
+        - {title: Students march, category_key: other_news, topic_name: null, colour_source: model, event_code: "010"}
+        - {title: Drone strike on depot, category_key: armed_violence, topic_name: Air and missile strikes, colour_source: rule, event_code: "190"}

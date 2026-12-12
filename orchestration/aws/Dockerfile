@@ -17,6 +17,7 @@ RUN cd ${LAMBDA_TASK_ROOT}/transform \
     && WORLDVISION_DATA_DIR=/tmp dbt deps --profiles-dir . --log-path /tmp/dbt-logs \
     && rm -rf /tmp/dbt-logs
 
+COPY enrichment ${LAMBDA_TASK_ROOT}/enrichment
 COPY ingestion ${LAMBDA_TASK_ROOT}/ingestion
 COPY serving ${LAMBDA_TASK_ROOT}/serving
 COPY orchestration/aws/handlers.py ${LAMBDA_TASK_ROOT}/

@@ -19,5 +19,5 @@ Outputs (stories, teacher labels, predictions, models, the Bedrock spend ledger)
 repo. Labels that measure live in the repo: ``validation/story_labels.csv`` (Claude's
 labels of 12-02 and 12-03, the dev and test days) and ``validation/story_labels_gold.csv``
 (fresh days, labelled blind after every candidate had made its predictions). The label
-definitions are in ``RUBRIC.md``.
+definitions are in ``enrichment/RUBRIC.md``.
 """

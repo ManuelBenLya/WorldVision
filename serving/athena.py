@@ -65,6 +65,17 @@ class Athena:
             time.sleep(delay)
             delay = min(delay * 2, 2.0)
 
+    def rows(self, sql: str) -> list[tuple[str | None, ...]]:
+        """Every row of the result, as Athena returns it (strings), without the header."""
+        query_id = self.run(sql)["QueryExecutionId"]
+        pages = self.client.get_paginator("get_query_results").paginate(QueryExecutionId=query_id)
+        rows = [
+            tuple(cell.get("VarCharValue") for cell in row["Data"])
+            for page in pages
+            for row in page["ResultSet"]["Rows"]
+        ]
+        return rows[1:]  # the first row holds the column names
+
     def scalar(self, sql: str) -> str | None:
         """The first column of the first row, as Athena returns it (a string)."""
         query_id = self.run(sql)["QueryExecutionId"]

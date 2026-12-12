@@ -55,6 +55,34 @@ models:
                 to: ref('ref_story_topics')
                 field: topic_key
 
+  - name: int_map__article_candidates
+    description: >
+      For each map article and colour, its best event of that colour between political
+      actors: the event an LLM's class picks (ADR-0009).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source_url, colour]
+    columns:
+      - name: colour
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [conflict, protest, cooperation]
+      - name: event_id
+        data_tests: [not_null]
+
+  - name: int_map__classify_pending
+    description: >
+      Map stories for the LLM to classify (enrichment/headlines.py): a headline, an event
+      between political actors, no class yet.
+    columns:
+      - name: story_key
+        data_tests: [unique, not_null]
+      - name: title
+        data_tests: [not_null]
+
   - name: int_events__categorized
     description: >
       fct_events with a category (derived from the CAMEO root code) and a description with

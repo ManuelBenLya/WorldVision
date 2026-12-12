@@ -21,6 +21,38 @@ locals {
   ]
 }
 
+# Bedrock on its own (ADR-0009): the headline classification costs about $2 a month, so
+# this fires early if a bug or a backlog makes it call the model far more than planned.
+resource "aws_budgets_budget" "bedrock" {
+  name         = "worldvision-bedrock"
+  budget_type  = "COST"
+  limit_amount = format("%.1f", var.bedrock_budget_usd)
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  cost_filter {
+    name   = "Service"
+    values = ["Amazon Bedrock"]
+  }
+
+  cost_types {
+    include_credit = false
+    include_refund = false
+  }
+
+  dynamic "notification" {
+    for_each = local.budget_alerts
+
+    content {
+      notification_type          = notification.value.type
+      comparison_operator        = "GREATER_THAN"
+      threshold                  = notification.value.threshold
+      threshold_type             = "PERCENTAGE"
+      subscriber_email_addresses = [var.alert_email]
+    }
+  }
+}
+
 resource "aws_budgets_budget" "monthly" {
   name         = "worldvision-monthly"
   budget_type  = "COST"

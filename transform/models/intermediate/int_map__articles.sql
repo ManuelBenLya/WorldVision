@@ -96,7 +96,6 @@ article_topics as (
 ),
 
 -- The most specific headline topic that vouches for each event between political actors.
--- NULL country codes fail the <> test and fall through to the next condition.
 event_support as (
 
     select
@@ -108,19 +107,7 @@ event_support as (
     join {{ ref('ref_story_topic_categories') }} as tc
         on t.topic_key = tc.topic_key
         and e.category_key = tc.category_key
-    where case
-        when e.category_key = 'protest'
-            then e.actor1_code is not null and coalesce(e.actor1_type1_code, '') not in ('BUS', 'MNC')
-        when e.actor1_code is null or e.actor2_code is null then false
-        when e.actor1_country_code <> e.actor2_country_code then true
-        when e.actor1_code like 'IGO%'
-            then e.actor2_country_code is not null or e.actor2_code like 'IGO%'
-        when e.actor2_code like 'IGO%' then e.actor1_country_code is not null
-        when e.category_key in ('armed_violence', 'coercion')
-            then e.actor1_type1_code in ('MIL', 'REB', 'INS', 'SEP', 'UAF', 'RAD')
-                or e.actor2_type1_code in ('MIL', 'REB', 'INS', 'SEP', 'UAF', 'RAD')
-        else false
-    end
+    where {{ political_actors('e') }}
     group by 1
 
 ),

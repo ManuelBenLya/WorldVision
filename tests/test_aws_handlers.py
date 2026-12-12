@@ -72,6 +72,12 @@ def transform_env(handlers, monkeypatch):
 
     calls = {"dbt": [], "maintained": 0, "exported": 0, "lock": FakeLock()}
     monkeypatch.setattr(handlers, "run_dbt", lambda args: calls["dbt"].append(args))
+
+    def fake_classify(settings):
+        calls["dbt"].append("classify")
+        return {"classified": 2}
+
+    monkeypatch.setattr(handlers, "classify_headlines", fake_classify)
     monkeypatch.setattr(handlers, "TransformLock", lambda settings, owner: calls["lock"])
 
     def fake_maintain(athena, settings):
@@ -91,7 +97,13 @@ def transform_env(handlers, monkeypatch):
 def test_hourly_transform_runs_the_map_path_then_exports(handlers, transform_env):
     result = handlers.transform({"mode": "hourly"})
 
-    assert transform_env["dbt"] == [["run", "--selector", "hourly"]]
+    # The headlines of new stories are classified between the two passes (ADR-0009).
+    assert transform_env["dbt"] == [
+        ["run", "--selector", "hourly_before_classes"],
+        "classify",
+        ["run", "--select", "mart_map_stories+"],
+    ]
+    assert result["headlines"] == {"classified": 2}
     assert (transform_env["maintained"], transform_env["exported"]) == (0, 1)
     assert transform_env["lock"].released
     assert result["status"] == "ok" and result["run_id"] == "r1"
@@ -100,7 +112,12 @@ def test_hourly_transform_runs_the_map_path_then_exports(handlers, transform_env
 def test_daily_transform_builds_everything_and_compacts(handlers, transform_env):
     handlers.transform({"mode": "daily", "vars": {"bronze_lookback_days": 7}})
 
-    assert transform_env["dbt"] == [["build", "--vars", '{"bronze_lookback_days": 7}']]
+    dbt_vars = ["--vars", '{"bronze_lookback_days": 7}']
+    assert transform_env["dbt"] == [
+        ["build", "--exclude", "mart_map_stories+", *dbt_vars],
+        "classify",
+        ["build", "--select", "mart_map_stories+", *dbt_vars],
+    ]
     assert (transform_env["maintained"], transform_env["exported"]) == (1, 1)
 
 
@@ -121,6 +138,18 @@ def test_failed_dbt_releases_the_lock_and_skips_the_export(handlers, transform_e
         handlers.transform({"mode": "hourly"})
     assert transform_env["lock"].released
     assert transform_env["exported"] == 0
+
+
+def test_a_failed_classification_leaves_the_map_to_the_word_list(handlers, settings, monkeypatch):
+    import serving.athena
+
+    def broken_athena(*args):
+        raise RuntimeError("AccessDenied")
+
+    monkeypatch.setattr(serving.athena, "Athena", broken_athena)
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-1")
+
+    assert handlers.classify_headlines(settings) == {"error": "RuntimeError: AccessDenied"}
 
 
 def test_unknown_mode_is_rejected(handlers):

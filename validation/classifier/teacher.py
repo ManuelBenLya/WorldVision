@@ -2,7 +2,8 @@
 
 A teacher labels the training stories for the students, and the dev/test stories for
 choosing a teacher; the chosen one also runs on the evaluation pool as a candidate of its
-own. The prompt is ``RUBRIC.md``, the definitions Claude labelled the gold sets with.
+own. The prompt is ``enrichment/RUBRIC.md``, the definitions Claude labelled the gold sets
+with, shared with the pipeline (``enrichment.headlines``).
 
 Every call's tokens are priced with a 25% margin over the public on-demand rates
 (eu-west-1, 2026-12) and added to ``spend.json`` in the work folder; the script stops
@@ -16,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -26,7 +26,8 @@ import boto3
 import duckdb
 from botocore.config import Config
 
-from validation.classifier.common import CLASSES, RUBRIC, save_predictions, work_file
+from enrichment.headlines import ANSWER, INSTRUCTIONS
+from validation.classifier.common import CLASSES, save_predictions, work_file
 
 REGION = "eu-west-1"
 MARGIN = 1.25
@@ -48,16 +49,6 @@ MODELS = {
     "gpt-oss-120b": Model("openai.gpt-oss-120b-1:0", 0.180, 0.700, reasoning=True),
     "qwen3-next-80b": Model("qwen.qwen3-next-80b-a3b", 0.168, 1.440),
 }
-
-INSTRUCTIONS = (
-    RUBRIC.read_text()
-    + """
-You get numbered news headlines. Label each one with exactly one of: conflict, protest,
-cooperation, talk, other. Judge what the headline reports, not the words it uses. Answer
-with one line per headline, "<number>: <label>", and nothing else."""
-)
-
-ANSWER = re.compile(r"^\W*(\d+)\s*[:.)-]\s*(?:\d+\s*[:.)-]\s*)?\**([a-z]+)", re.M)
 
 
 class Ledger:

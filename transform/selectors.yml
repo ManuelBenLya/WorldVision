@@ -10,8 +10,35 @@ selectors:
         - method: fqn
           value: int_map__articles
         - method: fqn
+          value: int_map__article_candidates
+        - method: fqn
+          value: int_map__classify_pending
+        - method: fqn
           value: mart_map_stories
         - method: fqn
           value: mart_map_story_events
         - method: path
           value: models/serving
+
+  # The Lambda runs the hourly path in two passes (orchestration/aws/handlers.py): this
+  # one, then the headline classification (ADR-0009), then mart_map_stories+.
+  - name: hourly_before_classes
+    description: The map path up to the stories still to classify.
+    definition:
+      union:
+        - method: fqn
+          value: fct_events
+        - method: fqn
+          value: int_map__articles
+        - method: fqn
+          value: int_map__article_candidates
+        - method: fqn
+          value: int_map__classify_pending
+        - method: fqn
+          value: mart_map_story_events
+        - method: path
+          value: models/serving
+        - exclude:
+            - method: fqn
+              value: mart_map_stories
+              children: true

@@ -25,6 +25,12 @@ variable "alert_email" {
   }
 }
 
+variable "bedrock_budget_usd" {
+  description = "Monthly Bedrock spend (before credits) that triggers its own budget alerts."
+  type        = number
+  default     = 4
+}
+
 variable "monthly_budget_usd" {
   description = "Monthly spend (before credits) that triggers the budget alerts."
   type        = number

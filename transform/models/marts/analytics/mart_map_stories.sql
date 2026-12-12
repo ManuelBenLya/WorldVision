@@ -5,7 +5,20 @@
     Logarithmic so a few huge stories don't flatten the scale. Not rounded: DuckDB and
     Trino round halfway values differently, and the app formats it.
     The representative article is the one with an image and the most coverage.
+
+    Colour (ADR-0009): for a story an LLM has classified, its class replaces the headline
+    words of ADR-0008. The colour holds only if the representative article has an event
+    of that colour between political actors (int_map__article_candidates, the same actor
+    test), and that event becomes the primary one. Talk, other, or no such event:
+    `other_news`. A story without a class keeps the word list's colour, and
+    var story_classifier: rule turns the classes off.
 -#}
+
+{%- set event_fields = [
+    'event_code', 'event_description', 'root_description', 'quad_class', 'goldstein_scale',
+    'actor1_name', 'actor2_name', 'action_geo_type', 'action_geo_full_name',
+    'action_country_iso3', 'action_geo_lat', 'action_geo_long',
+] %}
 
 with articles as (
 
@@ -47,6 +60,65 @@ representative as (
     ) as ranked
     where article_rank = 1
 
+),
+
+classes as (
+
+    select story_key, label
+    from {{ ref('stg_enrichment__headline_classes') }}
+    where {{ "true" if var('story_classifier') == 'model' else "false" }}
+
+),
+
+coloured as (
+
+    select
+        r.story_key,
+        r.page_title,
+        r.image_url,
+        r.source_url,
+        r.source_name,
+        r.article_tone,
+        r.persons_raw,
+        r.organizations_raw,
+        r.source_language,
+        case
+            when h.label is null then r.category_key
+            when c.event_id is not null then c.category_key
+            else 'other_news'
+        end                                                             as category_key,
+        case
+            when h.label is null then r.category_name
+            when c.event_id is not null then c.category_name
+            else 'Other news'
+        end                                                             as category_name,
+        -- The words' topic still names the headline when both agree on its colour.
+        case
+            when h.label is null then r.topic_key
+            when c.event_id is not null and {{ colour_group('r.category_key') }} = h.label
+                then r.topic_key
+        end                                                             as topic_key,
+        case
+            when h.label is null then r.topic_name
+            when c.event_id is not null and {{ colour_group('r.category_key') }} = h.label
+                then r.topic_name
+        end                                                             as topic_name,
+        r.event_category_key,
+        r.is_corroborated,
+        case when h.label is null then 'rule' else 'model' end          as colour_source,
+        {%- for field in event_fields %}
+        case when c.event_id is not null then c.{{ field }} else r.{{ field }} end
+                                                                        as {{ field }},
+        {%- endfor %}
+        case when c.event_id is not null then c.avg_tone else r.event_avg_tone end
+                                                                        as event_avg_tone
+    from representative as r
+    left join classes as h
+        on r.story_key = h.story_key
+    left join {{ ref('int_map__article_candidates') }} as c
+        on r.source_url = c.source_url
+        and h.label = c.colour
+
 )
 
 select
@@ -73,6 +145,7 @@ select
     r.topic_name,
     r.event_category_key,
     r.is_corroborated,
+    r.colour_source,
     r.event_code,
     r.event_description,
     r.root_description,
@@ -99,7 +172,7 @@ select
     s.first_seen,
     s.last_seen
 
-from representative as r
+from coloured as r
 -- ON rather than USING: Trino rejects r.story_key after USING (story_key)
 join story_stats as s
     on r.story_key = s.story_key

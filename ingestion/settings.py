@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     # Athena (Phase 3): the same variables the dbt profile reads.
     athena_workgroup: str = "worldvision"
     schema_prefix: str = ""
+    # Map headlines classified per transformation run, and its Bedrock spend cap
+    # (enrichment/headlines.py). A backlog drains over several runs, newest first.
+    classify_max_stories: int = 3000
+    classify_max_usd: float = 0.25
 
     @property
     def lake_dir(self) -> Path:

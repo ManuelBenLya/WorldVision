@@ -323,6 +323,32 @@
       }
     ]
   },
+  "headline_classes": {
+    "description": "Map headline classes from an LLM (ADR-0009), one Parquet per run",
+    "partitioned": true,
+    "columns": [
+      {
+        "name": "story_key",
+        "type": "string"
+      },
+      {
+        "name": "title",
+        "type": "string"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "model",
+        "type": "string"
+      },
+      {
+        "name": "_ingested_at",
+        "type": "timestamp"
+      }
+    ]
+  },
   "worldbank_indicators": {
     "description": "World Bank indicator snapshots, one Parquet per indicator and day",
     "partitioned": false,

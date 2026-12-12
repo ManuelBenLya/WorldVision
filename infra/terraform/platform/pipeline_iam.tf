@@ -9,11 +9,16 @@ locals {
   # The Glue databases dbt writes to; it only reads bronze.
   dbt_databases = ["reference", "staging", "intermediate", "marts"]
 
-  # Bronze prefixes each ingestion function writes.
+  # Bronze prefixes each function writes: the sources, and the headline classes the
+  # transformation asks an LLM for (ADR-0009).
   bronze_writes = {
     ingest       = ["bronze/gdelt_events/", "bronze/gdelt_gkg/"]
     slow_sources = ["bronze/worldbank_indicators/", "bronze/ucdp_ged/"]
+    transform    = ["bronze/headline_classes/"]
   }
+
+  # The one model the transformation may call (enrichment/headlines.py).
+  headline_model_arn = "arn:aws:bedrock:${var.region}::foundation-model/openai.gpt-oss-120b-1:0"
 }
 
 data "aws_iam_policy_document" "lambda_assume" {
@@ -154,6 +159,19 @@ data "aws_iam_policy_document" "transform" {
     sid       = "ReadBronze"
     actions   = ["s3:GetObject"]
     resources = ["${module.lake.arn}/bronze/*"]
+  }
+
+  statement {
+    sid       = "WriteHeadlineClasses"
+    actions   = ["s3:PutObject"]
+    resources = [for prefix in local.bronze_writes.transform : "${module.lake.arn}/${prefix}*"]
+  }
+
+  # The Converse API is authorised as InvokeModel, on this model only.
+  statement {
+    sid       = "ClassifyHeadlines"
+    actions   = ["bedrock:InvokeModel"]
+    resources = [local.headline_model_arn]
   }
 
   # dbt tables, serving exports and the run lock.
