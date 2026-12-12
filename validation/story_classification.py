@@ -26,14 +26,18 @@ most important titled stories, for the story-level counts. The ``dev`` day tuned
 rule (its union sample was drawn from an earlier rule's map, so its map figures are only
 indicative); the ``test`` day was labelled after the rule was frozen and only measures.
 
-It needs a warehouse built over the labelled days (2026-11-27 to 2026-12-04 here; GDELT
-keeps every slot, so ``worldvision gdelt backfill`` rebuilds it):
+It needs a warehouse built over the labelled days. The figures in ADR-0008 come from one
+that ended at 2026-12-04 13:15 UTC (GDELT keeps every slot, so ``worldvision gdelt
+backfill`` rebuilds it). Later days move them: a story seen again later takes a later
+``last_seen`` and leaves its first day's map. Pass the ``map_window_days`` the warehouse
+was built with:
 
-    .venv/bin/python -m validation.story_classification
+    .venv/bin/python -m validation.story_classification [--window-days 7]
 """
 
 from __future__ import annotations
 
+import argparse
 import math
 import os
 from pathlib import Path
@@ -42,7 +46,6 @@ import duckdb
 
 LABELS = Path(__file__).with_name("story_labels.csv")
 TOP_N = 750  # TOP_N.default in web/src/map/filters.ts
-WINDOW_DAYS = 7  # map_window_days in transform/dbt_project.yml
 GROUP = """case
     when {c} in ('armed_violence', 'coercion', 'threats') then 'conflict'
     when {c} = 'protest' then 'protest'
@@ -61,14 +64,14 @@ def wilson(right: int, n: int) -> str:
     return f"{p:.0%} ({right}/{n}, 95% CI {centre - half:.0%} to {centre + half:.0%})"
 
 
-def prepare(con: duckdb.DuckDBPyConnection) -> None:
+def prepare(con: duckdb.DuckDBPyConnection, window_days: int) -> None:
     """Every story with its colour under the old rule and under the current one."""
     con.sql(f"""
         create temp view window_events as
         select e.*
         from intermediate.int_events__categorized as e
         where e.date_added
-            > (select max(date_added) from marts.fct_events) - interval {WINDOW_DAYS} day
+            > (select max(date_added) from marts.fct_events) - interval {window_days} day
           and not e.is_backdated
           and e.action_geo_lat is not null
           and e.action_geo_long is not null
@@ -146,11 +149,16 @@ def report_stories(con: duckdb.DuckDBPyConnection, day: str, split: str) -> None
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--window-days", type=int, default=7, help="map_window_days of the build (default 7)"
+    )
+    args = parser.parse_args()
     warehouse = (
         Path(os.environ.get("WORLDVISION_DATA_DIR", "data")) / "warehouse" / "worldvision.duckdb"
     )
     con = duckdb.connect(str(warehouse), read_only=True)
-    prepare(con)
+    prepare(con, args.window_days)
     for day, split in con.sql("select distinct day, split from labels order by split").fetchall():
         report_day(con, str(day), split)
         report_stories(con, str(day), split)
