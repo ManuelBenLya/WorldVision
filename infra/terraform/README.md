@@ -107,10 +107,10 @@ build refers to. A new serving run needs no deploy: the app polls the manifest. 
 
 ## Cost guardrails
 
-- Budget of $12 a month, measured **before credits** (credits would hide all spend on the
+- Budget of $18 a month, measured **before credits** (credits would hide all spend on the
   free plan), with email alerts at 50 %, 80 % and 100 % of actual spend and at 100 % of
-  the forecast. The pipeline costs about $6 a month plus about $2.5 of Bedrock.
-- A second budget of $4 a month watches Bedrock alone (the headline classifier, ADR-0009).
+  the forecast. The pipeline costs about $6 a month plus about $9 of Bedrock.
+- A second budget of $12 a month watches Bedrock alone (the map headlines, ADR-0011).
 - The Athena workgroup enforces its settings and cancels any query scanning more than
   `athena_bytes_scanned_cutoff_gb` (5 GiB, at most $0.025).
 - Athena query results expire after 7 days, old state versions after 90.

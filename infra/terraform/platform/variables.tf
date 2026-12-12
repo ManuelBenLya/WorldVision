@@ -28,13 +28,13 @@ variable "alert_email" {
 variable "bedrock_budget_usd" {
   description = "Monthly Bedrock spend (before credits) that triggers its own budget alerts."
   type        = number
-  default     = 4
+  default     = 12
 }
 
 variable "monthly_budget_usd" {
   description = "Monthly spend (before credits) that triggers the budget alerts."
   type        = number
-  default     = 12
+  default     = 18
 }
 
 variable "athena_bytes_scanned_cutoff_gb" {
