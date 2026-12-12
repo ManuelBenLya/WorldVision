@@ -1,0 +1,151 @@
+# ADR-0011 · The LLM reads each map headline for its news type and its place
+
+- **Status:** accepted
+- **Date:** 2026-12-12
+- **Supersedes:** ADR-0009 for what the model answers and where a story goes (its comparison
+  of classifiers stands)
+- **Builds on:** ADR-0008 (the actor test), ADR-0009 (gpt-oss-120b on Bedrock)
+
+## Context
+
+The first integration of ADR-0009 (H1) asked gpt-oss-120b for one of five colour classes,
+for the stories with an event between political actors. Testing the deployed map showed
+four problems:
+
+- **Most news was hidden.** The map hid everything outside conflict, protest and
+  cooperation ("Other news"). In Spain, 26 of 619 stories of a week were shown.
+- **"Other news" said nothing.** A grey dot could be sport, a trial or a budget.
+- **Stories sat in the wrong country.** A story's point was its article's primary GDELT
+  event, and GDELT codes events in any sentence.
+  - "Sweden voted left. So why does the far right still hold the keys?" had 8 events in
+    Andalusia and 1 in Sweden, so it sat in Andalusia.
+  - The Kyiv car bomb sat in Moscow.
+  - On a labelled sample, GDELT's event is in the headline's country for 82-83% of the
+    stories that name one.
+- **Some titles are not headlines.** GDELT takes the page's HTML title. Some outlets use
+  their own name there, so unrelated articles share one story: "Targeted News Service"
+  grouped 228 articles. With 228 articles, its importance put it near the top, and its
+  detail panel showed one article that had nothing to do with the title.
+
+Some stories are not about any country (world markets, the climate), and GDELT's place
+for them is arbitrary.
+
+## Decision
+
+- **The model answers a type and a place for every titled story,** in one call of 50
+  headlines: `"<n>: <type> | <place>"` (prompt `enrichment/RUBRIC.md`).
+  - **Types** (`ref_news_types`):
+    - three coloured: conflict, protest, cooperation;
+    - grey and named: politics, economy, crime_justice, disasters, health,
+      science_tech, environment, sport, culture, society, other;
+    - `no_headline`: the title is an outlet's or a page's name, a date, a list, a court
+      case title or a fragment. The serving views leave these out.
+  - **Place:**
+    - an ISO-3 code;
+    - `global` when the story happens nowhere in particular;
+    - `none` when the headline does not say where.
+- **The point** (`geo_source` in `mart_map_stories`):
+  1. `event`: the representative article's best event in that country (a city before a
+     region before the country, then coverage);
+  2. `country`: else that country's point, the coordinate GDELT uses for country-level
+     events (`int_map__country_points`);
+  3. `gdelt`: for `none`, GDELT's primary event as before (for a local story GDELT
+     usually finds the city);
+  4. `global`: no point. The web lists the story but does not draw it.
+- **The colour needs the actor test (ADR-0008).** A coloured type colours the point
+  (`map_colour`) only when the representative article has an event of that colour between
+  political actors.
+  - Otherwise the story keeps its type, in grey: "Conflict (unconfirmed)".
+  - The model also calls statements about a war "conflict", and meetings and company deals
+    "cooperation". The measurements below show the test removes more wrong colours than
+    right ones.
+- **Every type is shown by default.** Grey points are smaller and drawn under the coloured
+  ones. A "News types" filter replaces the CAMEO category filter, and the CAMEO categories
+  stay in the detail panel.
+- **Model:** gpt-oss-120b on Bedrock's flex tier, which costs half the on-demand price.
+- **Unchanged:**
+  - a story is labelled once and its label is kept;
+  - a story not labelled yet keeps the word list's colour and GDELT's place;
+  - `story_classifier: rule` turns everything off.
+
+## How it was measured
+
+- **Data.** Two days (`validation/classifier/news_types.py`):
+  - **2026-12-11 (dev):** the prompt was revised on this day (v2, v3, v4);
+  - **2026-12-08 (test):** a fresh day, labelled once with the final setup.
+- **Sample.** On each day:
+  - 250 stories drawn at random from the 1,500 most important;
+  - about 150 drawn from the union of the candidates' coloured maps.
+- **Labels.** Claude labelled the headlines blind, from the headline alone, with the
+  rubric. As in ADR-0009, Claude never labelled for a model.
+  - Gold: `validation/story_types_gold.csv`, 795 stories.
+  - Label each headline with its type and country (`global` and `none` apart).
+  - The 12-11 labels predate the `no_headline` type. Ten titles that match its definition
+    were relabelled afterwards.
+- **Candidates** (eu-west-1):
+  - gpt-oss-120b and gpt-oss-20b, both flex;
+  - Nova Micro and Nova Lite.
+
+**Round 3 on 2026-12-11, first prompt (v2):**
+
+| Candidate | Type right | Country right* | $ per 1,000 |
+|---|---|---|---|
+| GDELT's primary event | — | 83% | — |
+| **gpt-oss-120b flex** | 68% | **91%** | 0.015 |
+| gpt-oss-20b flex | 70% | 80% | 0.007 |
+| Nova Lite | 62% | 79% | 0.0045 |
+| Nova Micro | 54% (1,034 unanswered) | 64% | 0.0045 |
+
+\* Of the 199 sampled stories whose headline names a country.
+
+- **Nova is out:** it is 6-15 points behind on type.
+- **The two gpt-oss models tie on type.** The 120b places stories better by 11 points,
+  more than the 3-point margin of ADR-0009's criterion, so it wins. Placing stories
+  right was the most visible failure.
+- **The colour was too generous.** Prompt v3 added the place `global`, the `no_headline`
+  type and limits to each coloured type. Prompt v4 required an act reported by the
+  headline, and grey when in doubt. v4 improved the colour, and kept type (70%) and
+  country (91%).
+
+**The final setup** (v4, gpt-oss-120b). The coloured dots are those that are right; the
+coloured stories are those found with their colour.
+
+| Random 250 of the top 1,500 | 12-11 dots | 12-11 stories | 12-08 dots | 12-08 stories |
+|---|---|---|---|---|
+| Word list (ADR-0008) | 61% | 29% | 50% | 41% |
+| Model, actor test on every colour | **83%** | 39% | **59%** | 37% |
+| Model, actor test on cooperation only | 77% | 53% | 44% | 56% |
+| Model, no actor test | 62% | 66% | 44% | 78% |
+
+| 12-08 (fresh day) | Result |
+|---|---|
+| Type right (14 types) | 64% (58-70%) |
+| Country right, headline names one | **92%** against GDELT's 82% |
+| Coloured map (750 most important coloured points) | actor test 58%, word list 42% |
+| Cost | $0.016 per 1,000 headlines, 33 s per 1,000 at 4 calls at a time |
+
+- **The place is the clear gain.** It holds on the fresh day.
+- **Without the actor test, colour precision falls on the fresh day,** to 44%. The prompt
+  revisions that helped on 12-11 did not carry over. With the test, precision is the best
+  of the options on both days, and an unconfirmed story is still shown with its type.
+- **Type errors are mostly between neighbours:** crime_justice or society read as
+  politics, economy read as cooperation. A different labeller would disagree on some of
+  them.
+- **`global` is rarely answered:** 1 of the 9 global stories of 12-08. Those stories fall
+  back to GDELT's place, as before.
+
+## Consequences
+
+- **Cost.** About 19,000 titled stories a day, at $0.016 per 1,000:
+  - about $0.30 a day (~$9 a month), against ~$2.5 for H1;
+  - the first run in AWS has the 7-day window to label, ~113,000 stories (about $1.8). The
+    hourly cap (5,000 stories, $0.30) spreads it over about a day.
+- **Budgets.** The monthly AWS budget goes to $18 and the Bedrock budget to $12. The free
+  plan's credits cover this until 2027-04-07.
+- **Each prompt change voids the measurement.** A test pins the prompt's fingerprint.
+- **Schema.** The labels live in a new bronze table, `headline_labels` (type, place). The
+  old `headline_classes` files are no longer read.
+- **Still to measure:** the production map on a freshly labelled day, labelled blind
+  after the deployment.
+- **Only one annotator,** an LLM, labelled both days, as in ADR-0009.
+- **The experiment cost $1.79 of Bedrock** (round 3, cap $3).

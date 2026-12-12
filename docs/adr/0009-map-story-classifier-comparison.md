@@ -1,6 +1,7 @@
 # ADR-0009 · An LLM, not a word list, should read map headlines
 
-- **Status:** accepted; integrated on 2026-12-12 (see the amendment at the end)
+- **Status:** accepted; integrated on 2026-12-12 (see the amendment at the end);
+  superseded by ADR-0011 for what the model answers and where a story goes
 - **Date:** 2026-12-12
 - **Builds on:** ADR-0008 (story colours from headline and actors)
 

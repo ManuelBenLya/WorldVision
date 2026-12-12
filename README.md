@@ -16,14 +16,17 @@ detector of rising violence ([results](#instability-index-experimental)).
 
 **What you can see:** a **world news map**, near real time (≤ 15-30 min delay), drawn on
 a dark globe that turns slowly while idle. Each point is a story (syndicated articles are
-grouped), coloured as conflict, protest or cooperation only when its headline and the
-actors of its events agree. An LLM (gpt-oss-120b on Amazon Bedrock) reads the headlines:
-75% of the default map's coloured points had the right colour on a fresh labelled day,
-against 49% for a word list and 12% for raw CAMEO categories
+grouped). An LLM (gpt-oss-120b on Amazon Bedrock) reads every headline for its news type
+(conflict, protest, cooperation, politics, economy, sport…) and the country where it
+happens. The story sits on an event of the article in that country: on a fresh labelled
+day the point was in the headline's country for 92% of the stories, against 82% for
+GDELT's own geolocation. Conflict, protest and cooperation are coloured only when the
+actors of the story's events confirm them; the other types are grey and named
 ([ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md),
-[ADR-0009](docs/adr/0009-map-story-classifier-comparison.md)). Hovering a point
+[ADR-0009](docs/adr/0009-map-story-classifier-comparison.md),
+[ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)). Hovering a point
 sends ripples across the surface, and clicking it shows its image, headline, actors,
-place and the extracted CAMEO events. Filters by time window, category, country,
+place and the extracted CAMEO events. Filters by time window, news type, country,
 importance and text. There is also a **dashboard** with a choropleth map, a country
 ranking and daily trends. The **instability index** page ranks countries by how unusual
 their week is, with the pillars, trend and stories behind each score.
@@ -88,9 +91,9 @@ flowchart LR
     SR --> CF --> BW[Browser<br/>React · MapLibre · Plot]
 ```
 
-**Running cost:** about $6 a month, paid from the free plan's credits. It is mostly S3
+**Running cost:** about $15 a month, paid from the free plan's credits. It is mostly S3
 requests and Athena scans; Lambda, CloudFront and the Glue catalog stay within the Always Free
-quotas. The headline classifier adds about $2.5 a month of Bedrock. Measured in Cost Explorer ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)).
+quotas. Reading the map's headlines adds about $9 a month of Bedrock. Measured in Cost Explorer ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)).
 
 ## Screenshots
 
@@ -184,6 +187,7 @@ tests/              pytest + fixtures
 - [ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md) · A map story takes a colour only when its headline and its actors agree
 - [ADR-0009](docs/adr/0009-map-story-classifier-comparison.md) · An LLM, not a word list, should read map headlines
 - [ADR-0010](docs/adr/0010-no-streaming-phase.md) · No streaming phase: its cost buys nothing the map needs
+- [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) · The LLM reads each map headline for its news type and its place
 
 ## Roadmap
 
