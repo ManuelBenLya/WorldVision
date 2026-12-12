@@ -1,0 +1,17 @@
+news_type,news_type_name,colour_group,sort_order
+conflict,Conflict,conflict,1
+protest,Protests,protest,2
+cooperation,Cooperation and diplomacy,cooperation,3
+politics,Politics,,4
+economy,Economy,,5
+crime_justice,Crime and justice,,6
+disasters,Disasters and accidents,,7
+health,Health,,8
+science_tech,Science and technology,,9
+environment,Environment,,10
+sport,Sport,,11
+culture,Culture and entertainment,,12
+society,Society,,13
+other,Other news,,14
+unclassified,Not classified yet,,15
+no_headline,Not a news headline,,16

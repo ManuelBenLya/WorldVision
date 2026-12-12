@@ -44,6 +44,8 @@ models:
           it; `other_news` when nothing does.
       - name: event_category_key
         description: The primary event's own CAMEO category, before the theme check.
+      - name: event_category_name
+        description: Its name.
       - name: is_corroborated
         description: Whether a headline topic vouches for the primary event, between political actors.
         data_tests: [not_null]
@@ -55,28 +57,41 @@ models:
                 to: ref('ref_story_topics')
                 field: topic_key
 
-  - name: int_map__article_candidates
+  - name: int_map__article_places
     description: >
-      For each map article and colour, its best event of that colour between political
-      actors: the event an LLM's class picks (ADR-0009).
+      For each map article and country, its best event there (place = any) and its best
+      event of each colour between political actors there (place = the colour). A story the
+      LLM placed in a country is put on one of them (ADR-0011).
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [source_url, colour]
+            combination_of_columns: [source_url, action_country_iso3, place]
     columns:
-      - name: colour
+      - name: place
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [conflict, protest, cooperation]
+                values: [any, conflict, protest, cooperation]
       - name: event_id
+        data_tests: [not_null]
+
+  - name: int_map__country_points
+    description: >
+      The point of each country on the map: the most frequent coordinates of GDELT's
+      country-level events in the map window.
+    columns:
+      - name: country_iso3
+        data_tests: [unique, not_null]
+      - name: lat
+        data_tests: [not_null]
+      - name: lon
         data_tests: [not_null]
 
   - name: int_map__classify_pending
     description: >
-      Map stories for the LLM to classify (enrichment/headlines.py): a headline, an event
-      between political actors, no class yet.
+      Map stories for the LLM to label (enrichment/headlines.py, ADR-0011): a headline and
+      no label yet.
     columns:
       - name: story_key
         data_tests: [unique, not_null]

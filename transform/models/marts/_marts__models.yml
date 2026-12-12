@@ -109,38 +109,73 @@ models:
     columns:
       - name: story_id
         data_tests: [unique, not_null]
-      - name: category_key
+      - name: news_type
         description: >
-          Story category, from its representative article: the CAMEO category of an event
-          between political actors whose colour the headline vouches for, or `other_news`.
-          The headline is read by an LLM once it has classified the story (ADR-0009), by
-          the word list of ADR-0008 until then.
+          What the story is about (ref_news_types): conflict, protest and cooperation colour
+          the map, the other types are grey and named. Read from the headline by an LLM
+          (ADR-0011); until it has, the word list's colour (ADR-0008) or `unclassified`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_news_types')
+                field: news_type
+      - name: news_type_name
+        data_tests: [not_null]
+      - name: map_colour
+        description: >
+          The point's colour: the story's coloured type when an event of that colour
+          between political actors confirms it, else null (grey). Not labelled yet: the
+          word list's colour.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [conflict, protest, cooperation]
       - name: topic_name
         description: >
           What the headline's words name (e.g. Air and missile strikes), when they agree
-          with the story's colour; NULL for other news.
+          with the story's type; NULL otherwise.
       - name: colour_source
         description: >
-          Who read the headline: `model` (the LLM's class, ADR-0009) or `rule` (the word
-          list, for stories not classified yet or with var story_classifier: rule).
+          Who read the headline: `model` (the LLM, ADR-0011) or `rule` (the word list, for
+          stories not labelled yet or with var story_classifier: rule).
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: [model, rule]
+      - name: geo_source
+        description: >
+          Where the point comes from: `event` (an event of the story's article in the
+          country the LLM named), `country` (that country's point: the article has no
+          event there), `gdelt` (the article's primary event: the headline does not say
+          where, or not labelled yet) or `global` (the story happens nowhere in particular:
+          no place and no point).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [event, country, gdelt, global]
+      - name: category_key
+        description: The CAMEO category of the story's primary event (shown with its events).
       - name: title
         data_tests: [not_null]
       - name: importance
         description: ln(1+sources) + ln(1+articles) + ln(1+outlets).
         data_tests: [not_null]
       - name: lat
+        description: Null for a global story, the only kind without a point.
         data_tests:
-          - not_null
+          - not_null:
+              config:
+                where: "geo_source <> 'global'"
           - dbt_utils.accepted_range:
               arguments: {min_value: -90, max_value: 90}
       - name: lon
         data_tests:
-          - not_null
+          - not_null:
+              config:
+                where: "geo_source <> 'global'"
           - dbt_utils.accepted_range:
               arguments: {min_value: -180, max_value: 180}
       - name: geo_precision
@@ -163,7 +198,7 @@ models:
         data_tests: [unique, not_null]
 
 unit_tests:
-  - name: the_llm_class_picks_the_colour_behind_the_actor_gate
+  - name: the_llm_names_the_type_and_the_country_picks_the_place
     model: mart_map_stories
     given:
       # SQL rather than rows: Athena runs unit tests through Hive tables, which only take
@@ -174,55 +209,88 @@ unit_tests:
           {%- set base %}
           cast(null as varchar) as image_url, 1 as max_num_sources, 1 as max_num_articles, 1 as n_events,
           timestamp '2026-12-01 10:00:00.000' as first_seen, 'Example' as source_name,
-          cast(null as varchar) as event_category_key, false as is_corroborated,
-          cast(null as varchar) as event_description, cast(null as varchar) as root_description,
-          1 as quad_class, cast(null as double) as goldstein_scale, cast(null as double) as article_tone,
-          cast(null as double) as event_avg_tone, cast(null as varchar) as actor1_name,
-          cast(null as varchar) as actor2_name, cast(null as varchar) as persons_raw,
-          cast(null as varchar) as organizations_raw, cast(null as varchar) as source_language,
-          cast(null as varchar) as action_geo_full_name, cast(null as varchar) as action_country_iso3,
-          4 as action_geo_type, cast(50.4 as double) as action_geo_lat, cast(30.5 as double) as action_geo_long
+          'statements' as event_category_key, 'Public statements' as event_category_name,
+          false as is_corroborated, cast(null as varchar) as event_description,
+          cast(null as varchar) as root_description, 1 as quad_class, cast(null as double) as goldstein_scale,
+          cast(null as double) as article_tone, cast(null as double) as event_avg_tone,
+          cast(null as varchar) as actor1_name, cast(null as varchar) as actor2_name,
+          cast(null as varchar) as persons_raw, cast(null as varchar) as organizations_raw,
+          cast(null as varchar) as source_language
           {%- endset %}
-          -- strike: words and LLM agree on conflict; the LLM's candidate event is primary
-          select {{ base }}, 'missile strikes hit kyiv' as story_key, 'https://a.example/strike' as source_url,
-                 'Missile strikes hit Kyiv' as page_title, 'armed_violence' as category_key,
-                 'Armed violence' as category_name, 'air_strikes' as topic_key,
-                 'Air and missile strikes' as topic_name, '190' as event_code
-          union all
-          -- warns: the words saw a strike, the LLM a statement
-          select {{ base }}, 'minister warns of missile threat', 'https://a.example/warns',
-                 'Minister warns of missile threat', 'armed_violence', 'Armed violence', 'air_strikes',
-                 'Air and missile strikes', '190'
-          union all
-          -- summit: no listed word, the LLM sees diplomacy between two countries
-          select {{ base }}, 'leaders meet in geneva', 'https://a.example/summit', 'Leaders meet in Geneva',
-                 'other_news', 'Other news', cast(null as varchar), cast(null as varchar), '010'
-          union all
-          -- march: the LLM says protest, but no protest event passes the actor test
-          select {{ base }}, 'students march', 'https://a.example/march', 'Students march',
-                 'other_news', 'Other news', cast(null as varchar), cast(null as varchar), '010'
-          union all
-          -- fresh: not classified yet, the words' colour stays
-          select {{ base }}, 'drone strike on depot', 'https://a.example/fresh', 'Drone strike on depot',
-                 'armed_violence', 'Armed violence', 'air_strikes', 'Air and missile strikes', '190'
-      - input: ref('stg_enrichment__headline_classes')
+          {%- set cols = "story_key, source_url, page_title, category_key, category_name, topic_key, topic_name, event_code, primary_event_id, action_geo_full_name, action_country_iso3, action_geo_type, action_geo_lat, action_geo_long" %}
+          select {{ base }}, * from (values
+            -- GDELT put it in Andalusia; the headline is about Sweden, where one event is
+            ('sweden voted left', 'https://a.example/sweden', 'Sweden voted left', 'other_news', 'Other news',
+             cast(null as varchar), cast(null as varchar), '190', 1, 'Andalusia, Spain', 'ESP', 2, 37.4, -4.6),
+            -- conflict in Kyiv: the conflict event there wins over a more covered one
+            ('car bomb kills four in kyiv', 'https://a.example/kyiv', 'Car bomb kills four in Kyiv',
+             'armed_violence', 'Armed violence', 'bombings', 'Bombings and attacks', '190', 2,
+             'Moscow, Russia', 'RUS', 4, 55.75, 37.62),
+            -- France, where the article has no event: the country's point
+            ('france wins the cup', 'https://a.example/cup', 'France wins the cup', 'other_news', 'Other news',
+             null, null, '010', 3, 'London, United Kingdom', 'GBR', 4, 51.5, -0.12),
+            -- a global story: no place
+            ('oil prices rise', 'https://a.example/prices', 'Oil prices rise', 'other_news', 'Other news',
+             null, null, '010', 4, 'Houston, Texas, United States', 'USA', 4, 29.76, -95.37),
+            -- the headline does not say where: GDELT's place stays
+            ('man held after shooting', 'https://a.example/local', 'Man held after shooting', 'other_news',
+             'Other news', null, null, '010', 7, 'Dayton, Ohio, United States', 'USA', 4, 39.76, -84.19),
+            -- not labelled yet: the word list's colour and GDELT's place
+            ('drone strike on depot', 'https://a.example/fresh', 'Drone strike on depot', 'armed_violence',
+             'Armed violence', 'air_strikes', 'Air and missile strikes', '190', 5, 'Kharkiv, Ukraine', 'UKR',
+             4, 49.99, 36.23),
+            ('council meets', 'https://a.example/quiet', 'Council meets', 'other_news', 'Other news',
+             null, null, '010', 6, 'Leeds, United Kingdom', 'GBR', 4, 53.8, -1.55),
+            -- cooperation confirmed by an event of cooperation between political actors is blue
+            ('ministers sign pact', 'https://a.example/pact', 'Ministers sign pact', 'other_news', 'Other news',
+             null, null, '057', 8, 'Rome, Italy', 'ITA', 4, 41.9, 12.5),
+            -- without one (a company deal), it keeps its type in grey
+            ('firms sign deal', 'https://a.example/deal', 'Firms sign deal', 'other_news', 'Other news',
+             null, null, '057', 9, 'Milan, Italy', 'ITA', 4, 45.46, 9.19)
+          ) as t ({{ cols }})
+      - input: ref('stg_enrichment__headline_labels')
         rows:
-          - {story_key: missile strikes hit kyiv, label: conflict}
-          - {story_key: minister warns of missile threat, label: talk}
-          - {story_key: leaders meet in geneva, label: cooperation}
-          - {story_key: students march, label: protest}
-      - input: ref('int_map__article_candidates')
+          - {story_key: sweden voted left, news_type: politics, country_iso3: SWE, is_global: false}
+          - {story_key: car bomb kills four in kyiv, news_type: conflict, country_iso3: UKR, is_global: false}
+          - {story_key: france wins the cup, news_type: sport, country_iso3: FRA, is_global: false}
+          - {story_key: oil prices rise, news_type: economy, country_iso3: null, is_global: true}
+          - {story_key: man held after shooting, news_type: crime_justice, country_iso3: null, is_global: false}
+          - {story_key: ministers sign pact, news_type: cooperation, country_iso3: ITA, is_global: false}
+          - {story_key: firms sign deal, news_type: cooperation, country_iso3: ITA, is_global: false}
+      - input: ref('int_map__article_places')
         rows:
-          - {source_url: "https://a.example/strike", colour: conflict, event_id: 11, event_code: "195", category_key: armed_violence, category_name: Armed violence, action_geo_type: 4, action_geo_lat: 50.4, action_geo_long: 30.5}
-          - {source_url: "https://a.example/warns", colour: conflict, event_id: 12, event_code: "190", category_key: armed_violence, category_name: Armed violence, action_geo_type: 4, action_geo_lat: 50.4, action_geo_long: 30.5}
-          - {source_url: "https://a.example/summit", colour: cooperation, event_id: 13, event_code: "043", category_key: diplomacy, category_name: Diplomacy, action_geo_type: 4, action_geo_lat: 46.2, action_geo_long: 6.1}
-          - {source_url: "https://a.example/march", colour: conflict, event_id: 14, event_code: "173", category_key: coercion, category_name: Coercion, action_geo_type: 4, action_geo_lat: 40.4, action_geo_long: -3.7}
+          - {source_url: "https://a.example/sweden", action_country_iso3: ESP, place: any, event_id: 21, event_code: "190", category_key: armed_violence, category_name: Armed violence, action_geo_type: 2, action_geo_full_name: "Andalusia, Spain", action_geo_lat: 37.4, action_geo_long: -4.6}
+          - {source_url: "https://a.example/sweden", action_country_iso3: SWE, place: any, event_id: 22, event_code: "010", category_key: statements, category_name: Public statements, action_geo_type: 4, action_geo_full_name: "Tensta, Sweden", action_geo_lat: 59.39, action_geo_long: 17.9}
+          - {source_url: "https://a.example/kyiv", action_country_iso3: UKR, place: any, event_id: 31, event_code: "010", category_key: statements, category_name: Public statements, action_geo_type: 4, action_geo_full_name: "Kyiv, Ukraine", action_geo_lat: 50.45, action_geo_long: 30.52}
+          - {source_url: "https://a.example/kyiv", action_country_iso3: UKR, place: conflict, event_id: 32, event_code: "183", category_key: armed_violence, category_name: Armed violence, action_geo_type: 4, action_geo_full_name: "Kyiv, Ukraine", action_geo_lat: 50.45, action_geo_long: 30.52}
+          - {source_url: "https://a.example/kyiv", action_country_iso3: RUS, place: any, event_id: 33, event_code: "190", category_key: armed_violence, category_name: Armed violence, action_geo_type: 4, action_geo_full_name: "Moscow, Russia", action_geo_lat: 55.75, action_geo_long: 37.62}
+          - {source_url: "https://a.example/pact", action_country_iso3: ITA, place: cooperation, event_id: 81, event_code: "057", category_key: agreements, category_name: Agreements, action_geo_type: 4, action_geo_full_name: "Rome, Italy", action_geo_lat: 41.9, action_geo_long: 12.5}
+          - {source_url: "https://a.example/pact", action_country_iso3: ITA, place: any, event_id: 81, event_code: "057", category_key: agreements, category_name: Agreements, action_geo_type: 4, action_geo_full_name: "Rome, Italy", action_geo_lat: 41.9, action_geo_long: 12.5}
+          - {source_url: "https://a.example/deal", action_country_iso3: ITA, place: any, event_id: 91, event_code: "057", category_key: agreements, category_name: Agreements, action_geo_type: 4, action_geo_full_name: "Milan, Italy", action_geo_lat: 45.46, action_geo_long: 9.19}
+          - {source_url: "https://a.example/cup", action_country_iso3: GBR, place: any, event_id: 41, event_code: "010", category_key: statements, category_name: Public statements, action_geo_type: 4, action_geo_full_name: "London, United Kingdom", action_geo_lat: 51.5, action_geo_long: -0.12}
+      - input: ref('int_map__country_points')
+        rows:
+          - {country_iso3: FRA, country_name: France, lat: 46.0, lon: 2.0}
+          - {country_iso3: SWE, country_name: Sweden, lat: 62.0, lon: 15.0}
+      - input: ref('ref_news_types')
+        rows:
+          - {news_type: conflict, news_type_name: Conflict, colour_group: conflict, sort_order: 1}
+          - {news_type: cooperation, news_type_name: Cooperation and diplomacy, colour_group: cooperation, sort_order: 3}
+          - {news_type: politics, news_type_name: Politics, colour_group: null, sort_order: 4}
+          - {news_type: economy, news_type_name: Economy, colour_group: null, sort_order: 5}
+          - {news_type: crime_justice, news_type_name: Crime and justice, colour_group: null, sort_order: 6}
+          - {news_type: sport, news_type_name: Sport, colour_group: null, sort_order: 11}
+          - {news_type: unclassified, news_type_name: Not classified yet, colour_group: null, sort_order: 15}
       - input: ref('dim_country')
         rows: []
     expect:
       rows:
-        - {title: Missile strikes hit Kyiv, category_key: armed_violence, topic_name: Air and missile strikes, colour_source: model, event_code: "195"}
-        - {title: Minister warns of missile threat, category_key: other_news, topic_name: null, colour_source: model, event_code: "190"}
-        - {title: Leaders meet in Geneva, category_key: diplomacy, topic_name: null, colour_source: model, event_code: "043"}
-        - {title: Students march, category_key: other_news, topic_name: null, colour_source: model, event_code: "010"}
-        - {title: Drone strike on depot, category_key: armed_violence, topic_name: Air and missile strikes, colour_source: rule, event_code: "190"}
+        - {title: Sweden voted left, news_type: politics, map_colour: null, colour_source: model, geo_source: event, country_iso3: SWE, location_name: "Tensta, Sweden", lat: 59.39, event_code: "010", topic_name: null}
+        - {title: Car bomb kills four in Kyiv, news_type: conflict, map_colour: conflict, colour_source: model, geo_source: event, country_iso3: UKR, location_name: "Kyiv, Ukraine", lat: 50.45, event_code: "183", topic_name: Bombings and attacks}
+        - {title: France wins the cup, news_type: sport, map_colour: null, colour_source: model, geo_source: country, country_iso3: FRA, location_name: France, lat: 46.0, event_code: "010", topic_name: null}
+        - {title: Oil prices rise, news_type: economy, map_colour: null, colour_source: model, geo_source: global, country_iso3: null, location_name: null, lat: null, event_code: "010", topic_name: null}
+        - {title: Man held after shooting, news_type: crime_justice, map_colour: null, colour_source: model, geo_source: gdelt, country_iso3: USA, location_name: "Dayton, Ohio, United States", lat: 39.76, event_code: "010", topic_name: null}
+        - {title: Drone strike on depot, news_type: conflict, map_colour: conflict, colour_source: rule, geo_source: gdelt, country_iso3: UKR, location_name: "Kharkiv, Ukraine", lat: 49.99, event_code: "190", topic_name: Air and missile strikes}
+        - {title: Council meets, news_type: unclassified, map_colour: null, colour_source: rule, geo_source: gdelt, country_iso3: GBR, location_name: "Leeds, United Kingdom", lat: 53.8, event_code: "010", topic_name: null}
+        - {title: Ministers sign pact, news_type: cooperation, map_colour: cooperation, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Rome, Italy", lat: 41.9, event_code: "057", topic_name: null}
+        - {title: Firms sign deal, news_type: cooperation, map_colour: null, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Milan, Italy", lat: 45.46, event_code: "057", topic_name: null}

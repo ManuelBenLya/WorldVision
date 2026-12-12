@@ -323,7 +323,7 @@
       }
     ]
   },
-  "headline_classes": {
+  "headline_labels": {
     "description": "Map headline classes from an LLM (ADR-0009), one Parquet per run",
     "partitioned": true,
     "columns": [
@@ -336,7 +336,11 @@
         "type": "string"
       },
       {
-        "name": "label",
+        "name": "news_type",
+        "type": "string"
+      },
+      {
+        "name": "place",
         "type": "string"
       },
       {

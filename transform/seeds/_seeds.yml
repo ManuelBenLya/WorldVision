@@ -1,8 +1,30 @@
 version: 2
 
 # Story classification of the map: hand-written and measured against labelled stories
-# (ADR-0008). Measure again after changing them.
+# (ADR-0008, ADR-0011). Measure again after changing them.
 seeds:
+  - name: ref_news_types
+    description: >
+      The type an LLM gives each map story's headline (enrichment/RUBRIC.md, ADR-0011).
+      Three types colour the map (`colour_group`) when the story's events confirm them;
+      the others are grey and named.
+      `unclassified` is a story no model has read yet, and `no_headline` a title that is
+      not a headline (an outlet's or a page's name, a date): the map leaves those out.
+    columns:
+      - name: news_type
+        data_tests: [unique, not_null]
+      - name: news_type_name
+        description: The label shown in the app.
+        data_tests: [not_null]
+      - name: colour_group
+        description: conflict, protest or cooperation; empty for a grey type.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [conflict, protest, cooperation]
+      - name: sort_order
+        data_tests: [unique, not_null]
+
   - name: ref_story_topics
     description: >
       What a map story's headline can name, most specific first (`priority`). A story is

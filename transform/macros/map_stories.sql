@@ -60,16 +60,16 @@
 {%- endmacro %}
 
 {#-
-    Athena: only the classes written for the map window and a margin, so the hourly runs
-    read a bounded number of files. A story is classified within the hour after it
-    appears, so older classes belong to stories that left the map. DuckDB reads them all.
+    Athena: only the labels written for the map window and a margin, so the hourly runs
+    read a bounded number of files. A story is labelled within hours of appearing, so older
+    labels belong to stories that left the map. DuckDB reads them all.
 -#}
-{% macro recent_headline_classes_filter() -%}
-    {{ return(adapter.dispatch('recent_headline_classes_filter', 'worldvision')()) }}
+{% macro recent_headline_labels_filter() -%}
+    {{ return(adapter.dispatch('recent_headline_labels_filter', 'worldvision')()) }}
 {%- endmacro %}
 
-{% macro default__recent_headline_classes_filter() %}{% endmacro %}
+{% macro default__recent_headline_labels_filter() %}{% endmacro %}
 
-{% macro athena__recent_headline_classes_filter() -%}
+{% macro athena__recent_headline_labels_filter() -%}
     and slot_date >= current_date - interval '{{ var("map_window_days") + 2 }}' day
 {%- endmacro %}

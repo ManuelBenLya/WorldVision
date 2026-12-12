@@ -21,7 +21,7 @@ ranked as (
         s.title,
         s.source_name,
         s.source_url,
-        s.category_key,
+        s.news_type,
         s.importance,
         row_number() over (
             partition by s.country_iso3
@@ -30,8 +30,8 @@ ranked as (
     from {{ ref('mart_map_stories') }} as s
     join latest as l
         on s.country_iso3 = l.country_iso3
-    where (l.top_driver = 'conflict' and s.category_key in ('armed_violence', 'coercion'))
-       or (l.top_driver = 'protest' and s.category_key = 'protest')
+    where (l.top_driver = 'conflict' and s.map_colour = 'conflict')
+       or (l.top_driver = 'protest' and s.map_colour = 'protest')
        or l.top_driver = 'sentiment'
        or l.top_driver is null
 
@@ -45,7 +45,7 @@ select
     title,
     source_name,
     source_url,
-    category_key,
+    news_type,
     importance
 from ranked
 where story_rank <= 3

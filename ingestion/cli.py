@@ -30,7 +30,7 @@ ucdp_app = typer.Typer(help="UCDP georeferenced events.")
 app.add_typer(ucdp_app, name="ucdp")
 app.add_typer(ref_app, name="reference")
 app.add_typer(serving_app, name="serving")
-headlines_app = typer.Typer(help="Map headlines classified by an LLM on Bedrock (ADR-0009).")
+headlines_app = typer.Typer(help="Map headlines read by an LLM on Bedrock (ADR-0011).")
 app.add_typer(headlines_app, name="headlines")
 
 SEEDS_DIR = Path(__file__).resolve().parent.parent / "transform" / "seeds"
@@ -140,28 +140,31 @@ def serving_export() -> None:
 def headlines_classify(
     limit: Annotated[int | None, typer.Option(help="Stories at most (default: settings).")] = None,
 ) -> None:
-    """Classify the local warehouse's pending map stories with Bedrock (AWS_PROFILE).
+    """Label the local warehouse's pending map stories with Bedrock (AWS_PROFILE).
 
     Then rebuild the map: dbt run -s mart_map_stories+
     """
     import duckdb
 
-    from enrichment.headlines import PENDING_SQL, HeadlineClassifier, classify_pending
+    from enrichment.headlines import MODELS, PENDING_SQL, HeadlineClassifier, classify_pending
 
     settings = get_settings()
     sql = PENDING_SQL.format(schema="intermediate", limit=limit or settings.classify_max_stories)
     with duckdb.connect(str(settings.warehouse_path), read_only=True) as con:
         pending = con.sql(sql).fetchall()
-    classifier = HeadlineClassifier(max_usd=settings.classify_max_usd)
+    classifier = HeadlineClassifier(
+        MODELS[settings.classify_model], max_usd=settings.classify_max_usd
+    )
     _echo(classify_pending(pending, settings.lake, classifier))
 
 
 @headlines_app.command("load-file")
 def headlines_load_file(path: Path) -> None:
-    """Load classes from a CSV (story_key, title, label) into bronze. Used by tests and CI."""
-    from enrichment.headlines import load_file as load_classes
+    """Load labels from a CSV (story_key, title, news_type, country_iso3) into bronze. Used
+    by tests and CI."""
+    from enrichment.headlines import load_file as load_labels
 
-    _echo({"file": load_classes(path, get_settings().lake)})
+    _echo({"file": load_labels(path, get_settings().lake)})
 
 
 if __name__ == "__main__":

@@ -168,6 +168,7 @@ select
     case when p.support_priority is not null then p.category_name else 'Other news' end
                                                         as category_name,
     p.category_key                                      as event_category_key,
+    p.category_name                                     as event_category_name,
     p.support_priority is not null                      as is_corroborated,
     tp.topic_key,
     tp.topic_name,

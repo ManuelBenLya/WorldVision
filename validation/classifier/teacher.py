@@ -2,8 +2,8 @@
 
 A teacher labels the training stories for the students, and the dev/test stories for
 choosing a teacher; the chosen one also runs on the evaluation pool as a candidate of its
-own. The prompt is ``enrichment/RUBRIC.md``, the definitions Claude labelled the gold sets
-with, shared with the pipeline (``enrichment.headlines``).
+own. The prompt is ``RUBRIC_COLOURS.md``, the definitions Claude labelled the gold sets
+with; the pipeline ran it from 2026-12-12 until ADR-0011 replaced it with news types.
 
 Every call's tokens are priced with a 25% margin over the public on-demand rates
 (eu-west-1, 2026-12) and added to ``spend.json`` in the work folder; the script stops
@@ -17,21 +17,32 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 
 import boto3
 import duckdb
 from botocore.config import Config
 
-from enrichment.headlines import ANSWER, INSTRUCTIONS
 from validation.classifier.common import CLASSES, save_predictions, work_file
 
 REGION = "eu-west-1"
 MARGIN = 1.25
 BATCH = 50
+
+INSTRUCTIONS = (
+    Path(__file__).with_name("RUBRIC_COLOURS.md").read_text()
+    + """
+You get numbered news headlines. Label each one with exactly one of: conflict, protest,
+cooperation, talk, other. Judge what the headline reports, not the words it uses. Answer
+with one line per headline, "<number>: <label>", and nothing else."""
+)
+
+ANSWER = re.compile(r"^\W*(\d+)\s*[:.)-]\s*(?:\d+\s*[:.)-]\s*)?\**([a-z]+)", re.M)
 
 
 @dataclass(frozen=True)

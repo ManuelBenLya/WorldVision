@@ -10,8 +10,8 @@ started by an EventBridge schedule that passes the scheduled time in the event:
 - ``transform``: dbt on Athena, then the serving export. ``{"mode": "hourly"}`` runs
   only the map path (selector ``hourly``); ``{"mode": "daily"}`` runs the full
   ``dbt build`` with tests and compacts the merged Iceberg tables. Either way dbt runs in
-  two passes: between them, an LLM classifies the headlines of new map stories
-  (ADR-0009), so the map stories built in the second pass already use their classes. An
+  two passes: between them, an LLM reads the headlines of new map stories for their type
+  and place (ADR-0011), so the map stories built in the second pass already use them. An
   optional ``"vars"`` object goes to dbt, e.g. ``{"bronze_lookback_days": 7}`` after a
   backfill;
 - ``slow_sources``: World Bank and UCDP into bronze, monthly.
@@ -124,7 +124,7 @@ def transform(event: dict, context: Any = None) -> dict:
         if mode == "daily":
             run_dbt(["build", "--exclude", MAP_STORIES, *dbt_vars])
         else:
-            run_dbt(["run", "--selector", "hourly_before_classes", *dbt_vars])
+            run_dbt(["run", "--selector", "hourly_before_labels", *dbt_vars])
         headlines = classify_headlines(settings)
         run_dbt(["build" if mode == "daily" else "run", "--select", MAP_STORIES, *dbt_vars])
         if mode == "daily":
@@ -138,11 +138,12 @@ def transform(event: dict, context: Any = None) -> dict:
 
 
 def classify_headlines(settings: Settings) -> dict:
-    """Classes for the map stories that need one (ADR-0009). A failure here leaves those
-    stories with the word list's colour until the next run: it never stops the map."""
+    """Type and place for the map stories that need them (ADR-0011). A failure here leaves
+    those stories with the word list's colour and GDELT's place until the next run: it
+    never stops the map."""
     import boto3
 
-    from enrichment.headlines import PENDING_SQL, HeadlineClassifier, classify_pending
+    from enrichment.headlines import MODELS, PENDING_SQL, HeadlineClassifier, classify_pending
     from serving.athena import Athena
 
     try:
@@ -153,10 +154,12 @@ def classify_headlines(settings: Settings) -> dict:
                 limit=settings.classify_max_stories,
             )
         )
-        classifier = HeadlineClassifier(max_usd=settings.classify_max_usd)
+        classifier = HeadlineClassifier(
+            MODELS[settings.classify_model], max_usd=settings.classify_max_usd
+        )
         return classify_pending(pending, settings.lake, classifier)
     except Exception as exc:
-        log.exception("Headline classification failed: new stories keep the word list's colour")
+        log.exception("Headline labelling failed: new stories keep the word list's colour")
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 

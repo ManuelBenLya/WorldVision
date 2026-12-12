@@ -1,16 +1,24 @@
 version: 2
 
 models:
-  - name: stg_enrichment__headline_classes
+  - name: stg_enrichment__headline_labels
     description: >
-      The class an LLM gave each map story's headline, one per story_key (the first one
-      written). On Athena, only the classes of the map window plus two days.
+      The type and place an LLM gave each map story's headline, one per story_key (the
+      first label written). On Athena, only the labels of the map window plus two days.
     columns:
       - name: story_key
         data_tests: [unique, not_null]
-      - name: label
+      - name: news_type
         data_tests:
           - not_null
-          - accepted_values:
+          - relationships:
               arguments:
-                values: [conflict, protest, cooperation, talk, other]
+                to: ref('ref_news_types')
+                field: news_type
+      - name: country_iso3
+        description: >
+          The country where the story happens, or null: global, or the headline does not
+          say.
+      - name: is_global
+        description: The story happens nowhere in particular (world markets, the climate).
+        data_tests: [not_null]

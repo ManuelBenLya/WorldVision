@@ -6,12 +6,18 @@
     Trino round halfway values differently, and the app formats it.
     The representative article is the one with an image and the most coverage.
 
-    Colour (ADR-0009): for a story an LLM has classified, its class replaces the headline
-    words of ADR-0008. The colour holds only if the representative article has an event
-    of that colour between political actors (int_map__article_candidates, the same actor
-    test), and that event becomes the primary one. Talk, other, or no such event:
-    `other_news`. A story without a class keeps the word list's colour, and
-    var story_classifier: rule turns the classes off.
+    Type and place (ADR-0011): an LLM reads each story's headline for its news type
+    (ref_news_types: three colour the map, the others are grey and named) and the country
+    where it happens. A coloured type colours the point (map_colour) only when the
+    representative article has an event of that colour between political actors (the actor
+    test of ADR-0008): the LLM also reads statements about a war as conflict and company
+    deals as cooperation. An unconfirmed story keeps its type, in grey. The point is the representative article's best event in that country
+    (int_map__article_places, an event of the story's colour first), or the country's point
+    when the article has none there (int_map__country_points). A global story (world
+    markets, the climate) has no place and no point. When the headline does not say where,
+    the point stays where GDELT put the article's primary event. A story not labelled yet
+    keeps the word list's colour (ADR-0008) and GDELT's place, and var story_classifier:
+    rule turns the labels off.
 -#}
 
 {%- set event_fields = [
@@ -62,62 +68,145 @@ representative as (
 
 ),
 
-classes as (
+labels as (
 
-    select story_key, label
-    from {{ ref('stg_enrichment__headline_classes') }}
+    select story_key, news_type, country_iso3, is_global
+    from {{ ref('stg_enrichment__headline_labels') }}
     where {{ "true" if var('story_classifier') == 'model' else "false" }}
+
+),
+
+places as (
+
+    select * from {{ ref('int_map__article_places') }}
+
+),
+
+-- The colours each article has an event of between political actors.
+confirmed as (
+
+    select distinct source_url, place as colour from places where place <> 'any'
+
+),
+
+placed as (
+
+    select
+        r.*,
+        l.story_key is not null                                         as is_labelled,
+        coalesce(
+            l.news_type,
+            {{ colour_group('r.category_key') }},
+            'unclassified'
+        )                                                               as news_type,
+        -- The word list's colour is confirmed by actors already (ADR-0008).
+        case
+            when l.story_key is null then {{ colour_group('r.category_key') }}
+            when cf.source_url is not null then l.news_type
+        end                                                             as map_colour,
+        case
+            when l.is_global then 'global'
+            when l.country_iso3 is null then 'gdelt'
+            when pc.event_id is not null or pa.event_id is not null then 'event'
+            when cp.country_iso3 is not null then 'country'
+            else 'gdelt'
+        end                                                             as geo_source,
+        l.country_iso3                                                  as label_country,
+        cp.country_name                                                 as point_name,
+        cp.lat                                                          as point_lat,
+        cp.lon                                                          as point_lon,
+        -- The event in the label's country: of the story's colour if it has one there.
+        coalesce(pc.event_id, pa.event_id)                              as place_event_id,
+        {%- for field in event_fields + ['category_key', 'category_name', 'avg_tone'] %}
+        case when pc.event_id is not null then pc.{{ field }} else pa.{{ field }} end
+                                                                        as place_{{ field }},
+        {%- endfor %}
+        l.news_type                                                     as label_type
+    from representative as r
+    left join labels as l
+        on r.story_key = l.story_key
+    left join places as pc
+        on r.source_url = pc.source_url
+        and l.country_iso3 = pc.action_country_iso3
+        and l.news_type = pc.place
+    left join places as pa
+        on r.source_url = pa.source_url
+        and l.country_iso3 = pa.action_country_iso3
+        and pa.place = 'any'
+    left join {{ ref('int_map__country_points') }} as cp
+        on l.country_iso3 = cp.country_iso3
+    left join confirmed as cf
+        on r.source_url = cf.source_url
+        and l.news_type = cf.colour
 
 ),
 
 coloured as (
 
     select
-        r.story_key,
-        r.page_title,
-        r.image_url,
-        r.source_url,
-        r.source_name,
-        r.article_tone,
-        r.persons_raw,
-        r.organizations_raw,
-        r.source_language,
+        p.story_key,
+        p.page_title,
+        p.image_url,
+        p.source_url,
+        p.source_name,
+        p.article_tone,
+        p.persons_raw,
+        p.organizations_raw,
+        p.source_language,
+        p.news_type,
+        t.news_type_name,
+        p.map_colour,
+        -- The words' topic still names the headline when they agree on its colour.
         case
-            when h.label is null then r.category_key
-            when c.event_id is not null then c.category_key
-            else 'other_news'
-        end                                                             as category_key,
-        case
-            when h.label is null then r.category_name
-            when c.event_id is not null then c.category_name
-            else 'Other news'
-        end                                                             as category_name,
-        -- The words' topic still names the headline when both agree on its colour.
-        case
-            when h.label is null then r.topic_key
-            when c.event_id is not null and {{ colour_group('r.category_key') }} = h.label
-                then r.topic_key
+            when {{ colour_group('p.category_key') }} = p.news_type then p.topic_key
         end                                                             as topic_key,
         case
-            when h.label is null then r.topic_name
-            when c.event_id is not null and {{ colour_group('r.category_key') }} = h.label
-                then r.topic_name
+            when {{ colour_group('p.category_key') }} = p.news_type then p.topic_name
         end                                                             as topic_name,
-        r.event_category_key,
-        r.is_corroborated,
-        case when h.label is null then 'rule' else 'model' end          as colour_source,
-        {%- for field in event_fields %}
-        case when c.event_id is not null then c.{{ field }} else r.{{ field }} end
+        p.is_corroborated,
+        case when p.is_labelled then 'model' else 'rule' end            as colour_source,
+        p.geo_source,
+        case when p.geo_source = 'event' then p.place_event_id else p.primary_event_id end
+                                                                        as primary_event_id,
+        case when p.geo_source = 'event' then p.place_category_key else p.event_category_key end
+                                                                        as category_key,
+        case
+            when p.geo_source = 'event' then p.place_category_name else p.event_category_name
+        end                                                             as category_name,
+        {%- for field in event_fields if not field.startswith('action_') %}
+        case when p.geo_source = 'event' then p.place_{{ field }} else p.{{ field }} end
                                                                         as {{ field }},
         {%- endfor %}
-        case when c.event_id is not null then c.avg_tone else r.event_avg_tone end
-                                                                        as event_avg_tone
-    from representative as r
-    left join classes as h
-        on r.story_key = h.story_key
-    left join {{ ref('int_map__article_candidates') }} as c
-        on r.source_url = c.source_url
-        and h.label = c.colour
+        case when p.geo_source = 'event' then p.place_avg_tone else p.event_avg_tone end
+                                                                        as event_avg_tone,
+        case p.geo_source
+            when 'event' then p.place_action_geo_type
+            when 'country' then 1
+            when 'gdelt' then p.action_geo_type
+        end                                                             as action_geo_type,
+        case p.geo_source
+            when 'event' then p.place_action_geo_full_name
+            when 'country' then p.point_name
+            when 'gdelt' then p.action_geo_full_name
+        end                                                             as action_geo_full_name,
+        case p.geo_source
+            when 'event' then p.label_country
+            when 'country' then p.label_country
+            when 'gdelt' then p.action_country_iso3
+        end                                                             as action_country_iso3,
+        case p.geo_source
+            when 'event' then p.place_action_geo_lat
+            when 'country' then p.point_lat
+            when 'gdelt' then p.action_geo_lat
+        end                                                             as action_geo_lat,
+        case p.geo_source
+            when 'event' then p.place_action_geo_long
+            when 'country' then p.point_lon
+            when 'gdelt' then p.action_geo_long
+        end                                                             as action_geo_long
+    from placed as p
+    join {{ ref('ref_news_types') }} as t
+        on p.news_type = t.news_type
 
 )
 
@@ -139,13 +228,17 @@ select
     s.num_articles,
     ln(1 + s.num_sources) + ln(1 + s.num_articles) + ln(1 + s.n_outlets) as importance,
 
-    r.category_key,
-    r.category_name,
+    r.news_type,
+    r.news_type_name,
+    r.map_colour,
     r.topic_key,
     r.topic_name,
-    r.event_category_key,
     r.is_corroborated,
     r.colour_source,
+    r.geo_source,
+    r.primary_event_id,
+    r.category_key,
+    r.category_name,
     r.event_code,
     r.event_description,
     r.root_description,

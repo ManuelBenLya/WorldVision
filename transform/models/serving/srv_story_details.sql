@@ -13,9 +13,12 @@ select
     num_sources,
     num_articles,
     importance,
-    category_key,
-    category_name,
+    news_type,
+    news_type_name,
+    map_colour,
     topic_name,
+    colour_source,
+    category_name,
     event_code,
     event_description,
     root_description,
@@ -27,9 +30,11 @@ select
     location_name,
     country_iso3,
     geo_precision,
+    geo_source,
     lat,
     lon,
     first_seen,
     last_seen,
     {{ story_shard('story_id') }}  as shard
 from {{ ref('mart_map_stories') }}
+where news_type <> 'no_headline'

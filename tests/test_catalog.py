@@ -31,7 +31,7 @@ def test_glue_columns_match_the_parquet_files_ingestion_writes(settings):
     core.ingest_file(GKG, FIXTURES / "20261201210000.gkg.csv", settings)
     worldbank.load_file(FIXTURES / "worldbank_indicators.json", settings)
     ucdp.load_file(FIXTURES / "GEDEvent_v26_0_10.csv", settings)
-    headlines.load_file(FIXTURES / "headline_classes.csv", settings.lake)
+    headlines.load_file(FIXTURES / "headline_labels.csv", settings.lake)
 
     tables = catalog.bronze_tables()
     assert len(tables) == 5

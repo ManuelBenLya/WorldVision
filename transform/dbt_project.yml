@@ -19,9 +19,9 @@ vars:
   quality_lookback_days: 2
   # Map window (days back from the latest data point, not from "now").
   map_window_days: 7
-  # Who reads map headlines (ADR-0009): `model` applies the classes an LLM gave them
-  # (enrichment/headlines.py) and lists the stories still to classify; `rule` goes back to
-  # the word list of ADR-0008 and stops the classification.
+  # Who reads map headlines (ADR-0011): `model` applies the type and place an LLM gave
+  # them (enrichment/headlines.py) and lists the stories still to label; `rule` goes back
+  # to the word list of ADR-0008 and GDELT's places, and stops the labelling.
   story_classifier: model
   # Athena only: incremental runs read the bronze partitions of the last N days (UTC).
   # See macros/lake_windows.sql.
@@ -86,6 +86,12 @@ seeds:
     ref_event_categories:
       +column_types:
         event_root_code: varchar
+    ref_news_types:
+      +column_types:
+        news_type: varchar
+        news_type_name: varchar
+        colour_group: varchar
+        sort_order: integer
     ref_story_topics:
       +column_types:
         topic_key: varchar

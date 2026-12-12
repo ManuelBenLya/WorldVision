@@ -75,7 +75,7 @@ def transform_env(handlers, monkeypatch):
 
     def fake_classify(settings):
         calls["dbt"].append("classify")
-        return {"classified": 2}
+        return {"labelled": 2}
 
     monkeypatch.setattr(handlers, "classify_headlines", fake_classify)
     monkeypatch.setattr(handlers, "TransformLock", lambda settings, owner: calls["lock"])
@@ -97,13 +97,13 @@ def transform_env(handlers, monkeypatch):
 def test_hourly_transform_runs_the_map_path_then_exports(handlers, transform_env):
     result = handlers.transform({"mode": "hourly"})
 
-    # The headlines of new stories are classified between the two passes (ADR-0009).
+    # The headlines of new stories are labelled between the two passes (ADR-0011).
     assert transform_env["dbt"] == [
-        ["run", "--selector", "hourly_before_classes"],
+        ["run", "--selector", "hourly_before_labels"],
         "classify",
         ["run", "--select", "mart_map_stories+"],
     ]
-    assert result["headlines"] == {"classified": 2}
+    assert result["headlines"] == {"labelled": 2}
     assert (transform_env["maintained"], transform_env["exported"]) == (0, 1)
     assert transform_env["lock"].released
     assert result["status"] == "ok" and result["run_id"] == "r1"
