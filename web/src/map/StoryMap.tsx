@@ -5,6 +5,7 @@ import type { GeoJSONSource, PointLike } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { MapPoint, PlacedPoint } from '../data/types'
 import { hasPoint } from '../data/types'
+import type { ColourBy } from '../theme'
 import { groupColor, MAP_MODE, sequentialRamp, SPACE, storyGroup, storyTypeLabel } from '../theme'
 import { basemapStyle, spaceStyle } from './basemap'
 import type { MapView } from './filters'
@@ -26,6 +27,7 @@ interface Props {
   shown: PlacedPoint[]
   matching: MapPoint[]
   view: MapView
+  colourBy: ColourBy
   selected: string | null
   onSelect: (storyId: string) => void
 }
@@ -45,11 +47,11 @@ interface Drawn {
   coloured: boolean
 }
 
-function layout(shown: PlacedPoint[]): Drawn[] {
+function layout(shown: PlacedPoint[], colourBy: ColourBy): Drawn[] {
   const positions = spiralPositions(shown)
   const radius = radiusScale(shown)
   return shown.map((p, i) => {
-    const group = storyGroup(p)
+    const group = storyGroup(p, colourBy)
     const coloured = group !== 'other'
     return {
       id: i,
@@ -139,10 +141,10 @@ function onNearSide(map: MapLibreMap, at: Position): boolean {
  * run change (only the sources' data is replaced). Hover and click effects are DOM
  * markers animated by CSS (ripple.ts); the globe turns slowly while idle (spin.ts).
  */
-export function StoryMap({ shown, matching, view, selected, onSelect }: Props) {
+export function StoryMap({ shown, matching, view, colourBy, selected, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
-  const drawn = useMemo(() => layout(shown), [shown])
+  const drawn = useMemo(() => layout(shown, colourBy), [shown, colourBy])
   const latest = useRef({ shown, drawn, matching, view, selected, onSelect })
   useLayoutEffect(() => {
     latest.current = { shown, drawn, matching, view, selected, onSelect }
@@ -397,10 +399,10 @@ export function StoryMap({ shown, matching, view, selected, onSelect }: Props) {
     }
   }, [])
 
-  // New stories: replace the data, keep the camera.
+  // New stories or colours: replace the data, keep the camera.
   useEffect(() => {
     if (mapRef.current?.getSource(STORIES)) updaters.current?.applyStories()
-  }, [shown])
+  }, [drawn])
   useEffect(() => {
     if (mapRef.current?.getLayer(DENSITY)) updaters.current?.applyDensity()
   }, [matching])

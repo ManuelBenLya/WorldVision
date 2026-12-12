@@ -149,3 +149,24 @@ coloured stories are those found with their colour.
   after the deployment.
 - **Only one annotator,** an LLM, labelled both days, as in ADR-0009.
 - **The experiment cost $1.79 of Bedrock** (round 3, cap $3).
+
+## Amendment: two colour views (2026-12-12)
+
+With every type shown, the deployed map was about 95% grey: only 5.5% of a day's stories
+have a confirmed conflict, protest or cooperation colour. More colours at once do not fit:
+on the globe's ocean and land, no 4- or 5-colour subset of the palette passes
+`validate_palette.js --mode dark --pairs all`.
+- Next to the current three, yellow sits too close to orange (ΔE 9.8 with normal vision),
+  violet to blue, and magenta to aqua for colour-blind readers.
+- The trio yellow / violet / magenta passes on its own: worst pair ΔE 14.6 for colour-blind
+  readers, 20.1 with normal vision.
+
+The map therefore gets a "Colour by" switch with two views of three colours plus grey,
+sharing no hue:
+- **Topics**, the default: politics, economy, culture. These are among the most frequent
+  types; politics alone is a third of the labelled stories. The list is fixed, so a colour
+  follows its type and not its rank in a window.
+- **Events**: conflict, protests, cooperation, confirmed by the story's events as above.
+
+The cost is that a confirmed conflict is grey in the default view: the Events view is one
+click away and kept in the URL (`?colour=events`).

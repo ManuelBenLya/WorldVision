@@ -9,7 +9,7 @@ import {
   splitNames,
   titleCase,
 } from '../format'
-import type { Mode } from '../theme'
+import type { ColourBy, Mode } from '../theme'
 import { groupColor, storyGroup, storyTypeLabel } from '../theme'
 
 const PRECISION: Record<string, string> = {
@@ -28,6 +28,7 @@ export function StoryPanel({
   loading,
   blurImages,
   mode,
+  colourBy,
   onClose,
 }: {
   story: StoryDetails | undefined
@@ -35,6 +36,7 @@ export function StoryPanel({
   loading: boolean
   blurImages: boolean
   mode: Mode
+  colourBy: ColourBy
   onClose: () => void
 }) {
   if (!story) {
@@ -49,7 +51,7 @@ export function StoryPanel({
       </section>
     )
   }
-  const color = groupColor(storyGroup(story), mode)
+  const color = groupColor(storyGroup(story, colourBy), mode)
   const url = safeUrl(story.source_url)
   const image = safeUrl(story.image_url)
   const others = story.n_outlets - 1
@@ -181,10 +183,12 @@ export function StoryPanel({
 export function TopStories({
   shown,
   mode,
+  colourBy,
   onSelect,
 }: {
   shown: MapPoint[]
   mode: Mode
+  colourBy: ColourBy
   onSelect: (storyId: string) => void
 }) {
   return (
@@ -200,7 +204,7 @@ export function TopStories({
                 onSelect(story.story_id)
               }}
             >
-              <Swatch color={groupColor(storyGroup(story), mode)} />
+              <Swatch color={groupColor(storyGroup(story, colourBy), mode)} />
               <span>{decodeEntities(story.title)}</span>
             </button>
           </li>

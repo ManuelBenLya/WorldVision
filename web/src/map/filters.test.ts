@@ -49,6 +49,7 @@ describe('URL filters', () => {
       topN: 1500,
       includeCountryLevel: true,
       view: 'density' as const,
+      colourBy: 'events' as const,
       blurImages: true,
     }
     const params = filtersToParams(filters, new URLSearchParams('story=00006b6330883548'))
@@ -57,10 +58,13 @@ describe('URL filters', () => {
   })
 
   it('fall back to the defaults on values a reader typed by hand', () => {
-    const filters = filtersFromParams(new URLSearchParams('window=2y&top=999999&view=3d'))
+    const filters = filtersFromParams(
+      new URLSearchParams('window=2y&top=999999&view=3d&colour=rainbow'),
+    )
     expect(filters.window).toBe('24h')
     expect(filters.topN).toBe(DEFAULT_FILTERS.topN)
     expect(filters.view).toBe('stories')
+    expect(filters.colourBy).toBe('topics')
   })
 
   it('tell "no type selected" apart from the default', () => {

@@ -22,10 +22,10 @@ import {
 import type { MapFilters } from '../map/filters'
 import { StoryMap } from '../map/StoryMap'
 import { StoryPanel, Swatch, TopStories } from '../map/StoryPanel'
-import type { Group } from '../theme'
+import type { MapGroup } from '../theme'
 import {
-  GROUP_ORDER,
   groupColor,
+  MAP_GROUP_ORDER,
   MAP_MODE,
   mapGroupLabel,
   NEWS_TYPE_ORDER,
@@ -139,12 +139,14 @@ export default function MapPage() {
     )
   }
 
-  const groupCounts = new Map<Group, number>()
+  const groupCounts = new Map<MapGroup, number>()
+  let conflicts = 0
   for (const p of shown) {
-    const group = storyGroup(p)
+    const group = storyGroup(p, filters.colourBy)
     groupCounts.set(group, (groupCounts.get(group) ?? 0) + 1)
+    if (p.map_colour === 'conflict') conflicts += 1
   }
-  const conflictShare = shown.length ? (groupCounts.get('conflict') ?? 0) / shown.length : 0
+  const conflictShare = shown.length ? conflicts / shown.length : 0
   const windowLabel = WINDOWS.find((w) => w.key === filters.window)?.label ?? ''
   const story = selected ? details.data?.find((s) => s.story_id === selected) : undefined
 
@@ -181,17 +183,20 @@ export default function MapPage() {
               shown={placed}
               matching={matching}
               view={filters.view}
+              colourBy={filters.colourBy}
               selected={selected}
               onSelect={select}
             />
             {filters.view === 'stories' && (
               <ul className="legend map-legend" aria-label="Legend">
-                {GROUP_ORDER.filter((g) => groupCounts.get(g)).map((group) => (
-                  <li key={group}>
-                    <Swatch color={groupColor(group, MAP_MODE)} />
-                    {mapGroupLabel(group)} ({fmtInt(groupCounts.get(group))})
-                  </li>
-                ))}
+                {MAP_GROUP_ORDER[filters.colourBy]
+                  .filter((g) => groupCounts.get(g))
+                  .map((group) => (
+                    <li key={group}>
+                      <Swatch color={groupColor(group, MAP_MODE)} />
+                      {mapGroupLabel(group)} ({fmtInt(groupCounts.get(group))})
+                    </li>
+                  ))}
                 {shown.length > placed.length && (
                   <li>Global, listed only ({fmtInt(shown.length - placed.length)})</li>
                 )}
@@ -218,12 +223,13 @@ export default function MapPage() {
               loading={details.isLoading || events.isLoading}
               blurImages={filters.blurImages}
               mode={mode}
+              colourBy={filters.colourBy}
               onClose={() => {
                 select(null)
               }}
             />
           ) : (
-            <TopStories shown={shown} mode={mode} onSelect={select} />
+            <TopStories shown={shown} mode={mode} colourBy={filters.colourBy} onSelect={select} />
           )}
         </aside>
       </div>
@@ -364,6 +370,25 @@ function FilterBar({
           ))}
         </select>
       </label>
+      <fieldset className="segmented" aria-label="Colour by">
+        {(['topics', 'events'] as const).map((colourBy) => (
+          <button
+            key={colourBy}
+            type="button"
+            aria-pressed={filters.colourBy === colourBy}
+            title={
+              colourBy === 'topics'
+                ? 'Colour politics, economy and culture'
+                : 'Colour conflict, protests and cooperation confirmed by their events'
+            }
+            onClick={() => {
+              update({ colourBy })
+            }}
+          >
+            {colourBy === 'topics' ? 'Topics' : 'Events'}
+          </button>
+        ))}
+      </fieldset>
       <fieldset className="segmented" aria-label="View">
         {(['stories', 'density'] as const).map((view) => (
           <button

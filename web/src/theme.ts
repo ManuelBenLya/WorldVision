@@ -1,7 +1,10 @@
 /**
  * Colours of the reference palette (dataviz skill), validated with validate_palette.js
- * --pairs all: a map compares every colour against every other, so there are 3 categorical
- * colours (conflict, protests, cooperation) plus grey. Do not add a 4th hue.
+ * --pairs all: a map compares every colour against every other, so it shows 3 categorical
+ * colours at a time plus grey (no 4-colour subset of the palette passes on the globe). The
+ * news map has two views of 3 colours that share no hue, so a colour always names the same
+ * type: events (conflict, protests, cooperation) and topics (politics, economy, culture).
+ * Do not add a 4th hue to either.
  */
 
 export type Mode = 'light' | 'dark'
@@ -38,9 +41,39 @@ export const NEWS_TYPE_ORDER = [
   'unclassified',
 ]
 
-/** A story's colour: its type when its events confirm it (`map_colour`), else grey. */
-export function storyGroup(story: { map_colour: Exclude<Group, 'other'> | null }): Group {
-  return story.map_colour ?? 'other'
+/**
+ * The news map's second view colours the most frequent grey types (a third of the labelled
+ * stories are politics). The list is fixed, not ranked per window: a colour follows its type.
+ */
+export type TopicGroup = 'politics' | 'economy' | 'culture'
+export type MapGroup = Group | TopicGroup
+export type ColourBy = 'topics' | 'events'
+
+export const TOPIC_GROUPS: Record<TopicGroup, { label: string; light: string; dark: string }> = {
+  politics: { label: 'Politics', light: '#f2a600', dark: '#d28e05' },
+  economy: { label: 'Economy', light: '#6a4ce2', dark: '#9887ef' },
+  culture: { label: 'Culture and entertainment', light: '#ee7fac', dark: '#e24d8b' },
+}
+
+export const MAP_GROUP_ORDER: Record<ColourBy, MapGroup[]> = {
+  topics: ['politics', 'economy', 'culture', 'other'],
+  events: ['conflict', 'protest', 'cooperation', 'other'],
+}
+
+function isTopic(type: string): type is TopicGroup {
+  return Object.hasOwn(TOPIC_GROUPS, type)
+}
+
+/**
+ * A story's colour in a view. Events: its type when its events confirm it (`map_colour`).
+ * Topics: its type when it is one of the three. Anything else is grey.
+ */
+export function storyGroup(
+  story: { news_type: string; map_colour: Exclude<Group, 'other'> | null },
+  by: ColourBy,
+): MapGroup {
+  if (by === 'events') return story.map_colour ?? 'other'
+  return isTopic(story.news_type) ? story.news_type : 'other'
 }
 
 /** The type's name, flagged when the LLM read a coloured type its events do not confirm. */
@@ -57,12 +90,13 @@ export function storyTypeLabel(story: {
 
 /** On the map the grey stories are the other news types, not the statements of the event
  *  charts. */
-export function mapGroupLabel(group: Group): string {
-  return group === 'other' ? 'Other news types' : GROUPS[group].label
+export function mapGroupLabel(group: MapGroup): string {
+  if (group === 'other') return 'Other news types'
+  return isTopic(group) ? TOPIC_GROUPS[group].label : GROUPS[group].label
 }
 
-export function groupColor(group: Group, mode: Mode): string {
-  return GROUPS[group][mode]
+export function groupColor(group: MapGroup, mode: Mode): string {
+  return isTopic(group) ? TOPIC_GROUPS[group][mode] : GROUPS[group][mode]
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { GeoPrecision, MapPoint, PlacedPoint } from '../data/types'
 import { hasPoint } from '../data/types'
+import type { ColourBy } from '../theme'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -26,6 +27,8 @@ export interface MapFilters {
   topN: number
   includeCountryLevel: boolean
   view: MapView
+  /** Which three news types colour the map (theme.ts); the rest are grey. */
+  colourBy: ColourBy
   blurImages: boolean
 }
 
@@ -37,6 +40,7 @@ export const DEFAULT_FILTERS: MapFilters = {
   topN: TOP_N.default,
   includeCountryLevel: false,
   view: 'stories',
+  colourBy: 'topics',
   blurImages: false,
 }
 
@@ -56,6 +60,7 @@ export function filtersFromParams(params: URLSearchParams): MapFilters {
     topN: Number.isInteger(topN) && topN >= TOP_N.min && topN <= TOP_N.max ? topN : TOP_N.default,
     includeCountryLevel: params.get('countryLevel') === '1',
     view: params.get('view') === 'density' ? 'density' : 'stories',
+    colourBy: params.get('colour') === 'events' ? 'events' : 'topics',
     blurImages: params.get('blur') === '1',
   }
 }
@@ -74,6 +79,7 @@ export function filtersToParams(filters: MapFilters, params: URLSearchParams): U
   set('top', filters.topN === TOP_N.default ? null : String(filters.topN))
   set('countryLevel', filters.includeCountryLevel ? '1' : null)
   set('view', filters.view === 'density' ? 'density' : null)
+  set('colour', filters.colourBy === 'events' ? 'events' : null)
   set('blur', filters.blurImages ? '1' : null)
   return next
 }

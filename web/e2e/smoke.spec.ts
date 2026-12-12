@@ -33,6 +33,20 @@ test('the map opens a story from the top stories list', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+// The fixture labels one story politics (Topics, the default view) and one conflict.
+test('the legend follows the colour view', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto('/')
+  const legend = page.getByRole('list', { name: 'Legend' })
+  await expect(legend).toContainText('Politics')
+
+  await page.getByRole('button', { name: 'Events' }).click()
+  await expect(page).toHaveURL(/colour=events/)
+  await expect(legend).not.toContainText('Politics')
+  await expect(legend).toContainText('Other news types')
+  expect(errors).toEqual([])
+})
+
 test('map filters live in the URL and survive a reload', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto('/')
