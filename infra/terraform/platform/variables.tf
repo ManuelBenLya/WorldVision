@@ -34,7 +34,7 @@ variable "bedrock_budget_usd" {
 variable "monthly_budget_usd" {
   description = "Monthly spend (before credits) that triggers the budget alerts."
   type        = number
-  default     = 5
+  default     = 12
 }
 
 variable "athena_bytes_scanned_cutoff_gb" {
