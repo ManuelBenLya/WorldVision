@@ -3,8 +3,9 @@ import { Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl } from 'mapl
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { GeoJSONSource, PointLike } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import type { MapPoint } from '../data/types'
-import { categoryGroup, groupColor, MAP_MODE, sequentialRamp, SPACE } from '../theme'
+import type { MapPoint, PlacedPoint } from '../data/types'
+import { hasPoint } from '../data/types'
+import { groupColor, MAP_MODE, sequentialRamp, SPACE, storyGroup, storyTypeLabel } from '../theme'
 import { basemapStyle, spaceStyle } from './basemap'
 import type { MapView } from './filters'
 import { radiusScale, spiralPositions } from './filters'
@@ -21,7 +22,8 @@ const DENSITY = 'density'
 const HIT_SLOP = 5
 
 interface Props {
-  shown: MapPoint[]
+  /** The stories to draw: only those with a point. */
+  shown: PlacedPoint[]
   matching: MapPoint[]
   view: MapView
   selected: string | null
@@ -31,35 +33,49 @@ interface Props {
 type Collection = GeoJSON.FeatureCollection<GeoJSON.Point>
 type Position = [number, number]
 
-/** Where and how each story is drawn: its spiral position, colour and radius. */
+/** Grey news types are drawn smaller and under the coloured ones, which stay in front. */
+const GREY_SCALE = 0.7
+
+/** Where and how each story is drawn: its spiral position, colour, radius and layer. */
 interface Drawn {
   id: number
   at: Position
   color: string
   radius: number
+  coloured: boolean
 }
 
-function layout(shown: MapPoint[]): Drawn[] {
+function layout(shown: PlacedPoint[]): Drawn[] {
   const positions = spiralPositions(shown)
   const radius = radiusScale(shown)
-  return shown.map((p, i) => ({
-    id: i,
-    at: positions[i] ?? [p.lon, p.lat],
-    color: groupColor(categoryGroup(p.category_key), MAP_MODE),
-    radius: radius(p.importance),
-  }))
+  return shown.map((p, i) => {
+    const group = storyGroup(p)
+    const coloured = group !== 'other'
+    return {
+      id: i,
+      at: positions[i] ?? [p.lon, p.lat],
+      color: groupColor(group, MAP_MODE),
+      radius: radius(p.importance) * (coloured ? 1 : GREY_SCALE),
+      coloured,
+    }
+  })
 }
 
-function storyFeatures(shown: MapPoint[], drawn: Drawn[]): Collection {
+function storyFeatures(shown: PlacedPoint[], drawn: Drawn[]): Collection {
   return {
     type: 'FeatureCollection',
     features: shown.map((p, i) => {
-      const d = drawn[i] ?? { at: [p.lon, p.lat], color: SPACE.ink, radius: 4 }
+      const d = drawn[i] ?? { at: [p.lon, p.lat], color: SPACE.ink, radius: 4, coloured: false }
       return {
         type: 'Feature',
         id: i,
         geometry: { type: 'Point', coordinates: d.at },
-        properties: { story_id: p.story_id, color: d.color, radius: d.radius },
+        properties: {
+          story_id: p.story_id,
+          color: d.color,
+          radius: d.radius,
+          layer: d.coloured ? 1 : 0,
+        },
       }
     }),
   }
@@ -68,7 +84,7 @@ function storyFeatures(shown: MapPoint[], drawn: Drawn[]): Collection {
 function densityFeatures(matching: MapPoint[]): Collection {
   return {
     type: 'FeatureCollection',
-    features: matching.map((p) => ({
+    features: matching.filter(hasPoint).map((p) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
       properties: { weight: p.importance },
@@ -84,7 +100,7 @@ function tooltip(story: MapPoint): HTMLElement {
     ['strong', story.title],
     [
       'div',
-      [story.category_name, story.topic_name, story.location_name].filter(Boolean).join(' · '),
+      [storyTypeLabel(story), story.topic_name, story.location_name].filter(Boolean).join(' · '),
     ],
     ['div', story.source_name],
   ]
@@ -202,11 +218,12 @@ export function StoryMap({ shown, matching, view, selected, onSelect }: Props) {
         id: GLOW,
         type: 'circle',
         source: STORIES,
+        layout: { 'circle-sort-key': ['get', 'layer'] },
         paint: {
           'circle-color': ['get', 'color'],
           'circle-radius': ['*', ['get', 'radius'], 2.6],
           'circle-blur': 1,
-          'circle-opacity': 0.32,
+          'circle-opacity': ['case', ['==', ['get', 'layer'], 1], 0.32, 0.12],
           'circle-pitch-alignment': 'map',
         },
       })
@@ -214,6 +231,7 @@ export function StoryMap({ shown, matching, view, selected, onSelect }: Props) {
         id: STORIES,
         type: 'circle',
         source: STORIES,
+        layout: { 'circle-sort-key': ['get', 'layer'] },
         paint: {
           'circle-color': ['get', 'color'],
           'circle-opacity': 0.95,

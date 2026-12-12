@@ -8,16 +8,31 @@ export interface MapPoint {
   source_name: string | null
   n_outlets: number
   importance: number
-  category_key: string | null
-  category_name: string | null
-  /** The topic its headline names (e.g. Air and missile strikes); null for other news (ADR-0008). */
+  /** What the story is about (ref_news_types, ADR-0011); three types colour the map. */
+  news_type: string
+  news_type_name: string
+  /** The point's colour: the coloured type when an event between political actors confirms
+   *  it, else null (grey). */
+  map_colour: 'conflict' | 'protest' | 'cooperation' | null
+  /** The topic its headline names (e.g. Air and missile strikes), when it agrees with the type. */
   topic_name: string | null
   location_name: string | null
   country_iso3: string | null
   geo_precision: GeoPrecision | null
-  lat: number
-  lon: number
+  /** Where the point comes from: an event in the country the LLM named, that country's
+   *  point, GDELT's primary event, or nowhere for a global story (ADR-0011). */
+  geo_source: 'event' | 'country' | 'gdelt' | 'global'
+  /** Null for a global story (world markets, the climate): it is listed, not drawn. */
+  lat: number | null
+  lon: number | null
   last_seen: number
+}
+
+/** A story with a point on the globe. */
+export type PlacedPoint = MapPoint & { lat: number; lon: number }
+
+export function hasPoint(p: MapPoint): p is PlacedPoint {
+  return p.lat !== null && p.lon !== null
 }
 
 export interface StoryDetails extends Omit<MapPoint, 'last_seen'> {
@@ -25,6 +40,10 @@ export interface StoryDetails extends Omit<MapPoint, 'last_seen'> {
   source_url: string
   num_sources: number
   num_articles: number
+  /** Who read the headline: the LLM, or the word list for a story not labelled yet. */
+  colour_source: 'model' | 'rule'
+  /** The CAMEO category of the story's primary event. */
+  category_name: string | null
   event_code: string | null
   event_description: string | null
   root_description: string | null
@@ -104,6 +123,6 @@ export interface CountryTopStory {
   title: string
   source_name: string | null
   source_url: string
-  category_key: string | null
+  news_type: string
   importance: number
 }

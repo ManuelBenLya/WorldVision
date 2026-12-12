@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { MapPoint } from '../data/types'
+import type { MapPoint, PlacedPoint } from '../data/types'
 import {
   daysInWindow,
   DEFAULT_FILTERS,
-  effectiveCategories,
+  effectiveTypes,
   filterStories,
   filtersFromParams,
   filtersToParams,
@@ -15,24 +15,26 @@ import {
 const HOUR = 3_600_000
 const anchor = Date.UTC(2026, 11, 4, 13, 15)
 
-function point(overrides: Partial<MapPoint>): MapPoint {
+function point(overrides: Partial<MapPoint>): PlacedPoint {
   return {
+    lat: 48.85,
+    lon: 2.35,
     story_id: '0000000000000000',
     title: 'A headline',
     source_name: 'example.com',
     n_outlets: 1,
     importance: 1,
-    category_key: 'protest',
-    category_name: 'Protest',
+    news_type: 'protest',
+    news_type_name: 'Protests',
+    map_colour: 'protest',
     topic_name: 'Protests and rallies',
     location_name: 'Paris, France',
     country_iso3: 'FRA',
     geo_precision: 'city',
-    lat: 48.85,
-    lon: 2.35,
+    geo_source: 'event',
     last_seen: anchor,
     ...overrides,
-  }
+  } as PlacedPoint
 }
 
 describe('URL filters', () => {
@@ -41,7 +43,7 @@ describe('URL filters', () => {
     const filters = {
       ...DEFAULT_FILTERS,
       window: '7d' as const,
-      categories: ['protest', 'armed_violence'],
+      types: ['protest', 'economy'],
       countries: ['FRA', 'ESP'],
       query: 'strike',
       topN: 1500,
@@ -61,21 +63,18 @@ describe('URL filters', () => {
     expect(filters.view).toBe('stories')
   })
 
-  it('tell "no category selected" apart from the default', () => {
-    expect(filtersFromParams(new URLSearchParams('cat=')).categories).toEqual([])
-    expect(filtersFromParams(new URLSearchParams()).categories).toBeNull()
+  it('tell "no type selected" apart from the default', () => {
+    expect(filtersFromParams(new URLSearchParams('type=')).types).toEqual([])
+    expect(filtersFromParams(new URLSearchParams()).types).toBeNull()
   })
 })
 
-describe('effectiveCategories', () => {
-  it('hides other news by default only', () => {
-    const available = ['protest', 'other_news', 'armed_violence']
-    expect([...effectiveCategories(DEFAULT_FILTERS, available)]).toEqual([
-      'protest',
-      'armed_violence',
-    ])
-    const chosen = { ...DEFAULT_FILTERS, categories: ['other_news'] }
-    expect([...effectiveCategories(chosen, available)]).toEqual(['other_news'])
+describe('effectiveTypes', () => {
+  it('shows every news type by default', () => {
+    const available = ['protest', 'sport', 'economy']
+    expect([...effectiveTypes(DEFAULT_FILTERS, available)]).toEqual(available)
+    const chosen = { ...DEFAULT_FILTERS, types: ['sport'] }
+    expect([...effectiveTypes(chosen, available)]).toEqual(['sport'])
   })
 })
 
@@ -92,18 +91,35 @@ describe('filterStories', () => {
     point({ story_id: 'b', importance: 5 }),
     point({ story_id: 'a', importance: 5 }),
     point({ story_id: 'old', importance: 9, last_seen: anchor - 2 * 24 * HOUR }),
-    point({ story_id: 'country', importance: 8, geo_precision: 'country' }),
+    point({ story_id: 'country', importance: 8, geo_precision: 'country', geo_source: 'gdelt' }),
+    point({ story_id: 'named', importance: 4, geo_precision: 'country', geo_source: 'country' }),
     point({ story_id: 'spain', importance: 7, country_iso3: 'ESP', title: 'Strike in Madrid' }),
-    point({ story_id: 'other', importance: 6, category_key: 'statements' }),
+    point({ story_id: 'other', importance: 6, news_type: 'sport' }),
+    point({
+      story_id: 'world',
+      importance: 3,
+      geo_source: 'global',
+      geo_precision: null,
+      lat: null,
+      lon: null,
+      country_iso3: null,
+    }),
   ]
   const categories = new Set(['protest'])
 
   const ids = (stories: MapPoint[]) => stories.map((p) => p.story_id)
 
-  it('keeps the window, drops country-level stories and sorts by importance', () => {
+  it("keeps the window, drops GDELT's country-level stories and sorts by importance", () => {
     const { matching, shown } = filterStories(points, DEFAULT_FILTERS, categories, anchor)
-    expect(ids(matching).sort()).toEqual(['a', 'b', 'spain'])
-    expect(ids(shown)).toEqual(['spain', 'a', 'b'])
+    // 'named' is country-level too, but the LLM read its country in the headline.
+    expect(ids(matching).sort()).toEqual(['a', 'b', 'named', 'spain', 'world'])
+    expect(ids(shown)).toEqual(['spain', 'a', 'b', 'named', 'world'])
+  })
+
+  it('lists global stories but leaves them off the globe', () => {
+    const { shown, placed } = filterStories(points, DEFAULT_FILTERS, categories, anchor)
+    expect(ids(shown)).toContain('world')
+    expect(ids(placed)).toEqual(['spain', 'a', 'b', 'named'])
   })
 
   it('filters by country and headline, and caps what the map shows', () => {
@@ -112,6 +128,7 @@ describe('filterStories', () => {
       'country',
       'a',
       'b',
+      'named',
     ])
     const byQuery = { ...DEFAULT_FILTERS, query: '  STRIKE ' }
     expect(ids(filterStories(points, byQuery, categories, anchor).matching)).toEqual(['spain'])

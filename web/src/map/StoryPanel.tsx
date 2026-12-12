@@ -10,7 +10,7 @@ import {
   titleCase,
 } from '../format'
 import type { Mode } from '../theme'
-import { categoryGroup, groupColor } from '../theme'
+import { groupColor, storyGroup, storyTypeLabel } from '../theme'
 
 const PRECISION: Record<string, string> = {
   city: 'city',
@@ -49,7 +49,7 @@ export function StoryPanel({
       </section>
     )
   }
-  const color = groupColor(categoryGroup(story.category_key), mode)
+  const color = groupColor(storyGroup(story), mode)
   const url = safeUrl(story.source_url)
   const image = safeUrl(story.image_url)
   const others = story.n_outlets - 1
@@ -85,9 +85,8 @@ export function StoryPanel({
       </h2>
       <p className="story-meta">
         <Swatch color={color} />
-        {[story.category_name ?? 'Uncategorized', story.topic_name]
-          .filter(Boolean)
-          .join(' · ')} · <strong>{story.source_name}</strong>
+        {[storyTypeLabel(story), story.topic_name].filter(Boolean).join(' · ')} ·{' '}
+        <strong>{story.source_name}</strong>
         {others > 0 && ` and ${fmtInt(others)} more outlets`}
       </p>
       <dl className="story-metrics">
@@ -118,7 +117,9 @@ export function StoryPanel({
         )}
         <dt>Where</dt>
         <dd>
-          {story.location_name ?? '—'} · precision: {PRECISION[story.geo_precision ?? ''] ?? '—'}
+          {story.geo_source === 'global'
+            ? 'Global: it happens nowhere in particular'
+            : `${story.location_name ?? '—'} · precision: ${PRECISION[story.geo_precision ?? ''] ?? '—'}`}
         </dd>
         <dt>First seen</dt>
         <dd>{fmtShortDateTime(story.first_seen)} UTC</dd>
@@ -199,7 +200,7 @@ export function TopStories({
                 onSelect(story.story_id)
               }}
             >
-              <Swatch color={groupColor(categoryGroup(story.category_key), mode)} />
+              <Swatch color={groupColor(storyGroup(story), mode)} />
               <span>{decodeEntities(story.title)}</span>
             </button>
           </li>

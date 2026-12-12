@@ -1,5 +1,5 @@
-import type { GeoPrecision, MapPoint } from '../data/types'
-import { NOISY_CATEGORIES } from '../theme'
+import type { GeoPrecision, MapPoint, PlacedPoint } from '../data/types'
+import { hasPoint } from '../data/types'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -19,8 +19,8 @@ export const TOP_N = { min: 100, max: 5000, step: 50, default: 750 }
 
 export interface MapFilters {
   window: WindowKey
-  /** Selected category keys; null means the default (every category but the noisy ones). */
-  categories: string[] | null
+  /** Selected news types; null means the default (every type). */
+  types: string[] | null
   countries: string[]
   query: string
   topN: number
@@ -31,7 +31,7 @@ export interface MapFilters {
 
 export const DEFAULT_FILTERS: MapFilters = {
   window: '24h',
-  categories: null,
+  types: null,
   countries: [],
   query: '',
   topN: TOP_N.default,
@@ -50,7 +50,7 @@ export function filtersFromParams(params: URLSearchParams): MapFilters {
   const topN = Number(params.get('top'))
   return {
     window,
-    categories: params.has('cat') ? list(params.get('cat')) : null,
+    types: params.has('type') ? list(params.get('type')) : null,
     countries: list(params.get('country')),
     query: params.get('q') ?? '',
     topN: Number.isInteger(topN) && topN >= TOP_N.min && topN <= TOP_N.max ? topN : TOP_N.default,
@@ -68,7 +68,7 @@ export function filtersToParams(filters: MapFilters, params: URLSearchParams): U
     else next.set(key, value)
   }
   set('window', filters.window === DEFAULT_FILTERS.window ? null : filters.window)
-  set('cat', filters.categories === null ? null : filters.categories.join(','))
+  set('type', filters.types === null ? null : filters.types.join(','))
   set('country', filters.countries.length ? filters.countries.join(',') : null)
   set('q', filters.query.trim() ? filters.query : null)
   set('top', filters.topN === TOP_N.default ? null : String(filters.topN))
@@ -91,21 +91,23 @@ export function daysInWindow(anchor: number, ms: number): Set<string> {
   return days
 }
 
-export function effectiveCategories(filters: MapFilters, available: string[]): Set<string> {
-  return new Set(filters.categories ?? available.filter((key) => !NOISY_CATEGORIES.includes(key)))
+export function effectiveTypes(filters: MapFilters, available: string[]): Set<string> {
+  return new Set(filters.types ?? available)
 }
 
 export interface Filtered {
   /** Every story passing the filters, in no particular order. */
   matching: MapPoint[]
-  /** The top `topN` of them: what the map draws. */
+  /** The top `topN` of them: what the lists show. */
   shown: MapPoint[]
+  /** Those of `shown` with a point: what the globe draws (global stories have none). */
+  placed: PlacedPoint[]
 }
 
 export function filterStories(
   points: MapPoint[],
   filters: MapFilters,
-  categories: Set<string>,
+  types: Set<string>,
   anchor: number,
 ): Filtered {
   const start = anchor - windowMs(filters.window)
@@ -114,13 +116,15 @@ export function filterStories(
   const matching = points.filter(
     (p) =>
       p.last_seen >= start &&
-      p.category_key !== null &&
-      categories.has(p.category_key) &&
+      types.has(p.news_type) &&
       (countries.size === 0 || (p.country_iso3 !== null && countries.has(p.country_iso3))) &&
       (query === '' || p.title.toLowerCase().includes(query)) &&
-      (filters.includeCountryLevel || p.geo_precision !== 'country'),
+      // GDELT's country-level places are vague guesses, hidden by default; a country the
+      // LLM read in the headline is not.
+      (filters.includeCountryLevel || p.geo_precision !== 'country' || p.geo_source === 'country'),
   )
-  return { matching, shown: topStories(matching, filters.topN) }
+  const shown = topStories(matching, filters.topN)
+  return { matching, shown, placed: shown.filter(hasPoint) }
 }
 
 function byImportance(a: MapPoint, b: MapPoint): number {
@@ -155,7 +159,7 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
  * important at the centre, so every one stays clickable. `shown` must be sorted by
  * importance (filterStories does).
  */
-export function spiralPositions(shown: MapPoint[]): [number, number][] {
+export function spiralPositions(shown: PlacedPoint[]): [number, number][] {
   const rankAt = new Map<string, number>()
   return shown.map((p) => {
     const key = `${p.lat},${p.lon}`
@@ -168,7 +172,8 @@ export function spiralPositions(shown: MapPoint[]): [number, number][] {
   })
 }
 
-/** Marker radius in pixels: 3 to 11 by importance within what is shown. */
+/** Marker radius in pixels: 3 to 11 by importance within what is shown (StoryMap draws the
+ *  grey types smaller). */
 export function radiusScale(shown: MapPoint[]): (importance: number) => number {
   let min = Infinity
   let max = -Infinity

@@ -11,7 +11,7 @@ import type { Country, MapPoint, StoryDetails, StoryEvent } from '../data/types'
 import { decodeEntities, fmtDecimal, fmtInt, fmtPercent, fmtShortDateTime } from '../format'
 import {
   daysInWindow,
-  effectiveCategories,
+  effectiveTypes,
   filterStories,
   filtersFromParams,
   filtersToParams,
@@ -23,7 +23,15 @@ import type { MapFilters } from '../map/filters'
 import { StoryMap } from '../map/StoryMap'
 import { StoryPanel, Swatch, TopStories } from '../map/StoryPanel'
 import type { Group } from '../theme'
-import { categoryGroup, GROUP_ORDER, groupColor, MAP_MODE, mapGroupLabel } from '../theme'
+import {
+  GROUP_ORDER,
+  groupColor,
+  MAP_MODE,
+  mapGroupLabel,
+  NEWS_TYPE_ORDER,
+  storyGroup,
+  storyTypeLabel,
+} from '../theme'
 
 const TABLE_LIMIT = 300
 
@@ -82,19 +90,20 @@ export default function MapPage() {
     )
   }
 
-  // The categories and countries present, in one pass over the window's stories.
-  const { categoryOptions, countryOptions } = useMemo(() => {
+  // The news types and countries present, in one pass over the window's stories.
+  const { typeOptions, countryOptions } = useMemo(() => {
     const names = new Map<string, string>()
     const present = new Set<string | null>()
     for (const p of points.data ?? []) {
-      if (p.category_key && !names.has(p.category_key)) {
-        names.set(p.category_key, p.category_name ?? p.category_key)
-      }
+      if (!names.has(p.news_type)) names.set(p.news_type, p.news_type_name)
       present.add(p.country_iso3)
     }
-    const rank = (key: string) => GROUP_ORDER.indexOf(categoryGroup(key))
+    const rank = (key: string) => {
+      const i = NEWS_TYPE_ORDER.indexOf(key)
+      return i === -1 ? NEWS_TYPE_ORDER.length : i
+    }
     return {
-      categoryOptions: [...names]
+      typeOptions: [...names]
         .sort(([a, an], [b, bn]) => rank(a) - rank(b) || an.localeCompare(bn))
         .map(([value, label]) => ({ value, label })),
       countryOptions: (countries.data ?? [])
@@ -104,20 +113,20 @@ export default function MapPage() {
     }
   }, [points.data, countries.data])
 
-  const categories = useMemo(
+  const types = useMemo(
     () =>
-      effectiveCategories(
+      effectiveTypes(
         filters,
-        categoryOptions.map((o) => o.value),
+        typeOptions.map((o) => o.value),
       ),
-    [filters, categoryOptions],
+    [filters, typeOptions],
   )
-  const { matching, shown } = useMemo(
+  const { matching, shown, placed } = useMemo(
     () =>
       points.data && anchor !== null
-        ? filterStories(points.data, filters, categories, anchor)
-        : { matching: [], shown: [] },
-    [points.data, filters, categories, anchor],
+        ? filterStories(points.data, filters, types, anchor)
+        : { matching: [], shown: [], placed: [] },
+    [points.data, filters, types, anchor],
   )
 
   const error = manifest.error ?? points.error
@@ -132,7 +141,7 @@ export default function MapPage() {
 
   const groupCounts = new Map<Group, number>()
   for (const p of shown) {
-    const group = categoryGroup(p.category_key)
+    const group = storyGroup(p)
     groupCounts.set(group, (groupCounts.get(group) ?? 0) + 1)
   }
   const conflictShare = shown.length ? (groupCounts.get('conflict') ?? 0) / shown.length : 0
@@ -145,8 +154,8 @@ export default function MapPage() {
       <FilterBar
         filters={filters}
         update={update}
-        categoryOptions={categoryOptions}
-        selectedCategories={[...categories]}
+        typeOptions={typeOptions}
+        selectedTypes={[...types]}
         countryOptions={countryOptions}
       />
       <div className="kpis">
@@ -155,7 +164,10 @@ export default function MapPage() {
           value={fmtInt(shown.length)}
           note={`of ${fmtInt(matching.length)} filtered`}
         />
-        <Kpi label="Countries" value={fmtInt(new Set(shown.map((p) => p.country_iso3)).size)} />
+        <Kpi
+          label="Countries"
+          value={fmtInt(new Set(shown.map((p) => p.country_iso3).filter(Boolean)).size)}
+        />
         <Kpi
           label="Distinct outlets"
           value={fmtInt(new Set(shown.map((p) => p.source_name)).size)}
@@ -166,7 +178,7 @@ export default function MapPage() {
         <div className="map-column">
           <div className="map-frame">
             <StoryMap
-              shown={shown}
+              shown={placed}
               matching={matching}
               view={filters.view}
               selected={selected}
@@ -180,6 +192,9 @@ export default function MapPage() {
                     {mapGroupLabel(group)} ({fmtInt(groupCounts.get(group))})
                   </li>
                 ))}
+                {shown.length > placed.length && (
+                  <li>Global, listed only ({fmtInt(shown.length - placed.length)})</li>
+                )}
               </ul>
             )}
           </div>
@@ -191,7 +206,7 @@ export default function MapPage() {
           </p>
           {shown.length === 0 && (
             <p className="notice notice-info">
-              No story matches the filters. Widen the time window or the categories.
+              No story matches the filters. Widen the time window or the news types.
             </p>
           )}
         </div>
@@ -219,7 +234,7 @@ export default function MapPage() {
             <thead>
               <tr>
                 <th>Headline</th>
-                <th>Category</th>
+                <th>Type</th>
                 <th>Topic</th>
                 <th>Location</th>
                 <th>Outlet</th>
@@ -241,9 +256,9 @@ export default function MapPage() {
                       {decodeEntities(p.title)}
                     </button>
                   </td>
-                  <td>{p.category_name}</td>
+                  <td>{storyTypeLabel(p)}</td>
                   <td>{p.topic_name}</td>
-                  <td>{p.location_name}</td>
+                  <td>{p.geo_source === 'global' ? 'Global' : p.location_name}</td>
                   <td>{p.source_name}</td>
                   <td className="num">{fmtInt(p.n_outlets)}</td>
                   <td className="num">{fmtDecimal(p.importance)}</td>
@@ -263,14 +278,14 @@ export default function MapPage() {
 function FilterBar({
   filters,
   update,
-  categoryOptions,
-  selectedCategories,
+  typeOptions,
+  selectedTypes,
   countryOptions,
 }: {
   filters: MapFilters
   update: (change: Partial<MapFilters>) => void
-  categoryOptions: { value: string; label: string }[]
-  selectedCategories: string[]
+  typeOptions: { value: string; label: string }[]
+  selectedTypes: string[]
   countryOptions: { value: string; label: string }[]
 }) {
   // Typing updates the URL a moment after the last key, not on every key.
@@ -307,11 +322,11 @@ function FilterBar({
         ))}
       </fieldset>
       <MultiSelect
-        label="Categories"
-        options={categoryOptions}
-        selected={selectedCategories}
-        onChange={(categories) => {
-          update({ categories })
+        label="News types"
+        options={typeOptions}
+        selected={selectedTypes}
+        onChange={(types) => {
+          update({ types })
         }}
         placeholder="None"
       />

@@ -16,31 +16,49 @@ export const GROUPS: Record<Group, { label: string; light: string; dark: string 
 
 export const GROUP_ORDER: Group[] = ['conflict', 'protest', 'cooperation', 'other']
 
-export const CATEGORY_GROUP: Record<string, Group> = {
-  armed_violence: 'conflict',
-  coercion: 'conflict',
-  threats: 'conflict',
-  protest: 'protest',
-  diplomacy: 'cooperation',
-  material_cooperation: 'cooperation',
-  concessions: 'cooperation',
-  statements: 'other',
-  verbal_tension: 'other',
-  // Map stories whose headline and actors back none of their events (ADR-0008).
-  other_news: 'other',
+/**
+ * Map stories have a news type (ref_news_types, ADR-0011): three colour the map, the
+ * others are grey and named. The order is the seed's.
+ */
+export const NEWS_TYPE_ORDER = [
+  'conflict',
+  'protest',
+  'cooperation',
+  'politics',
+  'economy',
+  'crime_justice',
+  'disasters',
+  'health',
+  'science_tech',
+  'environment',
+  'sport',
+  'culture',
+  'society',
+  'other',
+  'unclassified',
+]
+
+/** A story's colour: its type when its events confirm it (`map_colour`), else grey. */
+export function storyGroup(story: { map_colour: Exclude<Group, 'other'> | null }): Group {
+  return story.map_colour ?? 'other'
 }
 
-/** Hidden from the map by default: stories whose headline and actors back none of their
- *  events (company news, weather, crime, statements). */
-export const NOISY_CATEGORIES = ['other_news']
+/** The type's name, flagged when the LLM read a coloured type its events do not confirm. */
+export function storyTypeLabel(story: {
+  news_type: string
+  news_type_name: string
+  map_colour: string | null
+}): string {
+  const coloured = ['conflict', 'protest', 'cooperation'].includes(story.news_type)
+  return coloured && story.map_colour === null
+    ? `${story.news_type_name} (unconfirmed)`
+    : story.news_type_name
+}
 
-/** On the map the grey stories are other news, not the statements of the event charts. */
+/** On the map the grey stories are the other news types, not the statements of the event
+ *  charts. */
 export function mapGroupLabel(group: Group): string {
-  return group === 'other' ? 'Other news' : GROUPS[group].label
-}
-
-export function categoryGroup(categoryKey: string | null): Group {
-  return (categoryKey && CATEGORY_GROUP[categoryKey]) || 'other'
+  return group === 'other' ? 'Other news types' : GROUPS[group].label
 }
 
 export function groupColor(group: Group, mode: Mode): string {
