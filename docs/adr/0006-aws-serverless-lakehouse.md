@@ -187,6 +187,41 @@ old run or the new one, never a mix. Old prefixes expire after two days.
   file. `UNLOAD` writes no file for an empty result, so an empty table is listed with no
   files, and the parity check treats it as equal to an empty DuckDB table.
 
+### Amendment (2026-12-12): Phase 3 closed, with measured costs
+
+Figures are from Cost Explorer for the first days with the schedules on. They are
+estimated by AWS and paid from credits.
+
+| Day | S3 | Athena | Total |
+|---|---|---|---|
+| 2026-12-09 (lake upload, backfills, deploy) | $0.56 | $0.19 | $0.75 |
+| **2026-12-10 (scheduled runs only)** | **$0.12** | **$0.06** | **$0.18** |
+| 2026-12-11 (web deploy, parity runs) | $0.24 | $0.10 | $0.34 |
+
+- **About $6 a month**, at the top of the $3–6 estimated in section 5.
+- **S3 requests cost more than Athena**, against what section 5 assumed. On a scheduled
+  day:
+  - Athena reads Parquet and Iceberg files with about 230,000 ranged GETs ($0.09);
+  - ingestion, dbt and the export add about 5,000 PUTs and LISTs ($0.03).
+
+  Fewer, larger files would cut both. Options: an incremental articles table instead of
+  re-reading the GKG window every hour, and the daily `OPTIMIZE` that already runs.
+- **Within the Always Free quotas:**
+  - Lambda: 2,300 to 3,000 GB-seconds a day, against 400,000 a month;
+  - CloudFront: on pay-as-you-go, whose free tier is 1 TB and 10 million requests a
+    month (December so far: 353 requests, 0.1 GB);
+  - the Glue catalog, EventBridge Scheduler, SNS and the CloudWatch alarms.
+- **Storage:** the lake holds 6.7 GB in about 43,000 objects. Its storage costs less than
+  a cent a day.
+- **Credits:** $138.00 left on 2026-12-12. The plan expires on **2027-04-07 09:29 UTC**,
+  not 2027-04-08. At this rate the credits outlast the plan.
+- **Bedrock** is billed apart: the one-off classifier comparison of ADR-0009 cost $0.77.
+- **Phase 4 (streaming) is dropped** ([ADR-0010](0010-no-streaming-phase.md)). Its
+  cheapest workable form would cost more than ten times this pipeline.
+- **By mid-March 2027:** upgrade to a paid plan (about $6 a month) or `terraform destroy`.
+  The lake can be rebuilt from GDELT's archive, World Bank and UCDP. The Terraform state
+  bucket (bootstrap) goes last.
+
 ## Consequences
 
 - ✅ The pipeline runs without the laptop, and the result has a public URL.

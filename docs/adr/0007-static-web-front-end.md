@@ -32,7 +32,7 @@ browser reads the Parquet files of the serving layer directly. Streamlit is reti
 | Streamlit Community Cloud | The original plan: a long-lived key outside AWS, and the limits above. |
 | **Static site and CDN** | The files are already precomputed. No server and no credentials in the read path; edges cache what every visitor shares. |
 
-A backend comes back in Phase 4, when streaming needs to push updates to the map.
+A backend comes back in Phase 4, when streaming needs to push updates to the map. (It does not: Phase 4 was dropped, [ADR-0010](0010-no-streaming-phase.md).)
 
 ### Serving contract v2 (`serving/contract.py`)
 

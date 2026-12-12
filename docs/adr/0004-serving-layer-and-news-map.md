@@ -78,6 +78,7 @@ the view, data pushed over SSE), reusing `mart_map_stories`.
 
 The move to MapLibre GL planned for Phase 4 happened in Phase 3, and without FastAPI.
 A static web app reads the serving layer straight from the browser ([ADR-0007](0007-static-web-front-end.md)).
+The SSE push planned for Phase 4 was dropped with the phase ([ADR-0010](0010-no-streaming-phase.md)).
 
 - **The serving layer keeps its role:** atomic snapshots behind a manifest.
 - **Its contract is now version 2:**

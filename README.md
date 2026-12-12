@@ -1,6 +1,6 @@
 # WorldVision 🌍
 
-> An observatory of world events (protests, conflicts, agreements, crises) built on open data. An end-to-end **Data Engineering** project: ingestion, lake, dbt modelling, orchestration, data quality and, in upcoming phases, cloud, streaming and AI.
+> An observatory of world events (protests, conflicts, agreements, crises) built on open data. An end-to-end **Data Engineering** project: ingestion, lake, dbt modelling, orchestration, data quality and a serverless cloud deployment on AWS; AI comes next.
 
 **Business question:** *which countries are destabilizing this week, and why?*
 
@@ -84,6 +84,10 @@ flowchart LR
     WB[(S3<br/>web build)] --> CF[CloudFront<br/>origin access control]
     SR --> CF --> BW[Browser<br/>React · MapLibre · Plot]
 ```
+
+**Running cost:** about $6 a month, paid from the free plan's credits. It is mostly S3
+requests and Athena scans; Lambda, CloudFront and the Glue catalog stay within the Always Free
+quotas. Measured in Cost Explorer ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)).
 
 ## Screenshots
 
@@ -176,6 +180,7 @@ tests/              pytest + fixtures
 - [ADR-0007](docs/adr/0007-static-web-front-end.md) · A static web front end on CloudFront (replaces Streamlit)
 - [ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md) · A map story takes a colour only when its headline and its actors agree
 - [ADR-0009](docs/adr/0009-map-story-classifier-comparison.md) · An LLM, not a word list, should read map headlines
+- [ADR-0010](docs/adr/0010-no-streaming-phase.md) · No streaming phase: its cost buys nothing the map needs
 
 ## Roadmap
 
@@ -184,9 +189,9 @@ tests/              pytest + fixtures
 - [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; experimental ([ADR-0005](docs/adr/0005-instability-index.md))
   - v2: a formula that tracks violence, tested on data from November 2026 on
   - v1.1: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
-- [ ] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
-- [ ] **Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map
-- [ ] **Phase 5** · NLP/AI (NER, embeddings, pgvector, RAG)
+- [x] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
+- ~~**Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map~~ · dropped: it would multiply the running cost by more than ten for a map at most an hour fresher ([ADR-0010](docs/adr/0010-no-streaming-phase.md))
+- [ ] **Phase 5** · NLP/AI (NER, embeddings, pgvector, RAG), starting with an LLM that reads map headlines ([ADR-0009](docs/adr/0009-map-story-classifier-comparison.md))
 - [ ] **Phase 6** · Polish and publication
 
 ## Sources and licences
