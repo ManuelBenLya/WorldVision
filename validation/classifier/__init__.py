@@ -18,6 +18,15 @@ Outputs (stories, teacher labels, predictions, models, the Bedrock spend ledger)
 ``$WORLDVISION_CLASSIFIER_WORK`` (default ``~/.cache/worldvision-bakeoff/work``), not to the
 repo. Labels that measure live in the repo: ``validation/story_labels.csv`` (Claude's
 labels of 12-02 and 12-03, the dev and test days) and ``validation/story_labels_gold.csv``
-(fresh days, labelled blind after every candidate had made its predictions). The label
-definitions are in ``enrichment/RUBRIC.md``.
+(fresh days, labelled blind after every candidate had made its predictions). Those label
+definitions are in ``validation/classifier/RUBRIC_COLOURS.md``.
+
+Round 3 (ADR-0011) asks for a news type and a place instead, with the production prompt
+``enrichment/RUBRIC.md``; its gold labels are ``validation/story_types_gold.csv``:
+
+    N="python -m validation.classifier.news_types"; C="v4=r3v4-gpt-oss-120b-flex"
+    $N export --day 2026-12-08
+    $N label --day 2026-12-08 --model gpt-oss-120b-flex --tag r3v4
+    $N sample --day 2026-12-08 --candidates $C
+    $N report --day 2026-12-08 --candidates $C
 """
