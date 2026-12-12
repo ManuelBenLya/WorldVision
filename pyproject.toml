@@ -27,6 +27,15 @@ validation = [
     "numpy>=2",
     "pandas>=2.2",
 ]
+# The map story classifier comparison (validation/classifier, ADR-0009); CPU torch is enough.
+nlp = [
+    "worldvision[validation]",
+    "boto3>=1.35",
+    "scikit-learn>=1.5",
+    "sentence-transformers>=3",
+    "torch>=2.4",
+    "transformers>=4.45",
+]
 dev = [
     "worldvision[dbt,validation]",
     "pytest>=8",
