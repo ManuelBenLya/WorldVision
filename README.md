@@ -175,6 +175,7 @@ tests/              pytest + fixtures
 - [ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md) · Phase 3 on AWS: a serverless lakehouse within the free plan
 - [ADR-0007](docs/adr/0007-static-web-front-end.md) · A static web front end on CloudFront (replaces Streamlit)
 - [ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md) · A map story takes a colour only when its headline and its actors agree
+- [ADR-0009](docs/adr/0009-map-story-classifier-comparison.md) · An LLM, not a word list, should read map headlines
 
 ## Roadmap
 

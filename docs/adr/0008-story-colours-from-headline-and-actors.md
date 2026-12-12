@@ -118,3 +118,9 @@ above is the reference.
 - **Reproducing.** `python -m validation.story_classification` recomputes the old rule in
   SQL and reproduces every figure above on a warehouse that holds those days (GDELT keeps
   every slot, so a backfill rebuilds it). After changing the seeds, measure again.
+- **Headline fix (2026-12-12, data-quality #26).** Decoding numeric HTML entities
+  regrouped some stories and changed their ids. On a warehouse ending 2026-12-09, with
+  `--window-days 14`, the held-out day then scores 67% (62/93, 711 points), and the tuning
+  day 62% (10/16).
+- **Classifiers.** ADR-0009 compares headline classifiers against this rule on fresh
+  days. An LLM gated by the same actor test wins, and the rule stays as its fallback.
