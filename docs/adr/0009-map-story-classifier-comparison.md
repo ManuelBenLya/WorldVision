@@ -1,6 +1,6 @@
 # ADR-0009 · An LLM, not a word list, should read map headlines
 
-- **Status:** accepted; until it is integrated, the rule of ADR-0008 stays in production
+- **Status:** accepted; integrated on 2026-12-12 (see the amendment at the end)
 - **Date:** 2026-12-12
 - **Builds on:** ADR-0008 (story colours from headline and actors)
 
@@ -34,7 +34,7 @@ whether it can run in both pipelines.
     that map;
   - 80 were drawn from the day's 1,500 most important stories;
   - the headlines were labelled blind, shuffled, with no prediction shown, using
-    `validation/classifier/RUBRIC.md`.
+    `enrichment/RUBRIC.md`.
 - **Criterion, written before the labels:**
   - A candidate replaces the rule only if its map has at least the rule's precision
     **and** more right points.
@@ -136,3 +136,33 @@ The biggest gain is in conflict: 86% of gpt-oss's red points are right (19/22), 
     which draw each story came from; it is empty for 12-09, whose design was lost.
   - The 12-09 labels predate the headline fix (data-quality #26). Some of their titles
     carry HTML entities, and some stories have new ids since.
+
+## Amendment (2026-12-12): integrated in the pipeline
+
+- **Where.** The hourly and daily transformations in Lambda run dbt in two passes.
+  - Between them, `enrichment/headlines.py` sends the stories of
+    `int_map__classify_pending` to gpt-oss-120b, newest first: those with a headline, an
+    event between political actors and no class yet.
+  - The prompt is the one measured here, and a test pins its fingerprint.
+  - The answers go to `bronze/headline_classes/`, one file per run, and are never asked
+    again.
+- **How the class is applied.** `mart_map_stories` applies it through
+  `int_map__article_candidates`. That model holds, for each article and colour, its best
+  event of that colour between political actors (the actor test of ADR-0008, now the
+  `political_actors` macro). The class keeps its colour only if the representative
+  article has such an event, and that event becomes the primary one.
+- **Fallback and switch.**
+  - A story not classified yet keeps the word list's colour.
+  - `colour_source` in the mart says which classifier read the headline.
+  - The dbt var `story_classifier: rule` turns the classes and the classification off
+    without a new image.
+- **Limits per run.** At most 3,000 stories and $0.25. A separate AWS Budget alerts on
+  Bedrock spend above $4 a month. A Bedrock failure is logged and the run goes on.
+- **Expected cost.** About 3,800 stories a day need a class, including country-level
+  ones: about $0.08 a day. The first run in AWS has the whole 7-day window to classify
+  (about $0.5, drained over a few hours).
+- **Locally**, the DuckDB pipeline uses the word list unless
+  `worldvision headlines classify` is run with AWS credentials, followed by
+  `dbt run -s mart_map_stories+`.
+- **Still to measure:** the precision of the production map on a freshly labelled day,
+  against the 75% measured here.

@@ -17,8 +17,11 @@ detector of rising violence ([results](#instability-index-experimental)).
 **What you can see:** a **world news map**, near real time (≤ 15-30 min delay), drawn on
 a dark globe that turns slowly while idle. Each point is a story (syndicated articles are
 grouped), coloured as conflict, protest or cooperation only when its headline and the
-actors of its events agree (61% right on a held-out labelled day, against 12% before;
-[ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md)). Hovering a point
+actors of its events agree. An LLM (gpt-oss-120b on Amazon Bedrock) reads the headlines:
+75% of the default map's coloured points had the right colour on a fresh labelled day,
+against 49% for a word list and 12% for raw CAMEO categories
+([ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md),
+[ADR-0009](docs/adr/0009-map-story-classifier-comparison.md)). Hovering a point
 sends ripples across the surface, and clicking it shows its image, headline, actors,
 place and the extracted CAMEO events. Filters by time window, category, country,
 importance and text. There is also a **dashboard** with a choropleth map, a country
@@ -87,7 +90,7 @@ flowchart LR
 
 **Running cost:** about $6 a month, paid from the free plan's credits. It is mostly S3
 requests and Athena scans; Lambda, CloudFront and the Glue catalog stay within the Always Free
-quotas. Measured in Cost Explorer ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)).
+quotas. The headline classifier adds about $2.5 a month of Bedrock. Measured in Cost Explorer ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)).
 
 ## Screenshots
 
