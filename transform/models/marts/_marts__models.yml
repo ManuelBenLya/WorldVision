@@ -104,11 +104,20 @@ models:
 
   - name: mart_map_stories
     description: >
-      Map points: one story (syndicated articles grouped) from the last `map_window_days`
-      days, with headline, image, category, topic and importance.
+      Map points: one story (syndicated articles grouped, and the stories about the same
+      event grouped with them, ADR-0012) from the last `map_window_days` days, with
+      headline, image, category, topic and importance.
     columns:
       - name: story_id
         data_tests: [unique, not_null]
+      - name: lead_story_key
+        description: The story_key of the headline that names the point.
+        data_tests: [not_null]
+      - name: n_stories
+        description: >
+          How many headlines the point stands for: 1, or the stories about the same event
+          grouped into it (ADR-0012).
+        data_tests: [not_null]
       - name: news_type
         description: >
           What the story is about (ref_news_types): conflict, protest and cooperation colour
@@ -184,6 +193,23 @@ models:
               arguments:
                 values: ["country", "region", "city"]
 
+  - name: mart_map_story_headlines
+    description: >
+      The other headlines of each map story that stands for several (ADR-0012), for the
+      detail panel: one row per story grouped into it, with its most covered article.
+    columns:
+      - name: story_key
+        data_tests: [unique, not_null]
+      - name: story_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_map_stories')
+                field: story_id
+      - name: title
+        data_tests: [not_null]
+
   - name: mart_map_story_events
     description: CAMEO events of each map story (detail panel).
     columns:
@@ -246,8 +272,25 @@ unit_tests:
              null, null, '057', 8, 'Rome, Italy', 'ITA', 4, 41.9, 12.5),
             -- without one (a company deal), it keeps its type in grey
             ('firms sign deal', 'https://a.example/deal', 'Firms sign deal', 'other_news', 'Other news',
-             null, null, '057', 9, 'Milan, Italy', 'ITA', 4, 45.46, 9.19)
+             null, null, '057', 9, 'Milan, Italy', 'ITA', 4, 45.46, 9.19),
+            -- the same event under another headline: one point with the Kyiv story, which
+            -- names it (its article comes first in the representative's order)
+            ('kyiv blast kills four', 'https://a.example/kyiv2', 'Kyiv blast kills four', 'armed_violence',
+             'Armed violence', 'bombings', 'Bombings and attacks', '190', 10, 'Kyiv, Ukraine', 'UKR',
+             4, 50.45, 30.52)
           ) as t ({{ cols }})
+      - input: ref('int_map__story_groups')
+        rows:
+          - {story_key: sweden voted left, map_key: sweden voted left}
+          - {story_key: car bomb kills four in kyiv, map_key: car bomb kills four in kyiv}
+          - {story_key: kyiv blast kills four, map_key: car bomb kills four in kyiv}
+          - {story_key: france wins the cup, map_key: france wins the cup}
+          - {story_key: oil prices rise, map_key: oil prices rise}
+          - {story_key: man held after shooting, map_key: man held after shooting}
+          - {story_key: drone strike on depot, map_key: drone strike on depot}
+          - {story_key: council meets, map_key: council meets}
+          - {story_key: ministers sign pact, map_key: ministers sign pact}
+          - {story_key: firms sign deal, map_key: firms sign deal}
       - input: ref('stg_enrichment__headline_labels')
         rows:
           - {story_key: sweden voted left, news_type: politics, country_iso3: SWE, is_global: false}
@@ -285,12 +328,12 @@ unit_tests:
         rows: []
     expect:
       rows:
-        - {title: Sweden voted left, news_type: politics, map_colour: null, colour_source: model, geo_source: event, country_iso3: SWE, location_name: "Tensta, Sweden", lat: 59.39, event_code: "010", topic_name: null}
-        - {title: Car bomb kills four in Kyiv, news_type: conflict, map_colour: conflict, colour_source: model, geo_source: event, country_iso3: UKR, location_name: "Kyiv, Ukraine", lat: 50.45, event_code: "183", topic_name: Bombings and attacks}
-        - {title: France wins the cup, news_type: sport, map_colour: null, colour_source: model, geo_source: country, country_iso3: FRA, location_name: France, lat: 46.0, event_code: "010", topic_name: null}
-        - {title: Oil prices rise, news_type: economy, map_colour: null, colour_source: model, geo_source: global, country_iso3: null, location_name: null, lat: null, event_code: "010", topic_name: null}
-        - {title: Man held after shooting, news_type: crime_justice, map_colour: null, colour_source: model, geo_source: gdelt, country_iso3: USA, location_name: "Dayton, Ohio, United States", lat: 39.76, event_code: "010", topic_name: null}
-        - {title: Drone strike on depot, news_type: conflict, map_colour: conflict, colour_source: rule, geo_source: gdelt, country_iso3: UKR, location_name: "Kharkiv, Ukraine", lat: 49.99, event_code: "190", topic_name: Air and missile strikes}
-        - {title: Council meets, news_type: unclassified, map_colour: null, colour_source: rule, geo_source: gdelt, country_iso3: GBR, location_name: "Leeds, United Kingdom", lat: 53.8, event_code: "010", topic_name: null}
-        - {title: Ministers sign pact, news_type: cooperation, map_colour: cooperation, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Rome, Italy", lat: 41.9, event_code: "057", topic_name: null}
-        - {title: Firms sign deal, news_type: cooperation, map_colour: null, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Milan, Italy", lat: 45.46, event_code: "057", topic_name: null}
+        - {title: Sweden voted left, news_type: politics, map_colour: null, colour_source: model, geo_source: event, country_iso3: SWE, location_name: "Tensta, Sweden", lat: 59.39, event_code: "010", topic_name: null, n_stories: 1}
+        - {title: Car bomb kills four in Kyiv, news_type: conflict, map_colour: conflict, colour_source: model, geo_source: event, country_iso3: UKR, location_name: "Kyiv, Ukraine", lat: 50.45, event_code: "183", topic_name: Bombings and attacks, n_stories: 2}
+        - {title: France wins the cup, news_type: sport, map_colour: null, colour_source: model, geo_source: country, country_iso3: FRA, location_name: France, lat: 46.0, event_code: "010", topic_name: null, n_stories: 1}
+        - {title: Oil prices rise, news_type: economy, map_colour: null, colour_source: model, geo_source: global, country_iso3: null, location_name: null, lat: null, event_code: "010", topic_name: null, n_stories: 1}
+        - {title: Man held after shooting, news_type: crime_justice, map_colour: null, colour_source: model, geo_source: gdelt, country_iso3: USA, location_name: "Dayton, Ohio, United States", lat: 39.76, event_code: "010", topic_name: null, n_stories: 1}
+        - {title: Drone strike on depot, news_type: conflict, map_colour: conflict, colour_source: rule, geo_source: gdelt, country_iso3: UKR, location_name: "Kharkiv, Ukraine", lat: 49.99, event_code: "190", topic_name: Air and missile strikes, n_stories: 1}
+        - {title: Council meets, news_type: unclassified, map_colour: null, colour_source: rule, geo_source: gdelt, country_iso3: GBR, location_name: "Leeds, United Kingdom", lat: 53.8, event_code: "010", topic_name: null, n_stories: 1}
+        - {title: Ministers sign pact, news_type: cooperation, map_colour: cooperation, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Rome, Italy", lat: 41.9, event_code: "057", topic_name: null, n_stories: 1}
+        - {title: Firms sign deal, news_type: cooperation, map_colour: null, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Milan, Italy", lat: 45.46, event_code: "057", topic_name: null, n_stories: 1}

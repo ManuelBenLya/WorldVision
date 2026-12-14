@@ -1,12 +1,15 @@
 {#-
-    Detail for the map panel: the CAMEO events extracted from each story
-    (across all its syndicated articles).
+    Detail for the map panel: the CAMEO events extracted from each map story, across all
+    its syndicated articles and the stories about the same event drawn with it (map_key,
+    ADR-0012). Built after the story groups, in the second pass of the hourly run.
 -#}
 
 with articles as (
 
-    select source_url, substr({{ dbt.hash('story_key') }}, 1, 16) as story_id
-    from {{ ref('int_map__articles') }}
+    select a.source_url, substr({{ dbt.hash('g.map_key') }}, 1, 16) as story_id
+    from {{ ref('int_map__articles') }} as a
+    join {{ ref('int_map__story_groups') }} as g
+        on a.story_key = g.story_key
 
 )
 

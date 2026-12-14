@@ -19,7 +19,7 @@ import sys
 
 import pyarrow as pa
 
-from enrichment import headlines
+from enrichment import headlines, story_groups
 from ingestion import ucdp, worldbank
 from ingestion.gdelt.core import META_INGESTED_AT, META_SLOT_TS, META_SOURCE_FILE
 from ingestion.gdelt.events import EVENTS
@@ -31,6 +31,8 @@ GLUE_TYPES = {
     pa.string(): "string",
     pa.int32(): "int",
     pa.timestamp("us", tz="UTC"): "timestamp",
+    # Parquet names a list's items "element" (enrichment/story_groups.py: the vectors).
+    pa.list_(pa.field("element", pa.float32())): "array<float>",
 }
 
 GDELT_LINEAGE = {
@@ -49,10 +51,10 @@ def _columns(text_columns: tuple[str, ...], lineage: dict[str, str]) -> list[dic
 def bronze_tables() -> dict[str, dict]:
     """Glue table name → description, partitioning and columns.
 
-    ``partitioned`` tables are written in ``date=`` folders (the 15-minute GDELT feeds and
-    the headline classes of each run): Terraform adds a ``slot_date`` partition, resolved
-    by partition projection. The other tables are small and unpartitioned; Athena reads
-    every file under their folder.
+    ``partitioned`` tables are written in ``date=`` folders (the 15-minute GDELT feeds, and
+    the headline labels and story groups of each run): Terraform adds a ``slot_date``
+    partition, resolved by partition projection. The other tables are small and
+    unpartitioned; Athena reads every file under their folder.
     """
     return {
         EVENTS.name: {
@@ -69,6 +71,14 @@ def bronze_tables() -> dict[str, dict]:
             "description": "Map headline classes from an LLM (ADR-0009), one Parquet per run",
             "partitioned": True,
             "columns": _columns(headlines.COLUMNS, {headlines.INGESTED_AT: "timestamp"}),
+        },
+        story_groups.TABLE: {
+            "description": "Map stories grouped by event (ADR-0012), one Parquet per run",
+            "partitioned": True,
+            "columns": _columns(
+                story_groups.COLUMNS,
+                {story_groups.EMBEDDING: "array<float>", story_groups.INGESTED_AT: "timestamp"},
+            ),
         },
         worldbank.TABLE: {
             "description": "World Bank indicator snapshots, one Parquet per indicator and day",

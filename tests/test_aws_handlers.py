@@ -78,6 +78,12 @@ def transform_env(handlers, monkeypatch):
         return {"labelled": 2}
 
     monkeypatch.setattr(handlers, "classify_headlines", fake_classify)
+
+    def fake_group(settings):
+        calls["dbt"].append("group")
+        return {"grouped": 3}
+
+    monkeypatch.setattr(handlers, "group_stories", fake_group)
     monkeypatch.setattr(handlers, "TransformLock", lambda settings, owner: calls["lock"])
 
     def fake_maintain(athena, settings):
@@ -97,13 +103,16 @@ def transform_env(handlers, monkeypatch):
 def test_hourly_transform_runs_the_map_path_then_exports(handlers, transform_env):
     result = handlers.transform({"mode": "hourly"})
 
-    # The headlines of new stories are labelled between the two passes (ADR-0011).
+    # The headlines of new stories are labelled (ADR-0011) and the stories grouped by
+    # event (ADR-0012) between the two passes.
     assert transform_env["dbt"] == [
         ["run", "--selector", "hourly_before_labels"],
         "classify",
-        ["run", "--select", "mart_map_stories+"],
+        "group",
+        ["run", "--select", "mart_map_stories+", "mart_map_story_events+"],
     ]
     assert result["headlines"] == {"labelled": 2}
+    assert result["story_groups"] == {"grouped": 3}
     assert (transform_env["maintained"], transform_env["exported"]) == (0, 1)
     assert transform_env["lock"].released
     assert result["status"] == "ok" and result["run_id"] == "r1"
@@ -113,10 +122,12 @@ def test_daily_transform_builds_everything_and_compacts(handlers, transform_env)
     handlers.transform({"mode": "daily", "vars": {"bronze_lookback_days": 7}})
 
     dbt_vars = ["--vars", '{"bronze_lookback_days": 7}']
+    map_stories = ["mart_map_stories+", "mart_map_story_events+"]
     assert transform_env["dbt"] == [
-        ["build", "--exclude", "mart_map_stories+", *dbt_vars],
+        ["build", "--exclude", *map_stories, *dbt_vars],
         "classify",
-        ["build", "--select", "mart_map_stories+", *dbt_vars],
+        "group",
+        ["build", "--select", *map_stories, *dbt_vars],
     ]
     assert (transform_env["maintained"], transform_env["exported"]) == (1, 1)
 
@@ -150,6 +161,18 @@ def test_a_failed_classification_leaves_the_map_to_the_word_list(handlers, setti
     monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-1")
 
     assert handlers.classify_headlines(settings) == {"error": "RuntimeError: AccessDenied"}
+
+
+def test_a_failed_grouping_leaves_the_stories_apart(handlers, settings, monkeypatch):
+    import serving.athena
+
+    def broken_athena(*args):
+        raise RuntimeError("AccessDenied")
+
+    monkeypatch.setattr(serving.athena, "Athena", broken_athena)
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-1")
+
+    assert handlers.group_stories(settings) == {"error": "RuntimeError: AccessDenied"}
 
 
 def test_unknown_mode_is_rejected(handlers):

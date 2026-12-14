@@ -23,6 +23,10 @@ vars:
   # them (enrichment/headlines.py) and lists the stories still to label; `rule` goes back
   # to the word list of ADR-0008 and GDELT's places, and stops the labelling.
   story_classifier: model
+  # Map stories about the same event drawn as one point (ADR-0012): `true` applies the
+  # groups an embedding model gave them (enrichment/story_groups.py) and lists the stories
+  # still to group; `false` draws every story apart and stops the grouping.
+  group_stories: true
   # Athena only: incremental runs read the bronze partitions of the last N days (UTC).
   # See macros/lake_windows.sql.
   bronze_lookback_days: 2

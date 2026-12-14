@@ -22,3 +22,19 @@ models:
       - name: is_global
         description: The story happens nowhere in particular (world markets, the climate).
         data_tests: [not_null]
+
+  - name: stg_enrichment__story_groups
+    description: >
+      The group of stories about the same event each map story joined (ADR-0012), one per
+      story_key (the first group written). On Athena, only the groups of the map window
+      plus two days.
+    columns:
+      - name: story_key
+        data_tests: [unique, not_null]
+      - name: group_key
+        description: The story_key of the group's first story; its own when it started it.
+        data_tests: [not_null]
+      - name: similarity
+        description: >
+          How alike its headline is to the story whose group it joined; null when it
+          started the group.

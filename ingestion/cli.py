@@ -32,6 +32,8 @@ app.add_typer(ref_app, name="reference")
 app.add_typer(serving_app, name="serving")
 headlines_app = typer.Typer(help="Map headlines read by an LLM on Bedrock (ADR-0011).")
 app.add_typer(headlines_app, name="headlines")
+stories_app = typer.Typer(help="Map stories about the same event, grouped (ADR-0012).")
+app.add_typer(stories_app, name="stories")
 
 SEEDS_DIR = Path(__file__).resolve().parent.parent / "transform" / "seeds"
 
@@ -165,6 +167,34 @@ def headlines_load_file(path: Path) -> None:
     from enrichment.headlines import load_file as load_labels
 
     _echo({"file": load_labels(path, get_settings().lake)})
+
+
+@stories_app.command("group")
+def stories_group(
+    limit: Annotated[int | None, typer.Option(help="Stories at most (default: settings).")] = None,
+) -> None:
+    """Group the local warehouse's pending map stories by event, with Bedrock (AWS_PROFILE).
+
+    Then rebuild the map: dbt run -s mart_map_stories+ mart_map_story_events+
+    """
+    import duckdb
+
+    from enrichment.story_groups import PENDING_SQL, Embedder, group_pending
+
+    settings = get_settings()
+    sql = PENDING_SQL.format(schema="intermediate", limit=limit or settings.group_max_stories)
+    with duckdb.connect(str(settings.warehouse_path), read_only=True) as con:
+        pending = con.sql(sql).fetchall()
+    _echo(group_pending(pending, settings.lake, Embedder(max_usd=settings.group_max_usd)))
+
+
+@stories_app.command("load-file")
+def stories_load_file(path: Path) -> None:
+    """Load story groups from a CSV (story_key, title, group_key, similarity, first_seen)
+    into bronze, without vectors. Used by tests and CI."""
+    from enrichment.story_groups import load_file as load_groups
+
+    _echo({"file": load_groups(path, get_settings().lake)})
 
 
 if __name__ == "__main__":

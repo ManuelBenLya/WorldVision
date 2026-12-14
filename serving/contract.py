@@ -44,6 +44,7 @@ SERVING_TABLES: dict[str, ServingTable] = {
     "map_points": ServingTable("marts.srv_map_points", partition_by="day"),
     "story_details": ServingTable("marts.srv_story_details", partition_by="shard"),
     "story_events": ServingTable("marts.srv_story_events", partition_by="shard"),
+    "story_headlines": ServingTable("marts.srv_story_headlines", partition_by="shard"),
     "country_top_stories": ServingTable("marts.srv_country_top_stories"),
     "country_daily": ServingTable("marts.agg_country_daily_events"),
     "countries": ServingTable("marts.dim_country"),

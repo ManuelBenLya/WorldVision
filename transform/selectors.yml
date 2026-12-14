@@ -16,16 +16,23 @@ selectors:
         - method: fqn
           value: int_map__classify_pending
         - method: fqn
+          value: int_map__group_pending
+        - method: fqn
+          value: int_map__story_groups
+        - method: fqn
           value: mart_map_stories
+        - method: fqn
+          value: mart_map_story_headlines
         - method: fqn
           value: mart_map_story_events
         - method: path
           value: models/serving
 
   # The Lambda runs the hourly path in two passes (orchestration/aws/handlers.py): this
-  # one, then the headline labelling (ADR-0011), then mart_map_stories+.
+  # one, then the headline labelling (ADR-0011) and the story grouping (ADR-0012), then
+  # mart_map_stories+ and mart_map_story_events+.
   - name: hourly_before_labels
-    description: The map path up to the stories still to label.
+    description: The map path up to the stories still to label and to group.
     definition:
       union:
         - method: fqn
@@ -39,10 +46,15 @@ selectors:
         - method: fqn
           value: int_map__classify_pending
         - method: fqn
-          value: mart_map_story_events
+          value: int_map__group_pending
+        - method: fqn
+          value: int_map__story_groups
         - method: path
           value: models/serving
         - exclude:
             - method: fqn
               value: mart_map_stories
+              children: true
+            - method: fqn
+              value: mart_map_story_events
               children: true

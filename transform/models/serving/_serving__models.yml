@@ -37,6 +37,16 @@ models:
       - name: shard
         data_tests: [not_null]
 
+  - name: srv_story_headlines
+    description: >
+      The other headlines of each map story that stands for several (ADR-0012), in the
+      same shards as `srv_story_details`.
+    columns:
+      - name: story_id
+        data_tests: [not_null]
+      - name: shard
+        data_tests: [not_null]
+
   - name: srv_country_top_stories
     description: >
       Up to three stories per scored country explaining its latest index value, most

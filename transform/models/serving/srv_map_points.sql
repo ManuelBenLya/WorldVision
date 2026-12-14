@@ -11,6 +11,7 @@ select
     title,
     source_name,
     n_outlets,
+    n_stories,
     importance,
     news_type,
     news_type_name,

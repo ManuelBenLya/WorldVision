@@ -353,6 +353,44 @@
       }
     ]
   },
+  "story_groups": {
+    "description": "Map stories grouped by event (ADR-0012), one Parquet per run",
+    "partitioned": true,
+    "columns": [
+      {
+        "name": "story_key",
+        "type": "string"
+      },
+      {
+        "name": "title",
+        "type": "string"
+      },
+      {
+        "name": "group_key",
+        "type": "string"
+      },
+      {
+        "name": "similarity",
+        "type": "string"
+      },
+      {
+        "name": "first_seen",
+        "type": "string"
+      },
+      {
+        "name": "model",
+        "type": "string"
+      },
+      {
+        "name": "embedding",
+        "type": "array<float>"
+      },
+      {
+        "name": "_ingested_at",
+        "type": "timestamp"
+      }
+    ]
+  },
   "worldbank_indicators": {
     "description": "World Bank indicator snapshots, one Parquet per indicator and day",
     "partitioned": false,

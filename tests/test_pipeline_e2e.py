@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(not DBT.exists(), reason="dbt not installed")
 
 @pytest.fixture(scope="module")
 def exported(tmp_path_factory):
-    from enrichment import headlines
+    from enrichment import headlines, story_groups
     from ingestion import ucdp, worldbank
     from ingestion.gdelt import core
     from ingestion.gdelt.events import EVENTS
@@ -37,6 +37,7 @@ def exported(tmp_path_factory):
     worldbank.load_file(FIXTURES / "worldbank_indicators.json", settings)
     ucdp.load_file(FIXTURES / "GEDEvent_v26_0_10.csv", settings)
     headlines.load_file(FIXTURES / "headline_labels.csv", settings.lake)
+    story_groups.load_file(FIXTURES / "story_groups.csv", settings.lake)
     (data_dir / "warehouse").mkdir()
 
     env = {**os.environ, "WORLDVISION_DATA_DIR": str(data_dir)}
@@ -65,7 +66,8 @@ def test_every_web_table_is_exported(exported):
     _, manifest = exported
     assert manifest["version"] == 2
     assert manifest["data_until_utc"] == "2026-12-01T21:00:00"
-    for name in ("map_points", "story_details", "story_events", "countries", "country_daily"):
+    tables = ("map_points", "story_details", "story_events", "story_headlines", "countries")
+    for name in (*tables, "country_daily"):
         assert manifest["tables"][name]["rows"] > 0, name
 
 
@@ -76,14 +78,36 @@ def test_listed_files_hold_the_listed_rows(exported):
         assert rows == table["rows"] == sum(file["rows"] for file in table["files"]), name
 
 
-def test_story_details_sit_in_the_shard_the_web_app_computes(exported):
+@pytest.mark.parametrize("table", ["story_details", "story_events", "story_headlines"])
+def test_story_rows_sit_in_the_shard_the_web_app_computes(exported, table):
     serving, manifest = exported
     # The same formula as web/src/data/shard.ts.
     hex_digits = "0123456789abcdef"
-    for file in manifest["tables"]["story_details"]["files"]:
+    for file in manifest["tables"][table]["files"]:
         for story_id in pq.read_table(serving / file["path"], columns=["story_id"])[0].to_pylist():
             shard = hex_digits.index(story_id[0]) * 4 + hex_digits.index(story_id[1]) % 4
             assert shard == file["partition"], story_id
+
+
+def test_stories_about_the_same_event_are_one_point(exported):
+    # The fixture groups the Charlotte story with the Epstein one as if they were one event
+    # (tests/fixtures/story_groups.csv), and labels both politics so the group keeps the
+    # Politics colour the web tests look for: one point that stands for both, and the
+    # other headline listed.
+    serving, manifest = exported
+    points = [
+        row
+        for file in manifest["tables"]["map_points"]["files"]
+        for row in pq.read_table(serving / file["path"]).to_pylist()
+    ]
+    [grouped] = [point for point in points if point["n_stories"] == 2]
+    [file] = manifest["tables"]["story_headlines"]["files"]
+    [other] = pq.read_table(serving / file["path"]).to_pylist()
+    assert other["story_id"] == grouped["story_id"]
+    assert {grouped["title"], other["title"]} == {
+        "House to vote on a bill compelling the release of more Epstein records",
+        "Judge lowers bond for mother charged after daughter found alone in Charlotte",
+    }
 
 
 def test_map_points_are_partitioned_by_the_day_they_were_last_seen(exported):

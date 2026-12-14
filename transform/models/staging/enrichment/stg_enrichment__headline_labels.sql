@@ -21,7 +21,7 @@ with labels as (
         "_ingested_at"                                  as labelled_at
     from {{ source('enrichment', 'headline_labels') }}
     where story_key is not null
-      {{ recent_headline_labels_filter() }}
+      {{ recent_enrichment_filter() }}
 
     {%- else %}
 

@@ -60,16 +60,17 @@
 {%- endmacro %}
 
 {#-
-    Athena: only the labels written for the map window and a margin, so the hourly runs
-    read a bounded number of files. A story is labelled within hours of appearing, so older
-    labels belong to stories that left the map. DuckDB reads them all.
+    Athena: only what the enrichment wrote for the map window and a margin (the headline
+    labels of ADR-0011, the story groups of ADR-0012), so the hourly runs read a bounded
+    number of files. A story is labelled and grouped within hours of appearing, so older
+    files belong to stories that left the map. DuckDB reads them all.
 -#}
-{% macro recent_headline_labels_filter() -%}
-    {{ return(adapter.dispatch('recent_headline_labels_filter', 'worldvision')()) }}
+{% macro recent_enrichment_filter() -%}
+    {{ return(adapter.dispatch('recent_enrichment_filter', 'worldvision')()) }}
 {%- endmacro %}
 
-{% macro default__recent_headline_labels_filter() %}{% endmacro %}
+{% macro default__recent_enrichment_filter() %}{% endmacro %}
 
-{% macro athena__recent_headline_labels_filter() -%}
+{% macro athena__recent_enrichment_filter() -%}
     and slot_date >= current_date - interval '{{ var("map_window_days") + 2 }}' day
 {%- endmacro %}

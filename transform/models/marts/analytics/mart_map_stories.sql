@@ -1,10 +1,14 @@
 {#-
-    One row = one map point = one story (syndicated articles grouped).
+    One row = one map point = one story: syndicated articles grouped by headline
+    (story_key), and the stories about the same event grouped by what their headlines say
+    (map_key, ADR-0012). n_stories counts the headlines a point stands for; the panel lists
+    the others (mart_map_story_headlines).
 
     Importance: ln(1+sources) + ln(1+articles) + ln(1+outlets publishing it).
     Logarithmic so a few huge stories don't flatten the scale. Not rounded: DuckDB and
     Trino round halfway values differently, and the app formats it.
-    The representative article is the one with an image and the most coverage.
+    The representative article is the one with an image and the most coverage, across
+    every story of the group: its headline names the point.
 
     Type and place (ADR-0011): an LLM reads each story's headline for its news type
     (ref_news_types: three colour the map, the others are grey and named) and the country
@@ -28,14 +32,18 @@
 
 with articles as (
 
-    select * from {{ ref('int_map__articles') }}
+    select a.*, g.map_key
+    from {{ ref('int_map__articles') }} as a
+    join {{ ref('int_map__story_groups') }} as g
+        on a.story_key = g.story_key
 
 ),
 
 story_stats as (
 
     select
-        story_key,
+        map_key,
+        count(distinct story_key)                                       as n_stories,
         count(*)                                                        as n_articles,
         count(distinct source_name)                                     as n_outlets,
         {{ distinct_sample('source_name', 6, ', ') }}                   as outlets_sample,
@@ -58,7 +66,7 @@ representative as (
         select
             *,
             row_number() over (
-                partition by story_key
+                partition by map_key
                 order by (image_url is not null) desc, max_num_sources desc,
                          max_num_articles desc, first_seen, source_url
             ) as article_rank
@@ -144,6 +152,7 @@ placed as (
 coloured as (
 
     select
+        p.map_key,
         p.story_key,
         p.page_title,
         p.image_url,
@@ -211,7 +220,8 @@ coloured as (
 )
 
 select
-    substr({{ dbt.hash('r.story_key') }}, 1, 16)                        as story_id,
+    substr({{ dbt.hash('r.map_key') }}, 1, 16)                          as story_id,
+    r.story_key                                                         as lead_story_key,
     coalesce(
         r.page_title,
         r.event_description || ' · ' || coalesce(r.action_geo_full_name, 'unknown location')
@@ -221,6 +231,7 @@ select
     r.source_url,
     r.source_name,
     s.outlets_sample,
+    s.n_stories,
     s.n_outlets,
     s.n_articles,
     s.n_events,
@@ -266,8 +277,8 @@ select
     s.last_seen
 
 from coloured as r
--- ON rather than USING: Trino rejects r.story_key after USING (story_key)
+-- ON rather than USING: Trino rejects r.map_key after USING (map_key)
 join story_stats as s
-    on r.story_key = s.story_key
+    on r.map_key = s.map_key
 left join {{ ref('dim_country') }} as c
     on r.action_country_iso3 = c.country_iso3

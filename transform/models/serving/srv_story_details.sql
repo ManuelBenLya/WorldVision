@@ -10,6 +10,7 @@ select
     source_url,
     source_name,
     n_outlets,
+    n_stories,
     num_sources,
     num_articles,
     importance,

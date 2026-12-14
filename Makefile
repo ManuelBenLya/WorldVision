@@ -101,6 +101,7 @@ fixture-lake:  ## Minimal lake from the test fixtures (for CI)
 	$(BIN)/worldvision worldbank load-file tests/fixtures/worldbank_indicators.json
 	$(BIN)/worldvision ucdp load-file tests/fixtures/GEDEvent_v26_0_10.csv
 	$(BIN)/worldvision headlines load-file tests/fixtures/headline_labels.csv
+	$(BIN)/worldvision stories load-file tests/fixtures/story_groups.csv
 
 CI_DATA_DIR := $(CURDIR)/.ci-data
 

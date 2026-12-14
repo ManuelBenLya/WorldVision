@@ -98,6 +98,31 @@ models:
       - name: title
         data_tests: [not_null]
 
+  - name: int_map__group_pending
+    description: >
+      Map stories to group by event (enrichment/story_groups.py, ADR-0012): a headline and
+      no group yet.
+    columns:
+      - name: story_key
+        data_tests: [unique, not_null]
+      - name: title
+        data_tests: [not_null]
+      - name: first_seen
+        data_tests: [not_null]
+
+  - name: int_map__story_groups
+    description: >
+      The map story each story of the window is drawn in (ADR-0012): its group's key, or
+      its own story_key.
+    columns:
+      - name: story_key
+        data_tests: [unique, not_null]
+      - name: map_key
+        description: >
+          The group_key of the story's group, or its own story_key (no group yet, the
+          group's first story, a title that is not a headline, var group_stories: false).
+        data_tests: [not_null]
+
   - name: int_events__categorized
     description: >
       fct_events with a category (derived from the CAMEO root code) and a description with
@@ -182,3 +207,40 @@ unit_tests:
         - {source_url: "https://a.example/stocks", primary_event_id: 4, category_key: other_news, is_corroborated: false, topic_key: null}
         - {source_url: "https://a.example/local", primary_event_id: 5, category_key: other_news, is_corroborated: false, topic_key: null}
         - {source_url: "https://a.example/nogkg", primary_event_id: 6, category_key: other_news, is_corroborated: false, topic_key: null}
+
+  - name: same_event_stories_share_a_map_key_unless_a_title_is_not_a_headline
+    model: int_map__story_groups
+    given:
+      - input: ref('int_map__articles')
+        rows:
+          - {story_key: blast kills 11 in serbia}
+          - {story_key: serbian factory blast kills 11}
+          - {story_key: serbian factory blast kills 11}
+          - {story_key: council meets}
+          - {story_key: example news}
+          - {story_key: blast at serbian factory}
+          - {story_key: latest headlines}
+          - {story_key: markets close higher}
+      - input: ref('stg_enrichment__story_groups')
+        rows:
+          - {story_key: blast kills 11 in serbia, group_key: blast kills 11 in serbia, similarity: null}
+          - {story_key: serbian factory blast kills 11, group_key: blast kills 11 in serbia, similarity: 0.82}
+          # an outlet's name that joined a real group stays apart
+          - {story_key: example news, group_key: blast kills 11 in serbia, similarity: 0.61}
+          # and so does a real headline in a group an outlet's name started
+          - {story_key: latest headlines, group_key: latest headlines, similarity: null}
+          - {story_key: markets close higher, group_key: latest headlines, similarity: 0.63}
+      - input: ref('stg_enrichment__headline_labels')
+        rows:
+          - {story_key: example news, news_type: no_headline}
+          - {story_key: latest headlines, news_type: no_headline}
+          - {story_key: blast kills 11 in serbia, news_type: disasters}
+    expect:
+      rows:
+        - {story_key: blast kills 11 in serbia, map_key: blast kills 11 in serbia}
+        - {story_key: serbian factory blast kills 11, map_key: blast kills 11 in serbia}
+        - {story_key: council meets, map_key: council meets}
+        - {story_key: example news, map_key: example news}
+        - {story_key: blast at serbian factory, map_key: blast at serbian factory}
+        - {story_key: latest headlines, map_key: latest headlines}
+        - {story_key: markets close higher, map_key: markets close higher}
