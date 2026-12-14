@@ -170,3 +170,12 @@ sharing no hue:
 
 The cost is that a confirmed conflict is grey in the default view: the Events view is one
 click away and kept in the URL (`?colour=events`).
+
+Later the same day the Topics view became a choice of the reader: a "Coloured types"
+selector, with All and None, picks which types get colour (`?coloured=`; politics, economy
+and culture by default). Each type keeps a fixed mark whatever else is selected. The
+palette has eight hues for thirteen types, and the dataviz rule forbids generating more:
+the eight most frequent types are filled dots in the eight hues, the five least frequent
+(science and technology, health, disasters, environment, sport) are rings of a hue already
+used by an unrelated type. Past three colours on screen some pairs look alike, and the
+legend says so; hovering a dot names its type.

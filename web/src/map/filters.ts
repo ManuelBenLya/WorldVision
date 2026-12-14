@@ -1,6 +1,7 @@
 import type { GeoPrecision, MapPoint, PlacedPoint } from '../data/types'
 import { hasPoint } from '../data/types'
-import type { ColourBy } from '../theme'
+import type { ColourBy, Colouring } from '../theme'
+import { DEFAULT_COLOURED } from '../theme'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -29,6 +30,8 @@ export interface MapFilters {
   view: MapView
   /** Which three news types colour the map (theme.ts); the rest are grey. */
   colourBy: ColourBy
+  /** Types the topics view colours; null means the default (DEFAULT_COLOURED). */
+  coloured: string[] | null
   blurImages: boolean
 }
 
@@ -41,6 +44,7 @@ export const DEFAULT_FILTERS: MapFilters = {
   includeCountryLevel: false,
   view: 'stories',
   colourBy: 'topics',
+  coloured: null,
   blurImages: false,
 }
 
@@ -61,6 +65,7 @@ export function filtersFromParams(params: URLSearchParams): MapFilters {
     includeCountryLevel: params.get('countryLevel') === '1',
     view: params.get('view') === 'density' ? 'density' : 'stories',
     colourBy: params.get('colour') === 'events' ? 'events' : 'topics',
+    coloured: params.has('coloured') ? list(params.get('coloured')) : null,
     blurImages: params.get('blur') === '1',
   }
 }
@@ -80,6 +85,7 @@ export function filtersToParams(filters: MapFilters, params: URLSearchParams): U
   set('countryLevel', filters.includeCountryLevel ? '1' : null)
   set('view', filters.view === 'density' ? 'density' : null)
   set('colour', filters.colourBy === 'events' ? 'events' : null)
+  set('coloured', filters.coloured === null ? null : filters.coloured.join(','))
   set('blur', filters.blurImages ? '1' : null)
   return next
 }
@@ -95,6 +101,11 @@ export function daysInWindow(anchor: number, ms: number): Set<string> {
     days.add(new Date(t).toISOString().slice(0, 10))
   }
   return days
+}
+
+/** How the map colours stories under these filters. */
+export function colouringOf(filters: MapFilters): Colouring {
+  return { by: filters.colourBy, coloured: new Set(filters.coloured ?? DEFAULT_COLOURED) }
 }
 
 export function effectiveTypes(filters: MapFilters, available: string[]): Set<string> {

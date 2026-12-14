@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { MapPoint, PlacedPoint } from '../data/types'
+import { DEFAULT_COLOURED } from '../theme'
 import {
+  colouringOf,
   daysInWindow,
   DEFAULT_FILTERS,
   effectiveTypes,
@@ -50,6 +52,7 @@ describe('URL filters', () => {
       includeCountryLevel: true,
       view: 'density' as const,
       colourBy: 'events' as const,
+      coloured: ['sport', 'health'],
       blurImages: true,
     }
     const params = filtersToParams(filters, new URLSearchParams('story=00006b6330883548'))
@@ -65,6 +68,13 @@ describe('URL filters', () => {
     expect(filters.topN).toBe(DEFAULT_FILTERS.topN)
     expect(filters.view).toBe('stories')
     expect(filters.colourBy).toBe('topics')
+  })
+
+  it('keep "no coloured type" apart from the default colours', () => {
+    const none = filtersToParams({ ...DEFAULT_FILTERS, coloured: [] }, new URLSearchParams())
+    expect(filtersFromParams(none).coloured).toEqual([])
+    expect([...colouringOf(filtersFromParams(none)).coloured]).toEqual([])
+    expect([...colouringOf(DEFAULT_FILTERS).coloured]).toEqual(DEFAULT_COLOURED)
   })
 
   it('tell "no type selected" apart from the default', () => {

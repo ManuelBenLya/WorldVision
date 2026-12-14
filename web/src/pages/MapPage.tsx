@@ -10,6 +10,7 @@ import { STORY_ID, storyShard } from '../data/shard'
 import type { Country, MapPoint, StoryDetails, StoryEvent } from '../data/types'
 import { decodeEntities, fmtDecimal, fmtInt, fmtPercent, fmtShortDateTime } from '../format'
 import {
+  colouringOf,
   daysInWindow,
   effectiveTypes,
   filterStories,
@@ -25,8 +26,11 @@ import { StoryPanel, Swatch, TopStories } from '../map/StoryPanel'
 import type { MapGroup } from '../theme'
 import {
   groupColor,
-  MAP_GROUP_ORDER,
+  hasMark,
+  isHollow,
+  legendGroups,
   MAP_MODE,
+  MAX_DISTINCT_COLOURS,
   mapGroupLabel,
   NEWS_TYPE_ORDER,
   storyGroup,
@@ -121,6 +125,7 @@ export default function MapPage() {
       ),
     [filters, typeOptions],
   )
+  const colouring = useMemo(() => colouringOf(filters), [filters])
   const { matching, shown, placed } = useMemo(
     () =>
       points.data && anchor !== null
@@ -142,11 +147,16 @@ export default function MapPage() {
   const groupCounts = new Map<MapGroup, number>()
   let conflicts = 0
   for (const p of shown) {
-    const group = storyGroup(p, filters.colourBy)
+    const group = storyGroup(p, colouring)
     groupCounts.set(group, (groupCounts.get(group) ?? 0) + 1)
     if (p.map_colour === 'conflict') conflicts += 1
   }
   const conflictShare = shown.length ? conflicts / shown.length : 0
+  const typeNames = new Map(typeOptions.map((o) => [o.value, o.label]))
+  const colourOptions = typeOptions.filter((o) => hasMark(o.value))
+  // Colours actually on screen: past three, some pairs look alike.
+  const legend = legendGroups(colouring).filter((g) => groupCounts.get(g))
+  const colouredCount = legend.filter((g) => g !== 'other').length
   const windowLabel = WINDOWS.find((w) => w.key === filters.window)?.label ?? ''
   const story = selected ? details.data?.find((s) => s.story_id === selected) : undefined
 
@@ -158,6 +168,8 @@ export default function MapPage() {
         update={update}
         typeOptions={typeOptions}
         selectedTypes={[...types]}
+        colourOptions={colourOptions}
+        selectedColoured={[...colouring.coloured].filter(hasMark)}
         countryOptions={countryOptions}
       />
       <div className="kpis">
@@ -183,20 +195,24 @@ export default function MapPage() {
               shown={placed}
               matching={matching}
               view={filters.view}
-              colourBy={filters.colourBy}
+              colouring={colouring}
               selected={selected}
               onSelect={select}
             />
             {filters.view === 'stories' && (
               <ul className="legend map-legend" aria-label="Legend">
-                {MAP_GROUP_ORDER[filters.colourBy]
-                  .filter((g) => groupCounts.get(g))
-                  .map((group) => (
-                    <li key={group}>
-                      <Swatch color={groupColor(group, MAP_MODE)} />
-                      {mapGroupLabel(group)} ({fmtInt(groupCounts.get(group))})
-                    </li>
-                  ))}
+                {legend.map((group) => (
+                  <li key={group}>
+                    <Swatch color={groupColor(group, MAP_MODE)} hollow={isHollow(group)} />
+                    {mapGroupLabel(group, colouring, typeNames)} ({fmtInt(groupCounts.get(group))})
+                  </li>
+                ))}
+                {colouring.by === 'topics' && colouredCount > MAX_DISTINCT_COLOURS && (
+                  <li className="legend-note">
+                    With more than {MAX_DISTINCT_COLOURS} colours some look alike: hover a dot to
+                    read its type.
+                  </li>
+                )}
                 {shown.length > placed.length && (
                   <li>Global, listed only ({fmtInt(shown.length - placed.length)})</li>
                 )}
@@ -223,13 +239,13 @@ export default function MapPage() {
               loading={details.isLoading || events.isLoading}
               blurImages={filters.blurImages}
               mode={mode}
-              colourBy={filters.colourBy}
+              colouring={colouring}
               onClose={() => {
                 select(null)
               }}
             />
           ) : (
-            <TopStories shown={shown} mode={mode} colourBy={filters.colourBy} onSelect={select} />
+            <TopStories shown={shown} mode={mode} colouring={colouring} onSelect={select} />
           )}
         </aside>
       </div>
@@ -286,12 +302,16 @@ function FilterBar({
   update,
   typeOptions,
   selectedTypes,
+  colourOptions,
+  selectedColoured,
   countryOptions,
 }: {
   filters: MapFilters
   update: (change: Partial<MapFilters>) => void
   typeOptions: { value: string; label: string }[]
   selectedTypes: string[]
+  colourOptions: { value: string; label: string }[]
+  selectedColoured: string[]
   countryOptions: { value: string; label: string }[]
 }) {
   // Typing updates the URL a moment after the last key, not on every key.
@@ -389,6 +409,17 @@ function FilterBar({
           </button>
         ))}
       </fieldset>
+      {filters.colourBy === 'topics' && (
+        <MultiSelect
+          label="Coloured types"
+          options={colourOptions}
+          selected={selectedColoured}
+          onChange={(coloured) => {
+            update({ coloured })
+          }}
+          placeholder="None"
+        />
+      )}
       <fieldset className="segmented" aria-label="View">
         {(['stories', 'density'] as const).map((view) => (
           <button

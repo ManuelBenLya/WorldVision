@@ -47,6 +47,25 @@ test('the legend follows the colour view', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('the reader picks the coloured types, with All and None', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto('/')
+  const legend = page.getByRole('list', { name: 'Legend' })
+  const picker = page.locator('.field', { hasText: 'Coloured types' })
+  await expect(legend).toContainText('Politics')
+
+  await picker.locator('summary').click()
+  await picker.getByRole('button', { name: 'None' }).click()
+  await expect(page).toHaveURL(/coloured=(&|$)/)
+  await expect(legend).not.toContainText('Politics')
+
+  await picker.getByRole('button', { name: 'All' }).click()
+  await expect(legend).toContainText('Politics')
+  await expect(legend).toContainText('Conflict')
+  await expect(page).toHaveURL(/coloured=[a-z_,]*conflict/)
+  expect(errors).toEqual([])
+})
+
 test('map filters live in the URL and survive a reload', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto('/')

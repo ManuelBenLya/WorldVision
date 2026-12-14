@@ -5,8 +5,16 @@ import type { GeoJSONSource, PointLike } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { MapPoint, PlacedPoint } from '../data/types'
 import { hasPoint } from '../data/types'
-import type { ColourBy } from '../theme'
-import { groupColor, MAP_MODE, sequentialRamp, SPACE, storyGroup, storyTypeLabel } from '../theme'
+import type { Colouring } from '../theme'
+import {
+  groupColor,
+  isHollow,
+  MAP_MODE,
+  sequentialRamp,
+  SPACE,
+  storyGroup,
+  storyTypeLabel,
+} from '../theme'
 import { basemapStyle, spaceStyle } from './basemap'
 import type { MapView } from './filters'
 import { radiusScale, spiralPositions } from './filters'
@@ -27,7 +35,7 @@ interface Props {
   shown: PlacedPoint[]
   matching: MapPoint[]
   view: MapView
-  colourBy: ColourBy
+  colouring: Colouring
   selected: string | null
   onSelect: (storyId: string) => void
 }
@@ -37,6 +45,8 @@ type Position = [number, number]
 
 /** Grey news types are drawn smaller and under the coloured ones, which stay in front. */
 const GREY_SCALE = 0.7
+/** A ring needs room to read as a ring: never smaller than this radius (px). */
+const RING_MIN_RADIUS = 4
 
 /** Where and how each story is drawn: its spiral position, colour, radius and layer. */
 interface Drawn {
@@ -45,20 +55,25 @@ interface Drawn {
   color: string
   radius: number
   coloured: boolean
+  /** Drawn as a ring (TYPE_MARKS): the less frequent types. */
+  hollow: boolean
 }
 
-function layout(shown: PlacedPoint[], colourBy: ColourBy): Drawn[] {
+function layout(shown: PlacedPoint[], colouring: Colouring): Drawn[] {
   const positions = spiralPositions(shown)
   const radius = radiusScale(shown)
   return shown.map((p, i) => {
-    const group = storyGroup(p, colourBy)
+    const group = storyGroup(p, colouring)
     const coloured = group !== 'other'
+    const hollow = isHollow(group)
+    const r = radius(p.importance) * (coloured ? 1 : GREY_SCALE)
     return {
       id: i,
       at: positions[i] ?? [p.lon, p.lat],
       color: groupColor(group, MAP_MODE),
-      radius: radius(p.importance) * (coloured ? 1 : GREY_SCALE),
+      radius: hollow ? Math.max(r, RING_MIN_RADIUS) : r,
       coloured,
+      hollow,
     }
   })
 }
@@ -67,7 +82,13 @@ function storyFeatures(shown: PlacedPoint[], drawn: Drawn[]): Collection {
   return {
     type: 'FeatureCollection',
     features: shown.map((p, i) => {
-      const d = drawn[i] ?? { at: [p.lon, p.lat], color: SPACE.ink, radius: 4, coloured: false }
+      const d = drawn[i] ?? {
+        at: [p.lon, p.lat],
+        color: SPACE.ink,
+        radius: 4,
+        coloured: false,
+        hollow: false,
+      }
       return {
         type: 'Feature',
         id: i,
@@ -77,6 +98,7 @@ function storyFeatures(shown: PlacedPoint[], drawn: Drawn[]): Collection {
           color: d.color,
           radius: d.radius,
           layer: d.coloured ? 1 : 0,
+          hollow: d.hollow,
         },
       }
     }),
@@ -141,10 +163,10 @@ function onNearSide(map: MapLibreMap, at: Position): boolean {
  * run change (only the sources' data is replaced). Hover and click effects are DOM
  * markers animated by CSS (ripple.ts); the globe turns slowly while idle (spin.ts).
  */
-export function StoryMap({ shown, matching, view, colourBy, selected, onSelect }: Props) {
+export function StoryMap({ shown, matching, view, colouring, selected, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
-  const drawn = useMemo(() => layout(shown, colourBy), [shown, colourBy])
+  const drawn = useMemo(() => layout(shown, colouring), [shown, colouring])
   const latest = useRef({ shown, drawn, matching, view, selected, onSelect })
   useLayoutEffect(() => {
     latest.current = { shown, drawn, matching, view, selected, onSelect }
@@ -236,7 +258,7 @@ export function StoryMap({ shown, matching, view, colourBy, selected, onSelect }
         layout: { 'circle-sort-key': ['get', 'layer'] },
         paint: {
           'circle-color': ['get', 'color'],
-          'circle-opacity': 0.95,
+          'circle-opacity': ['case', ['boolean', ['get', 'hollow'], false], 0.12, 0.95],
           'circle-radius': [
             '+',
             ['get', 'radius'],
@@ -246,12 +268,16 @@ export function StoryMap({ shown, matching, view, colourBy, selected, onSelect }
             'case',
             ['boolean', ['feature-state', 'selected'], false],
             SPACE.ink,
+            ['boolean', ['get', 'hollow'], false],
+            ['get', 'color'],
             SPACE.ocean,
           ],
           'circle-stroke-width': [
             'case',
             ['boolean', ['feature-state', 'selected'], false],
             2.5,
+            ['boolean', ['get', 'hollow'], false],
+            2,
             0.75,
           ],
           'circle-pitch-alignment': 'map',

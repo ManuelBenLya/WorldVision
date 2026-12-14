@@ -9,8 +9,8 @@ import {
   splitNames,
   titleCase,
 } from '../format'
-import type { ColourBy, Mode } from '../theme'
-import { groupColor, storyGroup, storyTypeLabel } from '../theme'
+import type { Colouring, Mode } from '../theme'
+import { groupColor, isHollow, storyGroup, storyTypeLabel } from '../theme'
 
 const PRECISION: Record<string, string> = {
   city: 'city',
@@ -18,8 +18,15 @@ const PRECISION: Record<string, string> = {
   country: 'country only',
 }
 
-export function Swatch({ color }: { color: string }) {
-  return <span className="swatch" style={{ background: color }} aria-hidden="true" />
+/** A legend mark: a filled dot, or a ring for the types the map draws as rings. */
+export function Swatch({ color, hollow = false }: { color: string; hollow?: boolean }) {
+  return (
+    <span
+      className={hollow ? 'swatch swatch-ring' : 'swatch'}
+      style={hollow ? { borderColor: color } : { background: color }}
+      aria-hidden="true"
+    />
+  )
 }
 
 export function StoryPanel({
@@ -28,7 +35,7 @@ export function StoryPanel({
   loading,
   blurImages,
   mode,
-  colourBy,
+  colouring,
   onClose,
 }: {
   story: StoryDetails | undefined
@@ -36,7 +43,7 @@ export function StoryPanel({
   loading: boolean
   blurImages: boolean
   mode: Mode
-  colourBy: ColourBy
+  colouring: Colouring
   onClose: () => void
 }) {
   if (!story) {
@@ -51,7 +58,8 @@ export function StoryPanel({
       </section>
     )
   }
-  const color = groupColor(storyGroup(story, colourBy), mode)
+  const group = storyGroup(story, colouring)
+  const color = groupColor(group, mode)
   const url = safeUrl(story.source_url)
   const image = safeUrl(story.image_url)
   const others = story.n_outlets - 1
@@ -86,7 +94,7 @@ export function StoryPanel({
         )}
       </h2>
       <p className="story-meta">
-        <Swatch color={color} />
+        <Swatch color={color} hollow={isHollow(group)} />
         {[storyTypeLabel(story), story.topic_name].filter(Boolean).join(' · ')} ·{' '}
         <strong>{story.source_name}</strong>
         {others > 0 && ` and ${fmtInt(others)} more outlets`}
@@ -183,12 +191,12 @@ export function StoryPanel({
 export function TopStories({
   shown,
   mode,
-  colourBy,
+  colouring,
   onSelect,
 }: {
   shown: MapPoint[]
   mode: Mode
-  colourBy: ColourBy
+  colouring: Colouring
   onSelect: (storyId: string) => void
 }) {
   return (
@@ -196,19 +204,22 @@ export function TopStories({
       <h2 className="panel-heading">Click a point on the map</h2>
       <p className="caption">Or start with the top stories of the window:</p>
       <ol className="top-stories">
-        {shown.slice(0, 6).map((story) => (
-          <li key={story.story_id}>
-            <button
-              type="button"
-              onClick={() => {
-                onSelect(story.story_id)
-              }}
-            >
-              <Swatch color={groupColor(storyGroup(story, colourBy), mode)} />
-              <span>{decodeEntities(story.title)}</span>
-            </button>
-          </li>
-        ))}
+        {shown.slice(0, 6).map((story) => {
+          const group = storyGroup(story, colouring)
+          return (
+            <li key={story.story_id}>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelect(story.story_id)
+                }}
+              >
+                <Swatch color={groupColor(group, mode)} hollow={isHollow(group)} />
+                <span>{decodeEntities(story.title)}</span>
+              </button>
+            </li>
+          )
+        })}
       </ol>
     </section>
   )

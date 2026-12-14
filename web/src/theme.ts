@@ -1,27 +1,36 @@
 /**
  * Colours of the reference palette (dataviz skill), validated with validate_palette.js
- * --pairs all: a map compares every colour against every other, so it shows 3 categorical
- * colours at a time plus grey (no 4-colour subset of the palette passes on the globe). The
- * news map has two views of 3 colours that share no hue, so a colour always names the same
- * type: events (conflict, protests, cooperation) and topics (politics, economy, culture).
- * Do not add a 4th hue to either.
+ * --pairs all: a map compares every colour against every other, so only 3 categorical
+ * colours at a time pass on the globe (no 4-colour subset of the palette does). The news
+ * map's two views stay within that by default: events (conflict, protests, cooperation) and
+ * topics (politics, economy, culture). In the topics view the reader may colour more types:
+ * past three, some pairs look alike and the legend says so.
  */
 
 export type Mode = 'light' | 'dark'
 export type Group = 'conflict' | 'protest' | 'cooperation' | 'other'
 
+/** The eight categorical hues of the palette, light and dark steps. */
+const HUES = {
+  orange: { light: '#f47230', dark: '#e76624' },
+  blue: { light: '#257de0', dark: '#338ced' },
+  aqua: { light: '#00b894', dark: '#00a888' },
+  yellow: { light: '#f2a600', dark: '#d28e05' },
+  magenta: { light: '#ee7fac', dark: '#e24d8b' },
+  green: { light: '#008a17', dark: '#0aac23' },
+  violet: { light: '#6a4ce2', dark: '#9887ef' },
+  red: { light: '#ec4647', dark: '#eb6263' },
+} as const
+
 export const GROUPS: Record<Group, { label: string; light: string; dark: string }> = {
-  conflict: { label: 'Conflict (violence, coercion, threats)', light: '#f47230', dark: '#e76624' },
-  protest: { label: 'Protests', light: '#257de0', dark: '#338ced' },
-  cooperation: { label: 'Cooperation and diplomacy', light: '#00b894', dark: '#00a888' },
+  conflict: { label: 'Conflict (violence, coercion, threats)', ...HUES.orange },
+  protest: { label: 'Protests', ...HUES.blue },
+  cooperation: { label: 'Cooperation and diplomacy', ...HUES.aqua },
   other: { label: 'Statements and verbal tension', light: '#8a8a8a', dark: '#7a7a7a' },
 }
 
-export const GROUP_ORDER: Group[] = ['conflict', 'protest', 'cooperation', 'other']
-
 /**
- * Map stories have a news type (ref_news_types, ADR-0011): three colour the map, the
- * others are grey and named. The order is the seed's.
+ * Map stories have a news type (ref_news_types, ADR-0011). The order is the seed's.
  */
 export const NEWS_TYPE_ORDER = [
   'conflict',
@@ -41,39 +50,70 @@ export const NEWS_TYPE_ORDER = [
   'unclassified',
 ]
 
-/**
- * The news map's second view colours the most frequent grey types (a third of the labelled
- * stories are politics). The list is fixed, not ranked per window: a colour follows its type.
- */
-export type TopicGroup = 'politics' | 'economy' | 'culture'
-export type MapGroup = Group | TopicGroup
 export type ColourBy = 'topics' | 'events'
 
-export const TOPIC_GROUPS: Record<TopicGroup, { label: string; light: string; dark: string }> = {
-  politics: { label: 'Politics', light: '#f2a600', dark: '#d28e05' },
-  economy: { label: 'Economy', light: '#6a4ce2', dark: '#9887ef' },
-  culture: { label: 'Culture and entertainment', light: '#ee7fac', dark: '#e24d8b' },
+/** How the map colours stories: the view, and in the topics view the types it colours. */
+export interface Colouring {
+  by: ColourBy
+  coloured: ReadonlySet<string>
 }
 
-export const MAP_GROUP_ORDER: Record<ColourBy, MapGroup[]> = {
-  topics: ['politics', 'economy', 'culture', 'other'],
-  events: ['conflict', 'protest', 'cooperation', 'other'],
+/** Map key of a story: a news type with a mark, or 'other' for grey. */
+export type MapGroup = string
+
+/**
+ * Every news type that can be coloured has a fixed mark, so a type keeps its colour
+ * whatever else is selected. The palette has eight hues and there are thirteen types: the
+ * eight most frequent are filled dots, the five least frequent are rings of a hue already
+ * used by an unrelated type (composite encoding, not new hues). The events types keep the
+ * colours of the events view.
+ */
+export const TYPE_MARKS: Record<string, { light: string; dark: string; hollow: boolean }> = {
+  conflict: { ...HUES.orange, hollow: false },
+  protest: { ...HUES.blue, hollow: false },
+  cooperation: { ...HUES.aqua, hollow: false },
+  politics: { ...HUES.yellow, hollow: false },
+  economy: { ...HUES.violet, hollow: false },
+  culture: { ...HUES.magenta, hollow: false },
+  crime_justice: { ...HUES.red, hollow: false },
+  society: { ...HUES.green, hollow: false },
+  science_tech: { ...HUES.blue, hollow: true },
+  health: { ...HUES.aqua, hollow: true },
+  disasters: { ...HUES.red, hollow: true },
+  environment: { ...HUES.green, hollow: true },
+  sport: { ...HUES.violet, hollow: true },
 }
 
-function isTopic(type: string): type is TopicGroup {
-  return Object.hasOwn(TOPIC_GROUPS, type)
+/** What the topics view colours until the reader picks: three types, which pass together. */
+export const DEFAULT_COLOURED = ['politics', 'economy', 'culture']
+
+/** Past this many colours at once, some pairs look alike on the globe. */
+export const MAX_DISTINCT_COLOURS = 3
+
+export function hasMark(type: string): boolean {
+  return Object.hasOwn(TYPE_MARKS, type)
 }
 
 /**
- * A story's colour in a view. Events: its type when its events confirm it (`map_colour`).
- * Topics: its type when it is one of the three. Anything else is grey.
+ * A story's key in a view. Events: its type when its events confirm it (`map_colour`).
+ * Topics: its type when the reader colours it. Anything else is grey ('other').
  */
 export function storyGroup(
   story: { news_type: string; map_colour: Exclude<Group, 'other'> | null },
-  by: ColourBy,
+  colouring: Colouring,
 ): MapGroup {
-  if (by === 'events') return story.map_colour ?? 'other'
-  return isTopic(story.news_type) ? story.news_type : 'other'
+  if (colouring.by === 'events') return story.map_colour ?? 'other'
+  const type = story.news_type
+  return colouring.coloured.has(type) && hasMark(type) ? type : 'other'
+}
+
+/** The legend's keys, in the seed's order, grey last. */
+export function legendGroups(colouring: Colouring): MapGroup[] {
+  const keys =
+    colouring.by === 'events'
+      ? (['conflict', 'protest', 'cooperation'] as string[])
+      : NEWS_TYPE_ORDER.filter((t) => colouring.coloured.has(t) && hasMark(t))
+  return [...keys, 'other']
 }
 
 /** The type's name, flagged when the LLM read a coloured type its events do not confirm. */
@@ -89,14 +129,24 @@ export function storyTypeLabel(story: {
 }
 
 /** On the map the grey stories are the other news types, not the statements of the event
- *  charts. */
-export function mapGroupLabel(group: MapGroup): string {
+ *  charts. Topic names come from the data (`news_type_name`). */
+export function mapGroupLabel(
+  group: MapGroup,
+  colouring: Colouring,
+  names: ReadonlyMap<string, string>,
+): string {
   if (group === 'other') return 'Other news types'
-  return isTopic(group) ? TOPIC_GROUPS[group].label : GROUPS[group].label
+  if (colouring.by === 'events' && group in GROUPS) return GROUPS[group as Group].label
+  return names.get(group) ?? group
 }
 
 export function groupColor(group: MapGroup, mode: Mode): string {
-  return isTopic(group) ? TOPIC_GROUPS[group][mode] : GROUPS[group][mode]
+  return hasMark(group) ? (TYPE_MARKS[group]?.[mode] ?? GROUPS.other[mode]) : GROUPS.other[mode]
+}
+
+/** A ring instead of a filled dot: the five least frequent types. */
+export function isHollow(group: MapGroup): boolean {
+  return hasMark(group) && (TYPE_MARKS[group]?.hollow ?? false)
 }
 
 /**

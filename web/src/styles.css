@@ -439,6 +439,20 @@ input[type='search'] {
   flex: none;
 }
 
+/* The types the map draws as rings (theme.ts TYPE_MARKS). */
+.swatch-ring {
+  box-sizing: border-box;
+  border: 2px solid;
+  background: transparent;
+}
+
+/* Inside the map legend, which is dark in both page themes. */
+.legend-note {
+  max-width: 16rem;
+  opacity: 0.8;
+  font-size: 0.8em;
+}
+
 .line-key {
   display: inline-block;
   width: 14px;
