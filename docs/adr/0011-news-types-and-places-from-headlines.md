@@ -145,8 +145,9 @@ coloured stories are those found with their colour.
 - **Each prompt change voids the measurement.** A test pins the prompt's fingerprint.
 - **Schema.** The labels live in a new bronze table, `headline_labels` (type, place). The
   old `headline_classes` files are no longer read.
-- **Still to measure:** the production map on a freshly labelled day, labelled blind
-  after the deployment.
+- **Not measured after the deployment.** A blind check of the production map on a freshly
+  labelled day was planned; the milestone was closed on 2026-12-14 after testing the
+  deployed map by hand, without it.
 - **Only one annotator,** an LLM, labelled both days, as in ADR-0009.
 - **The experiment cost $1.79 of Bedrock** (round 3, cap $3).
 

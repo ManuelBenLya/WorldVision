@@ -188,6 +188,7 @@ tests/              pytest + fixtures
 - [ADR-0009](docs/adr/0009-map-story-classifier-comparison.md) · An LLM, not a word list, should read map headlines
 - [ADR-0010](docs/adr/0010-no-streaming-phase.md) · No streaming phase: its cost buys nothing the map needs
 - [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) · The LLM reads each map headline for its news type and its place
+- [ADR-0012](docs/adr/0012-group-same-event-stories.md) · Stories about the same event are one point, grouped by headline vectors
 
 ## Roadmap
 
