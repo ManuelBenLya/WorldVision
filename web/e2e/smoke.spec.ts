@@ -24,6 +24,11 @@ test('the map opens a story from the top stories list', async ({ page }) => {
   await expect(page).toHaveURL(/[?&]story=[0-9a-f]{16}\b/)
   await expect(page.locator('.story-title')).toContainText(title.slice(0, 20))
   await expect(page.getByText(/Extracted CAMEO events/)).toBeVisible()
+  // The first of the list is the most important story that matches the filters.
+  const metrics = page.locator('.story-metrics')
+  await expect(metrics).toContainText(/#1 of \d+/)
+  await expect(metrics).toContainText('Outlets')
+  await expect(metrics).toContainText(/wording/)
   // The globe marks the open story with a pulse (a DOM marker on its surface).
   await expect(page.locator('.story-map .ripple-selected')).toHaveCount(1)
 

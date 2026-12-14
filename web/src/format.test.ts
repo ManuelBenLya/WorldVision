@@ -9,6 +9,7 @@ import {
   safeUrl,
   splitNames,
   titleCase,
+  toneLabel,
 } from './format'
 
 describe('number formats', () => {
@@ -31,6 +32,17 @@ describe('relatedHeadlines', () => {
     expect(relatedHeadlines(1)).toBeNull()
     expect(relatedHeadlines(2)).toBe('+1 related headline')
     expect(relatedHeadlines(1205)).toBe('+1,204 related headlines')
+  })
+})
+
+describe('toneLabel', () => {
+  it("names the wording of GDELT's tone", () => {
+    expect(toneLabel(-7.1)).toBe('very negative wording')
+    expect(toneLabel(-2)).toBe('negative wording')
+    expect(toneLabel(-0.9)).toBe('neutral wording')
+    expect(toneLabel(2.1)).toBe('positive wording')
+    expect(toneLabel(5.4)).toBe('very positive wording')
+    expect(toneLabel(null)).toBeNull()
   })
 })
 

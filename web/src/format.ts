@@ -23,6 +23,20 @@ export function fmtSigned(value: number | null | undefined, digits = 1): string 
   return `${value > 0 ? '+' : ''}${value.toFixed(digits)}`
 }
 
+/**
+ * A word for GDELT's tone of an article: the share of positive words minus the share of
+ * negative ones, in percent. Most stories fall between -8 and +5. It describes the wording,
+ * not how serious the event is.
+ */
+export function toneLabel(tone: number | null | undefined): string | null {
+  if (tone == null || Number.isNaN(tone)) return null
+  if (tone <= -5) return 'very negative wording'
+  if (tone <= -1.5) return 'negative wording'
+  if (tone < 1.5) return 'neutral wording'
+  if (tone < 5) return 'positive wording'
+  return 'very positive wording'
+}
+
 export function fmtPercent(value: number | null | undefined): string {
   return value == null || Number.isNaN(value) ? '—' : `${Math.round(value * 100)}%`
 }

@@ -9,6 +9,7 @@ import {
   safeUrl,
   splitNames,
   titleCase,
+  toneLabel,
 } from '../format'
 import type { Colouring, Mode } from '../theme'
 import { groupColor, isHollow, storyGroup, storyTypeLabel } from '../theme'
@@ -32,6 +33,7 @@ export function Swatch({ color, hollow = false }: { color: string; hollow?: bool
 
 export function StoryPanel({
   story,
+  rank,
   headlines,
   events,
   loading,
@@ -41,6 +43,8 @@ export function StoryPanel({
   onClose,
 }: {
   story: StoryDetails | undefined
+  /** The story's place by importance among those matching the filters, if it is one. */
+  rank: { position: number; of: number } | null
   /** The other headlines of a point that stands for several stories (ADR-0012). */
   headlines: StoryHeadline[]
   events: StoryEvent[]
@@ -68,6 +72,7 @@ export function StoryPanel({
   const image = safeUrl(story.image_url)
   const others = story.n_outlets - 1
   const actors = [story.actor1_name, story.actor2_name].filter(Boolean).join(' → ')
+  const tone = toneLabel(story.tone)
   const persons = splitNames(story.persons_raw)
   const organizations = splitNames(story.organizations_raw)
   return (
@@ -104,17 +109,27 @@ export function StoryPanel({
         {others > 0 && ` and ${fmtInt(others)} more outlets`}
       </p>
       <dl className="story-metrics">
-        <div>
+        <div title="How widely the story was covered: the outlets that published it and GDELT's counts of sources and articles, on a log scale. The rank is among the stories that match the filters.">
           <dt>Importance</dt>
-          <dd>{fmtDecimal(story.importance)}</dd>
+          <dd>
+            {fmtDecimal(story.importance)}
+            {rank && (
+              <small>
+                #{fmtInt(rank.position)} of {fmtInt(rank.of)}
+              </small>
+            )}
+          </dd>
         </div>
-        <div>
-          <dt>Sources</dt>
-          <dd>{fmtInt(story.num_sources)}</dd>
+        <div title="Outlets that published the story, across all its headlines.">
+          <dt>Outlets</dt>
+          <dd>{fmtInt(story.n_outlets)}</dd>
         </div>
-        <div>
+        <div title="GDELT's tone of the article's wording: the share of positive words minus the share of negative ones, in percent. Most stories fall between -8 and +5. It describes the language, not how serious the event is.">
           <dt>Tone</dt>
-          <dd>{fmtSigned(story.tone)}</dd>
+          <dd>
+            {fmtSigned(story.tone)}
+            {tone && <small>{tone}</small>}
+          </dd>
         </div>
       </dl>
       <dl className="story-facts">

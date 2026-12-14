@@ -144,6 +144,24 @@ export function filterStories(
   return { matching, shown, placed: shown.filter(hasPoint) }
 }
 
+/**
+ * A story's place by importance among the stories that match the filters: 1 for the most
+ * important, ties sharing a place. Null when the story is not among them.
+ */
+export function importanceRank(
+  storyId: string,
+  importance: number,
+  matching: MapPoint[],
+): { position: number; of: number } | null {
+  let above = 0
+  let found = false
+  for (const p of matching) {
+    if (p.importance > importance) above += 1
+    if (p.story_id === storyId) found = true
+  }
+  return found ? { position: above + 1, of: matching.length } : null
+}
+
 function byImportance(a: MapPoint, b: MapPoint): number {
   // Ties by id with a plain comparison: ids are lowercase hex, so it is the order
   // localeCompare gives, far faster.

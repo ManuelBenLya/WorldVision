@@ -9,6 +9,7 @@ import {
   filterStories,
   filtersFromParams,
   filtersToParams,
+  importanceRank,
   radiusScale,
   spiralPositions,
   topStories,
@@ -164,6 +165,25 @@ describe('topStories', () => {
     for (const n of [1, 37, 250, 499, 500, 600]) {
       expect(topStories(stories, n)).toEqual(full.slice(0, n))
     }
+  })
+})
+
+describe('importanceRank', () => {
+  const stories = [
+    point({ story_id: 'a', importance: 5 }),
+    point({ story_id: 'b', importance: 3 }),
+    point({ story_id: 'c', importance: 3 }),
+    point({ story_id: 'd', importance: 1 }),
+  ]
+
+  it('places a story among those matching the filters, ties sharing a place', () => {
+    expect(importanceRank('a', 5, stories)).toEqual({ position: 1, of: 4 })
+    expect(importanceRank('c', 3, stories)).toEqual({ position: 2, of: 4 })
+    expect(importanceRank('d', 1, stories)).toEqual({ position: 4, of: 4 })
+  })
+
+  it('gives no place to a story the filters leave out', () => {
+    expect(importanceRank('z', 9, stories)).toBeNull()
   })
 })
 

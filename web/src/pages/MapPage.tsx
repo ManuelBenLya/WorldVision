@@ -17,6 +17,7 @@ import {
   filterStories,
   filtersFromParams,
   filtersToParams,
+  importanceRank,
   TOP_N,
   WINDOWS,
   windowMs,
@@ -169,6 +170,7 @@ export default function MapPage() {
   const colouredCount = legend.filter((g) => g !== 'other').length
   const windowLabel = WINDOWS.find((w) => w.key === filters.window)?.label ?? ''
   const story = selected ? details.data?.find((s) => s.story_id === selected) : undefined
+  const rank = story ? importanceRank(story.story_id, story.importance, matching) : null
 
   return (
     <div className="map-page">
@@ -256,6 +258,7 @@ export default function MapPage() {
           {selected ? (
             <StoryPanel
               story={story}
+              rank={rank}
               headlines={(headlines.data ?? []).filter((h) => h.story_id === selected)}
               events={(events.data ?? []).filter((e) => e.story_id === selected)}
               loading={details.isLoading || events.isLoading || headlines.isLoading}
