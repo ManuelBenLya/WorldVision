@@ -5,6 +5,7 @@ import {
   fmtInt,
   fmtPercent,
   fmtSigned,
+  relatedHeadlines,
   safeUrl,
   splitNames,
   titleCase,
@@ -22,6 +23,14 @@ describe('number formats', () => {
     expect(fmtSigned(2.25)).toBe('+2.3')
     expect(fmtSigned(-1)).toBe('-1.0')
     expect(fmtPercent(0.236)).toBe('24%')
+  })
+})
+
+describe('relatedHeadlines', () => {
+  it('counts the other headlines of a point that stands for several stories', () => {
+    expect(relatedHeadlines(1)).toBeNull()
+    expect(relatedHeadlines(2)).toBe('+1 related headline')
+    expect(relatedHeadlines(1205)).toBe('+1,204 related headlines')
   })
 })
 

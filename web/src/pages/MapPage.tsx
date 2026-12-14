@@ -7,7 +7,7 @@ import { useTheme } from '../components/ThemeProvider'
 import { useFiles, useManifest } from '../data/hooks'
 import { dataUntil, tableFiles } from '../data/manifest'
 import { STORY_ID, storyShard } from '../data/shard'
-import type { Country, MapPoint, StoryDetails, StoryEvent } from '../data/types'
+import type { Country, MapPoint, StoryDetails, StoryEvent, StoryHeadline } from '../data/types'
 import { hasPoint } from '../data/types'
 import { decodeEntities, fmtDecimal, fmtInt, fmtPercent, fmtShortDateTime } from '../format'
 import {
@@ -79,6 +79,10 @@ export default function MapPage() {
   )
   const events = useFiles<StoryEvent>(
     shard === null ? [] : tableFiles(manifest.data, 'story_events', (p) => p === shard),
+    `shard-${shard}`,
+  )
+  const headlines = useFiles<StoryHeadline>(
+    shard === null ? [] : tableFiles(manifest.data, 'story_headlines', (p) => p === shard),
     `shard-${shard}`,
   )
 
@@ -252,8 +256,9 @@ export default function MapPage() {
           {selected ? (
             <StoryPanel
               story={story}
+              headlines={(headlines.data ?? []).filter((h) => h.story_id === selected)}
               events={(events.data ?? []).filter((e) => e.story_id === selected)}
-              loading={details.isLoading || events.isLoading}
+              loading={details.isLoading || events.isLoading || headlines.isLoading}
               blurImages={filters.blurImages}
               mode={mode}
               colouring={colouring}

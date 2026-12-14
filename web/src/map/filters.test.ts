@@ -25,6 +25,7 @@ function point(overrides: Partial<MapPoint>): PlacedPoint {
     title: 'A headline',
     source_name: 'example.com',
     n_outlets: 1,
+    n_stories: 1,
     importance: 1,
     news_type: 'protest',
     news_type_name: 'Protests',

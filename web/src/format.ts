@@ -8,6 +8,12 @@ export function fmtInt(value: number | null | undefined): string {
   return value == null || Number.isNaN(value) ? '—' : integer.format(value)
 }
 
+/** "+2 related headlines" for a map point that stands for 3 stories (ADR-0012); null for one. */
+export function relatedHeadlines(nStories: number): string | null {
+  const others = nStories - 1
+  return others > 0 ? `+${fmtInt(others)} related headline${others === 1 ? '' : 's'}` : null
+}
+
 export function fmtDecimal(value: number | null | undefined): string {
   return value == null || Number.isNaN(value) ? '—' : oneDecimal.format(value)
 }

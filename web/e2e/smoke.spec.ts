@@ -68,6 +68,19 @@ test('the reader picks the coloured types, with All and None', async ({ page }) 
   expect(errors).toEqual([])
 })
 
+// The fixture groups two of its stories as one event (tests/fixtures/story_groups.csv).
+test('a point that stands for several stories lists their other headlines', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto('/')
+  const grouped = page.locator('.top-stories button', { hasText: '+1 related headline' })
+  await expect(grouped).toHaveCount(1)
+  await grouped.click()
+  const related = page.locator('.story-related')
+  await expect(related.locator('summary')).toHaveText('Related headlines (1)')
+  await expect(related.getByRole('link')).toHaveText(/House to vote on a bill/)
+  expect(errors).toEqual([])
+})
+
 test('map filters live in the URL and survive a reload', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto('/')

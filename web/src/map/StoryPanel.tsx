@@ -1,10 +1,11 @@
-import type { MapPoint, StoryDetails, StoryEvent } from '../data/types'
+import type { MapPoint, StoryDetails, StoryEvent, StoryHeadline } from '../data/types'
 import {
   decodeEntities,
   fmtDecimal,
   fmtInt,
   fmtShortDateTime,
   fmtSigned,
+  relatedHeadlines,
   safeUrl,
   splitNames,
   titleCase,
@@ -31,6 +32,7 @@ export function Swatch({ color, hollow = false }: { color: string; hollow?: bool
 
 export function StoryPanel({
   story,
+  headlines,
   events,
   loading,
   blurImages,
@@ -39,6 +41,8 @@ export function StoryPanel({
   onClose,
 }: {
   story: StoryDetails | undefined
+  /** The other headlines of a point that stands for several stories (ADR-0012). */
+  headlines: StoryHeadline[]
   events: StoryEvent[]
   loading: boolean
   blurImages: boolean
@@ -146,6 +150,7 @@ export function StoryPanel({
           </>
         )}
       </dl>
+      {headlines.length > 0 && <RelatedHeadlines headlines={headlines} />}
       <details className="story-events">
         <summary>Extracted CAMEO events ({fmtInt(events.length)})</summary>
         <div className="table-scroll">
@@ -187,6 +192,43 @@ export function StoryPanel({
   )
 }
 
+/** The headlines of the other outlets' stories about the same event, most covered first. */
+function RelatedHeadlines({ headlines }: { headlines: StoryHeadline[] }) {
+  const sorted = [...headlines].sort(
+    (a, b) => b.n_outlets - a.n_outlets || a.first_seen - b.first_seen,
+  )
+  return (
+    <details className="story-related" open>
+      <summary>Related headlines ({fmtInt(headlines.length)})</summary>
+      <p className="caption">
+        Other outlets' headlines about the same event, grouped by what they say. The map draws them
+        as this one point.
+      </p>
+      <ul>
+        {sorted.map((h) => {
+          const link = safeUrl(h.source_url)
+          const more = h.n_outlets - 1
+          return (
+            <li key={h.source_url}>
+              {link ? (
+                <a href={link} target="_blank" rel="noreferrer">
+                  {decodeEntities(h.title)}
+                </a>
+              ) : (
+                decodeEntities(h.title)
+              )}
+              <span className="story-related-source">
+                {h.source_name}
+                {more > 0 && ` and ${fmtInt(more)} more`}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </details>
+  )
+}
+
 /** Story titles as buttons (keyboard friendly), each with its mark on the map. */
 function StoryButtons({
   stories,
@@ -212,7 +254,12 @@ function StoryButtons({
               }}
             >
               <Swatch color={groupColor(group, mode)} hollow={isHollow(group)} />
-              <span>{decodeEntities(story.title)}</span>
+              <span>
+                {decodeEntities(story.title)}
+                {story.n_stories > 1 && (
+                  <small className="related-count">{relatedHeadlines(story.n_stories)}</small>
+                )}
+              </span>
             </button>
           </li>
         )

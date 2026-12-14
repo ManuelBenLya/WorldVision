@@ -7,6 +7,9 @@ export interface MapPoint {
   title: string
   source_name: string | null
   n_outlets: number
+  /** How many headlines the point stands for: the stories about the same event grouped
+   *  into it (ADR-0012), 1 when it is alone. */
+  n_stories: number
   importance: number
   /** What the story is about (ref_news_types, ADR-0011); three types colour the map. */
   news_type: string
@@ -54,6 +57,16 @@ export interface StoryDetails extends Omit<MapPoint, 'last_seen'> {
   organizations_raw: string | null
   first_seen: number
   last_seen: number
+}
+
+/** Another headline of a point that stands for several stories (ADR-0012). */
+export interface StoryHeadline {
+  story_id: string
+  title: string
+  source_url: string
+  source_name: string | null
+  n_outlets: number
+  first_seen: number
 }
 
 export interface StoryEvent {

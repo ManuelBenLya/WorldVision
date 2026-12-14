@@ -5,6 +5,7 @@ import type { GeoJSONSource, PointLike } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { MapPoint, PlacedPoint } from '../data/types'
 import { hasPoint } from '../data/types'
+import { relatedHeadlines } from '../format'
 import type { Colouring } from '../theme'
 import {
   groupColor,
@@ -127,6 +128,7 @@ function tooltip(story: MapPoint): HTMLElement {
       [storyTypeLabel(story), story.topic_name, story.location_name].filter(Boolean).join(' · '),
     ],
     ['div', story.source_name],
+    ['div', relatedHeadlines(story.n_stories)],
   ]
   for (const [tag, value] of lines) {
     if (value) {
