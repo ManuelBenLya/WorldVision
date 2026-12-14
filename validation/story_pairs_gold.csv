@@ -1,0 +1,334 @@
+set,band,band_pairs,similarity,label,title_a,title_b
+tune,0.80,262,0.9973,same,"Huge blast levels Serbian explosives factory, killing at least 11 and injuring over 1,770","Huge blast levels Serbian explosives factory, killing at least 11 and injuring more than 1,770"
+tune,0.80,262,0.9940,same,Vance to tell Fortune 100 CEOs: Trump 'won the argument' on immigration,Vance to tell Fortune 100 CEOs that Trump 'won the argument' on immigration
+tune,0.80,262,0.9931,same,"Trump urges Zelenskiy to go to Moscow for peace talks, FT reports","Trump urges Zelenskiy to go to Moscow for peace negotiations, FT reports"
+tune,0.80,262,0.9875,same,Vance to tell Fortune 100 CEOs that Trump 'won' immigration argument,Vance to tell Fortune 100 CEOs that Trump 'won the argument' on immigration
+tune,0.80,262,0.9600,same,"Pope Leo XIV announces his first new cardinals, adding 7 new 'princes' of the church","Pope Leo names his first new cardinals, 7 'princes' added to the church - National"
+tune,0.80,262,0.9561,same,Carles Puigdemont returns to Spain after years in exile,Carles Puigdemont Returns to Spain After Nine Years in Exile
+tune,0.80,262,0.9519,same,"Tiger that escaped Indian zoo safely recaptured, forest minister says",Tiger that escaped Indian zoo safely recaptured
+tune,0.80,262,0.9369,same,Foreign press association calls on new Israel PM to reopen Gaza to journalists,Press association calls on new Israel PM to reopen Gaza to foreign journalists
+tune,0.80,262,0.9347,same,Airlines say data from over half a million customers has been compromised in data breaches,Airlines say data from over half a million customers has been compromised
+tune,0.80,262,0.9344,same,DIPLOMATIC APPOINTMENT: Eisenkot Names Ron Prosor As Israel's New Ambassador To The United States – The Yeshiva World,Eisenkot names Ron Prosor as Israel's ambassador to the US
+tune,0.80,262,0.9258,same,"19-year-old man kills 1 and injures another in a 'targeted attack' at a Milwaukee mosque, police say | Associated Press","Man kills 1 and injures another in 'targeted attack' at Milwaukee mosque, police say"
+tune,0.80,262,0.9220,same,Mid-Ohio Valley Climate Corner: Yet another reason to object to data centers – air emissions,MOV Climate Corner: Yet another reason to object to data centers — air emissions
+tune,0.80,262,0.9081,same,Khamenei rejects calls to act as top Shi'ite authority,Iran's Khamenei rejects calls to act as top Shi'ite Muslim authority
+tune,0.80,262,0.9041,same,Two dead and three critically ill after Australian Music Festival,"Two people dead, three others critically ill after attending music festival in Sydney"
+tune,0.80,262,0.8886,same,"Huge blast levels Serbian explosives factory, killing at least 11 and injuring over 1,600","Massive blasts from Serbia factory kill 11, injure 1,600"
+tune,0.80,262,0.8875,same,Pope Leo XIV announces his first new cardinals,"Pope Leo names his first new cardinals, 7 'princes' added to the church - National"
+tune,0.80,262,0.8683,same,PM Modi halts convoy for ambulance after Canadian personnel in his motorcade suffers medical emergency,PM Modi Halts His Convoy After Canadian Security Person Suffers Medical Emergency
+tune,0.80,262,0.8606,same,"Huge blast levels Serbian explosives factory, killing at least 11 and injuring over 1,770","Eleven Dead, Over 1,700 Injured as Explosions Tear Through Serbian Munitions Factory"
+tune,0.80,262,0.8571,same,"11 killed, over 1,300 injured in Serbian factory explosions; probe underway","Massive blasts from Serbia factory kill 11, injure 1,600"
+tune,0.80,262,0.8569,same,Serbia holds national mourning for victims of factory blasts,Serbia holds national mourning for victims
+tune,0.80,262,0.8525,same,Trump Says He Will Visit Ukraine After Peace,Trump to visit Ukraine once peace is restored – The Indian Awaaz
+tune,0.80,262,0.8332,same,"Who Is Nitzan Alon, Israel's Newly Appointed National Security Adviser?",Eisenkot picks Nitzan Alon as national security adviser
+tune,0.80,262,0.8240,same,"Trump urges Zelenskiy to go to Moscow for peace talks, FT reports",Trump tells Zelensky to go to Moscow to meet Putin
+tune,0.80,262,0.8228,different,"Record-breaking £220,712 raised by Poppy Appeal this year","Warfield Tesco Poppy Appeal: Record £19,726 raised"
+tune,0.80,262,0.8212,same,"Delhi LG Sandhu hosts Maryland Lt Governor Aruna Miller; explores partnerships in healthcare, AI","Delhi L-G T.S. Sandhu hosts Lieutenant Governor of Maryland, hints at partnership"
+tune,0.80,262,0.8094,same,"Milwaukee mosque was targeted in shooting by a 19-year-old gunman, authorities say","19-year-old man kills 1 and injures another in a 'targeted attack' at a Milwaukee mosque, police say | Associated Press"
+tune,0.80,262,0.8033,same,"11 killed, over 1,600 injured in Serbian explosives plant blast, official says -Xinhua","Belgrade, Serbia explosion kills at least 11 people, injures over 1,600"
+tune,0.75,83,0.7990,same,Vance tells Fortune 100 CEOs that Trump 'won' immigration argument,Vance to tell Fortune 100 CEOs that Trump 'won' immigration argument
+tune,0.75,83,0.7976,same,India-Canada trade pact may take effect in 4-5 months: Piyush Goyal,"CEPA: Goyal sees India-Canada pact in force within 4-5 months, but Canada must pass a law first"
+tune,0.75,83,0.7971,same,"Instability in Strait of Hormuz, Red Sea threatens global security, Pakistan warns at UN",Instability at vital maritime chokepoints including Hormuz and Red Sea threatens global peace: Pakistan
+tune,0.75,83,0.7918,same,Rosie O'Donnell says she sold her home in Ireland and moved back to New York,Rosie O'Donnell is back in the US after fleeing to Ireland
+tune,0.75,83,0.7916,same,Dakar hosts Azerbaijan-Senegal political consultations,Azerbaijan and Senegal hold first-ever inter-ministerial political consultations
+tune,0.75,83,0.7899,same,"""See for himself"": Zelenskyy renews invite to Trump amid deadly Zaporizhzhia strikes, holiday truce push","Zelenskyy renews invitation for Trump to visit Ukraine, holiday ceasefires set"
+tune,0.75,83,0.7815,same,Eisenkot announces probe into Oct. 7 security failures,"Eisenkot announces probe into Oct. 7 security failures, and other Mideast news"
+tune,0.75,83,0.7802,same,Teenager kills one in 'targeted attack' at mosque in Milwaukee,Teen named as shooter in 'targeted attack' on Wisconsin mosque that left 1 victim dead as racist screed found
+tune,0.75,83,0.7802,same,"The Latest: Senate passes bill to avert government shutdown, sending it to Trump's desk | News","Senate passes bill to avert government shutdown, sending it to Trump"
+tune,0.75,83,0.7795,same,Home of Killers' Dave Keuning Burglarized With Wife + Baby Inside,Home of The Killers guitarist Dave Keuning targeted in string of L.A. burglaries
+tune,0.75,83,0.7775,same,"""Personal views"": Congress distances itself from Tariq Hameed Karra's remarks","Congress dissociates itself from Karra's remark, says it was his personal view: AICC in-charge J&K"
+tune,0.75,83,0.7766,same,Dublin: McEntee welcomes Israel's plan to reopen Irish embassy,Dublin welcomes Lapid's commitment to reopen Israeli embassy
+tune,0.75,83,0.7736,same,Abu Dhabi Opens Guggenheim art museum,Guggenheim Abu Dhabi opens its doors after a nearly 20-year wait
+tune,0.75,83,0.7718,same,"'Like a horror film': Ukrainian teacher recounts Russian strike on bus, as toll hits 27",'Like a horror film': Ukrainian teacher loses hand after surviving Russian bus strike as drone attacks kill 27
+tune,0.75,83,0.7673,same,Azealia Banks' Manhattan concert 'postponed' as NYC lawmakers push to cancel show over Jacky Liang remarks,Azealia Banks' show 'postponed' after racist tirade about Jacky Liang
+tune,0.75,83,0.7672,same,"At least seven dead and 1,300 hurt after explosives factory levelled by blast","Huge blast levels Serbian explosives factory, killing 7 and injuring over 1,300"
+tune,0.75,83,0.7664,same,UPDF to Withdraw Remaining Aircrew from Somalia After Two Ugandan Pilots Die in Crash,UPDF Withdraws From Somalia After Helicopter Crash Kills Two Ugandan Pilots
+tune,0.75,83,0.7645,same,China warns US auto makers backing bill to ban Chinese cars,China summons US automakers over US bill seeking to ban Chinese cars; firms' support for protectionism exposes double standard: expert
+tune,0.75,83,0.7640,same,Chinese President Xi Jinping leaves Beijing for G20 Summit in Miami,Chinese President Xi Jinping to attend G20 meet in Miami
+tune,0.75,83,0.7625,same,Outgoing House Speaker Mike Johnson mulling whether to serve new full term,Speaker Mike Johnson won't commit to serving out his next House term
+tune,0.75,83,0.7621,related,"PM Modi arrives in Canada to begin two-day official visit; CEPA, energy, and defence deals on cards","PM Modi in Ottawa: From ceremonial welcome to CEPA breakthrough, key moments from Day 2 of Canada visit"
+tune,0.75,83,0.7612,same,"India, Canada sign key pacts to ease movement of professionals, speed up trade – The Indian Awaaz",India and Canada Ink Landmark Deal to Boost Student and Worker Mobility
+tune,0.75,83,0.7601,same,Eisenkot says Israeli inquiry will probe Hamas attack,Israel to launch state inquiry into October 7 Hamas attack under new PM Eisenkot
+tune,0.75,83,0.7587,same,France's Greens back Mélenchon in coalition deal for next presidential election,France: Greens throw support behind Melenchon for president
+tune,0.75,83,0.7583,same,"$50 billion trade pact, defence cooperation, student mobility: 20 outcomes of PM Modi's visit as India, Canada rebuild ties","From trade deal to defence cooperation, MEA highlights 20 major outcomes from PM Modi's Canada visit"
+tune,0.75,83,0.7548,same,Appeals court rules Pentagon can't punish Mark Kelly for urging troops to refuse illegal orders,Appeals court sides with Mark Kelly in legal battle with Pentagon
+tune,0.75,83,0.7539,same,Putin to join G20 summit remotely after Trump's proposal,Trump says Putin will attend G20 virtually-Xinhua
+tune,0.70,87,0.7487,related,Tripura: BJYM holds protest over Rajendra Pal Gautam's Jinnah remark,Delhi: BJYM workers protest outside Congress office ove Rajendra Gautam's Jinnah remark
+tune,0.70,87,0.7423,same,Louisiana to decide final 2 midterm House seats in Saturday runoffs,"Two runoff races in Louisiana will cap 2026 midterms, determine House split"
+tune,0.70,87,0.7386,same,Zelenskyy reextends invitation to Trump | The Arkansas Democrat-Gazette,"Zelenskyy renews invitation for Trump to visit Ukraine, holiday ceasefires set"
+tune,0.70,87,0.7376,same,"1,450 Myanmar nationals arrive from Malaysia in 2nd sea-based repatriation despite safety concerns","Deported from Malaysia, 1,450 Myanmar nationals arrive in Yangon"
+tune,0.70,87,0.7375,same,Dave Keuning's Wife Jumps From Window With Baby,The Killers' Dave Keuning's wife leapt from window with baby to flee burglars
+tune,0.70,87,0.7371,same,Two killed in shooting at Islamic centre in US - World,Shooting reported at Islamic centre in northern US city
+tune,0.70,87,0.7350,same,Gov. Moore declares State of Emergency after cyber incident affecting unemployment portal,State of emergency declared after cyber threat to MD unemployment info
+tune,0.70,87,0.7334,same,Carney hails PM Modi's,"Carney hails India's transformation, says Modi's visit at 'unique moment'"
+tune,0.70,87,0.7288,same,Who will be India's Republic Day 2027 chief guest? Sri Lankan President accepts Modi's invitation: Reports | Indiablooms,"President chief guest  at India's Republic Day | Print Edition - The Sunday Times, Sri Lanka"
+tune,0.70,87,0.7266,related,Houston participates in 'National Jacky Liang Day' rally in Galleria area,Philadelphia holds Jacky Liang rally
+tune,0.70,87,0.7231,related,"Jinnah remark: Reference was to Frontier Gandhi, claims Congress's Gautam; Shah warns of public backlash",'Jinnah was also from India': Maha Cong leader on Rajendra Pal Gautam's remark
+tune,0.70,87,0.7229,same,Iran's supreme leader rejects title of top religious authority,Iran's supreme leader Mojtaba Khamenei declines to assume top Shiite religious authority
+tune,0.70,87,0.7198,same,Officer-involved shooting investigated - The Mining Journal,Officer involved shooting in Delta County - The Mining Gazette
+tune,0.70,87,0.7174,same,"""Congress glorifies Jinnah, who committed the sin of tearing Bharat Mata apart"": Amit Shah in Bihar","Congress will be punished for glorifying Jinnah, says Amit Shah"
+tune,0.70,87,0.7162,related,NYC's most celebrated chefs rally around grieving family of fellow chef brutally beaten to death in subway attack that sparked outrage across the city,Overland Park community rallies for chef who died after NYC subway attack
+tune,0.70,87,0.7159,same,Trump and Zelenskyy clash over Ukraine war in tense call,Donald Trump erupts at Zelensky in tense 50-minute phone call as he demands 'go to Moscow'
+tune,0.70,87,0.7156,same,Iran rejects $300 million US humanitarian aid offer despite growing health crisis,"Iran rejects U.S. offer of humanitarian aid calls it an ""insult"" amid health crisis – Ya Libnan"
+tune,0.70,87,0.7147,same,"Two dead, including gunman, in US mosque shooting","2 dead in Milwaukee mosque shooting, including shooter"
+tune,0.70,87,0.7106,related,Iranian FM meets chairman of Libya's Presidential Council in Tripoli - Shafaqna English,Iranian & Libyan FMs discuss issues of mutual interest - Shafaqna English | International Shia News & Fatwas
+tune,0.70,87,0.7100,same,"Kyiv Car Bomb Kills General, 25 People Dead in 'Insane' Bus Strikes","Car Bombing Kills Ukrainian General in Kyiv, 3 Others"
+tune,0.70,87,0.7091,same,Andy Burnham vows to face down Vladimir Putin in summit showdown,Andy Burnham vows to call out Vladimir Putin at G20 summit over 'illegal' Ukraine invasion – The Irish Times
+tune,0.70,87,0.7084,same,President Trump Responds to Zelenskyy's Complaints About Not Being Invited to G20,"'Russia is a G20 member, Zelenskyy isn't': Trump takes dig at Zelenskyy, says Putin to join Miami G20 Summit via Zoom"
+tune,0.70,87,0.7082,same,Court rules Pentagon lacks authority to punish senator for telling troops to resist illegal orders,Appeals court rules Pentagon can't punish Mark Kelly for urging troops to refuse illegal orders
+tune,0.70,87,0.7069,same,US Congress passes funding bill to avert shutdown,U.S. Senate passes short-term funding bill to avert gov't shutdown-Xinhua
+tune,0.70,87,0.7061,same,Appeals court sides with Mark Kelly in legal battle with Pentagon,Court blocks Pentagon action against Kelly - News Today
+tune,0.70,87,0.7041,different,Southern Utah officers support kids through Shop With a Cop,Shop with a Cop Brings Christmas Gifts to 150 St. Cloud-Area Kids
+tune,0.70,87,0.7009,same,"$50 billion trade pact, defence cooperation, student mobility: 20 outcomes of PM Modi's visit as India, Canada rebuild ties","Canada‑India Relations Warm as Modi Visits Ottawa, Trade Talks Near Completion"
+tune,0.65,91,0.6999,same,"For nine days, millions of Americans have been locked out of their retirement accounts",Millions Locked Out of 401(k)s For 11 Days: What Happens To Their Money
+tune,0.65,91,0.6984,same,"Wizz Air, Jet2 and Gumtree among the latest firms hit by data breaches",Wizz Air and Jet2 among latest budget airlines hit by data breach after Ryanair alert
+tune,0.65,91,0.6974,same,Carnival agrees to pay $10.1M over alleged illegal wastewater discharge in 16 states,DOJ: Carnival corp. agrees to pay $10.1M penalty over nationwide cruise ship pollution violations
+tune,0.65,91,0.6974,same,Trump says Putin will attend G20 virtually-Xinhua,"Ukraine War, Day 1,753: Trump - Putin to Attend G20 Summit Virtually"
+tune,0.65,91,0.6905,same,Delhi: Two minor girls found dead inside house in Narela; Probe underway,"2 minor sisters found dead inside locked Narela home; mother, elder sibling critically injured"
+tune,0.65,91,0.6869,same,Wave of data breaches shakes airline industry,Airlines say data from over half a million customers has been compromised in data breaches
+tune,0.65,91,0.6863,same,"Wizz Air, Jet2 and Gumtree among the latest firms hit by data breaches","Hackers obtain personal details of Ryanair, Jet2 and Wizz Air customers as cyber criminals continue to wreak havoc after data breaches at Hargreaves Lansdown, Gumtree and Boots"
+tune,0.65,91,0.6838,different,"""Good to catch up"": Jaishankar meets Canadian Finance Minister Francois-Philippe Champagne in Ottawa","Former Canadian PM Stephen Harper, Premier Scott Moe meet EAM Jaishankar in Toronto"
+tune,0.65,91,0.6815,same,World News: Trump urges Zelenskiy to go to Moscow for peace talks,"Trump raises his voice on the phone to Zelensky: ""Go to Moscow."" No new missiles to Ukraine and peace agreement by January"
+tune,0.65,91,0.6813,related,Oman steps up efforts to attract global firms through Muscat Downtown,Muscat Downtown opens new avenue for Oman's export economy
+tune,0.65,91,0.6810,same,Iranian FM meets chairman of Libya's Presidential Council in Tripoli - Shafaqna English,Iranian FM visits Libya for first time in nearly 17 years
+tune,0.65,91,0.6760,same,India must develop effective counter-drone capabilities: Rajnath Singh,defence: Defence Minister Rajnath Singh calls for indigenous drone and counter-drone ecosystem at IIT Kanpur
+tune,0.65,91,0.6730,same,"""Kashi Tamil Sangamam celebrates India's spirit of unity and shared civilisational heritage"": Rajnath Singh",Kashi Tamil Sangamam 5.0 Concludes In Varanasi; Rajnath Singh Highlights Centuries-Old Cultural And Spiritual Ties Between Kashi And Tamil Nadu
+tune,0.65,91,0.6699,same,Arab News | Yemen's army says Houthis attack Coast Guard headquarters in Aden with 3 drones,"Four killed in drone attack on coastguard HQ in Yemen's Aden: Authorities  - Dominican Republic Post – Caribbean News, Business, Travel & Culture"
+tune,0.65,91,0.6648,same,"""Congress glorifies Jinnah, who committed the sin of tearing Bharat Mata apart"": Amit Shah in Bihar",Congress honouring those who broke India: HM Shah blasts Opposition over Jinnah row
+tune,0.65,91,0.6641,same,Uproar in Japan after 'sexist' new rules ban Princess Aiko from throne,New law bans Japanese princess from becoming empress. Her fans are taking to the streets to protest – Winnipeg Free Press
+tune,0.65,91,0.6629,same,French hard-left hails 'historic' decision by Greens to back Mélenchon for president,France: Greens throw support behind Melenchon for president
+tune,0.65,91,0.6627,related,"Himachal: BJYM, BJP workers hold protest over Congress leader's remarks on Jinnah, demand Rahul Gandhi's apology","BJYM stages anti-Cong protest in Jammu, demands apology over 'Jinnah' remarks"
+tune,0.65,91,0.6614,same,"At G20, Trump is expected to dine with Xi, meet with Erdogan and sign a trade deal with Vietnam","Trump's G20 to feature Putin on Zoom, dinner with Xi"
+tune,0.65,91,0.6613,related,Iranian & Libyan FMs discuss issues of mutual interest - Shafaqna English | International Shia News & Fatwas,"Libyan PM, Iranian FM discuss bilateral ties, regional developments"
+tune,0.65,91,0.6608,same,Wave of data breaches shakes airline industry,Airline data breaches expose passenger information in separate cyberattacks
+tune,0.65,91,0.6606,same,"Serbia seeks cause of blasts at explosives plant, residents sift rubble",Residents sift through rubble as Serbia seeks causes of deadly blast – latest updates
+tune,0.65,91,0.6597,same,"Chinese police crack four cases involving sensitive chemicals, arrest 26 suspects-Xinhua",China's Ministry of Public Security releases details of 4 cases involving sensitive chemicals amid crackdown on illegal overseas sales
+tune,0.65,91,0.6557,same,David Umahi varsity targets foreign students to reduce Nigerians' reliance on overseas universities,Nigerian university targets international students for admission
+tune,0.65,91,0.6553,related,"'Overnight, you're a felon.' Federal hemp THC ban upends small businesses | News","Savannah hemp businesses, law enforcement face uncertainty after new federal THC restrictions"
+tune,0.65,91,0.6537,related,Nashville police increase mosque patrols after Milwaukee attack,SDPD boosts patrols around San Diego mosques after fatal Milwaukee shooting
+tune,0.65,91,0.6522,same,"A new federal ban will eviscerate the market for hemp THC seltzers and gummies, industry says",federal-hemp-thc-ban-industry-impact-2026
+tune,0.60,101,0.6499,same,Forum to focus on engaging young men in education,Minister On Plans For Boys Education Forum
+tune,0.60,101,0.6491,same,Maldives hit by cyclone for first time in 150 years,"Maldives Declares National Disaster as Powerful Cyclone Forces 4,000 Evacuations"
+tune,0.60,101,0.6484,same,"Saudi-led coalition intercepts two Houthi missiles, drones fired at Riyadh",Saudi coalition downs Houthi drones
+tune,0.60,101,0.6472,same,'A deadly serious business': What the new Canadian foreign spy service might do,"Move over, James Bond: Canada finally gets its own real-life spies  - Breaking News"
+tune,0.60,101,0.6440,same,Belgium's prime minister resigns after failed budget negotiations,Belgian PM submits resignation to King Philippe: local media-Xinhua
+tune,0.60,101,0.6431,same,"Armed men fired on Nigerian opposition leader Atiku's convoy, campaign says",ADC says Atiku's convoy came under fire on way to Rivers rally – Ghanamma.com
+tune,0.60,101,0.6426,same,Milwaukee mosque urges members not to give in to fear as it opens doors a day after deadly attack,The Media Line: Milwaukee Mosque Reopens After Deadly Anti-Muslim Attack Kills Security Volunteer
+tune,0.60,101,0.6410,different,Modi leaves for Canada after concluding two-day Czech visit,"PM Modi leaves Canada for US after landmark CEPA deal, 21 agreements; set to meet Trump at G20"
+tune,0.60,101,0.6343,same,Dublin: McEntee welcomes Israel's plan to reopen Irish embassy,"Helen McEntee congratulates new Israeli foreign minister, with Ireland ready to 'engage' – The Irish Times"
+tune,0.60,101,0.6336,related,Axolotls to pythons: UK tenants ask landlords to house increasingly exotic pets,Renters' Rights Act spurs demand for pet-friendly lets
+tune,0.60,101,0.6329,same,Cyberattack leaves Woolworths shelves in Australia empty,"Empty shelves, site shutdowns after cyber onslaught"
+tune,0.60,101,0.6329,related,"Former Canadian PM Stephen Harper, Premier Scott Moe meet EAM Jaishankar in Toronto","""A pleasure to reconnect"": Former Canadian PM Stephen Harper, Saskatchewan Premier Scott Moe attend PM Modi's Toronto community event"
+tune,0.60,101,0.6323,same,School bus deaths of two boys in Canada fuel calls to bring back winter clock change,School bus deaths fuel debate over daylight saving time
+tune,0.60,101,0.6253,related,"'Overnight, you're a felon.' Federal hemp THC ban upends small businesses | News","New hemp rule squeezes local maker, Minnesota retailers"
+tune,0.60,101,0.6224,same,Trump-Xi meeting puts trade truce to 'final exam',Trump and Xi seek trade stability ahead of challenging 2027
+tune,0.60,101,0.6214,related,A Federal THC ban is a buzzkill for customers and businesses,"'Very disappointing to see it go away': Businesses, customers already feeling the effects of THC ban"
+tune,0.60,101,0.6179,same,Journalist Stabbed 9 Times Near Abuja Police Checkpoint,'I was stabbed nine times near police checkpoint': News Central Bureau Chief recounts Abuja robbery ordeal
+tune,0.60,101,0.6147,same,"Deadly shooting at Islamic center was ""targeted attack,"" police say","Police call Milwaukee mosque shooting ""targeted attack"" on Muslim community"
+tune,0.60,101,0.6147,related,"What makes Phu Gia Pho, Vietnam Pho Michelin-worthy? A taste at 2026 Day of Pho",Pho Night 2026: Joining hands to bring Vietnamese pho to the world
+tune,0.60,101,0.6143,same,'Grateful': Helen Haines appears in first public photo,First photo of Australian MP Helen Haines released after attack
+tune,0.60,101,0.6137,same,Milwaukee Islamic Center Shooter Reportedly Wrote 14-Page Manifesto,Investigators probe white nationalist manifesto of Milwaukee mosque gunman - World
+tune,0.60,101,0.6133,related,Hemp industry calls ban that takes effect Friday devastating,Hemp ban takes effect; some stores halt sales - Marshall Independent
+tune,0.60,101,0.6126,same,Trump details heated phone call with Zelensky,"Trump tells Zelensky during heated phone call not to expect more Patriot interceptors, despite stockpiles in Europe: report"
+tune,0.60,101,0.6115,same,ADC says Atiku's convoy came under fire on way to Rivers rally – Ghanamma.com,ADC claims assassination attempt on Atiku in Rivers
+tune,0.60,101,0.6114,related,"Who is Ron Prosor, Eisenkot's pick for Israeli Ambassador to the US? | News",Yechiel Leiter congratulates Ron Prosor on appointment as ambassador
+tune,0.60,101,0.6065,same,Zelenskyy claims suspect in,Zelensky says military pensioner with ties to Russia was behind car bombing that killed Ukrainian general and is now in Belarus
+tune,0.60,101,0.6010,same,Georgia Muslim leader responds to Milwaukee Islamic center attack,Georgia Muslim leaders urge heightened security after Milwaukee shooting
+tune,0.55,104,0.5976,same,Grandad's Army! Ministry of Defence mocked as 76-year-old Tory MP is among veterans asked if they wish to volunteer amid new war preparations,WW3 fears as veterans in their 70s told 'prepare for war' by MoD | UK | News
+tune,0.55,104,0.5972,same,"Wizz Air, Jet 2 and Premier Inn warning after Ryanair passengers were targeted",Wizz Air and Jet2 among latest budget airlines hit by data breach after Ryanair alert
+tune,0.55,104,0.5950,related,Vance to tell Fortune 100 CEOs that Trump 'won the argument' on immigration,Vance calls on all Fortune 100 CEOs to support Trump Accounts
+tune,0.55,104,0.5922,same,Trump to host dinner for Xi Jinping at G20 summit in Miami,Trump and Xi set for record-breaking US-China meeting in Miami
+tune,0.55,104,0.5916,same,"Celebrities, politicians and tech leaders appear to have been caught up in a huge passport hack","A hacker says he has published the passport details of Prince Harry, Sam Altman and others"
+tune,0.55,104,0.5901,same,Mamdani says Jacky Liang's family arrives in NYC after Trump visa approval,"Jacky Liang's Family Is in New York: What We Know About Trump's Call to Xi, the Funeral and Monday's Hearing"
+tune,0.55,104,0.5893,same,Customers locked out of their retirement accounts for more than a week after cyber incident at major 401(k) provider,Millions Locked Out of 401(k)s For 11 Days: What Happens To Their Money
+tune,0.55,104,0.5890,related,Media Report Laments CBS News Losing Decades of Audience Trust Under Bari Weiss,"CBS News Reportedly Facing Exodus Under Bari Weiss as Nearly 100 Staffers Take Buyouts, CBS Vehemently Denies"
+tune,0.55,104,0.5884,same,"'This is for Europa': Shooter at Milwaukee mosque kills imam's son, leaves white supremacy manifesto",Investigators probe white nationalist manifesto of Milwaukee mosque gunman - World
+tune,0.55,104,0.5835,related,"""Future of bilateral relations quite bright"": Indian Deputy High Commissioner to Canada ahead of PM's meeting with Carney","India, Canada Signal Fresh Momentum in Bilateral Ties – The Indian Awaaz"
+tune,0.55,104,0.5766,related,Dmk: 'Rahul is a broken record': DMK chief Stalin hits back after Congress's 'betrayal' charge | India News,"'I too am Tamil': Rahul Gandhi slams Stalin over delimitation, says DMK committed 'great betrayal'"
+tune,0.55,104,0.5736,related,Jacky Liang subway death: what we know | The Straits Times,"Jacky Liang's 11-year-old son, now in the US, awaits his father's funeral"
+tune,0.55,104,0.5718,related,Rajinikanth's 76th birthday: Shatrughan Sinha calls him Indian cinema's biggest and humblest superstar; recalls their first meeting on 'Asli Naqli',Nayanthara wishes Rajinikanth on 76th birthday with an intense candid picture
+tune,0.55,104,0.5708,same,"Judge considers letting orange-haired girl, 15, walk free after she was charged in brutal subway beating that killed NYC chef",Judge keeps 15-year-old girl in custody over fatal NYC subway attack
+tune,0.55,104,0.5707,same,"'Respond with facts' — ADC faults APC over criticism of Atiku's anti-Tinubu advertising trucks at G20 summit - Latest News In Nigeria, Nigeria News Today, Your Online Nigerian Newspaper","Miami ad trucks: Atiku not behind anti-Tinubu campaign in US, ADC replies APC"
+tune,0.55,104,0.5705,related,PM Modi accorded ceremonial Guard of Honor at Parliament Hill in Ottawa alongside PM Carney,PM Modi receives grand welcome from Indian community in Ottawa
+tune,0.55,104,0.5693,related,India-Bangladesh 30-Year Ganges Water-Sharing Treaty Set to Lapse Without Replacement   – NaturalNews.com,"Bangladesh says Ganges water treaty with India remains valid till December 31, seeks fresh pact"
+tune,0.55,104,0.5690,same,federal-hemp-thc-ban-industry-impact-2026,Federal ban on hemp-derived THC products takes effect. Here's what it means
+tune,0.55,104,0.5676,related,Dhanush greets Rajinikanth on birthday; Raghava Lawrence shares delight in completing month-long celebrations successfully!,Shatrughan Sinha Calls Rajinikanth 'The Pride of Indian Cinema' in Birthday Wish
+tune,0.55,104,0.5633,same,"Putin, Trump hold phone talks on Ukraine crisis, holiday ceasefires--China Economic Net","Trump speaks with Putin, then posted this summary."
+tune,0.55,104,0.5581,different,Turkmenistan prioritizes stronger ties with Afghanistan in 2027 foreign policy agenda | Ariana News,Turkmenistan plans closer cooperation with Azerbaijan next year
+tune,0.55,104,0.5577,same,"PM Modi echoes Carney's Davos call for strategic autonomy, says 'partnerships must build capabilities, not dependencies'","PM Modi invokes 'power to empower' mantra with Canadian PM Carney, calls ties force for global stability"
+tune,0.55,104,0.5551,related,'We Will Give A Befitting Reply': Mamata Banerjee Hits Out At Government After Egg Hurled At Her Car In Kolkata,"Mamata Banerjee after attack on Abhishek's convoy: 'You can murder me, but...'"
+tune,0.55,104,0.5524,related,Bahrain News: Condolences: Bahrain extends condolences to Serbia,Azerbaijani MFA extends condolences to Serbia
+tune,0.55,104,0.5516,same,New Israel PM Eisenkot vows to turn page as Netanyahu urges rallies,Gadi Eisenkot succeeds Benjamin Netanyahu as Israel's PM | The Canberra Times
+tune,0.55,104,0.5510,different,"Anthropic warns of increasing ""catastrophic"" risks associated with artificial intelligence - 14.12.2026",AI apocalypse
+tune,0.55,104,0.5501,same,US makes Saudi nuclear deal conditional on recognising Israel,Trump sets condition for Saudi civilian nuclear technology
+tune,0.50,123,0.5489,same,'Jinnah was not an outsider': Congress leader Vijay Wadettiwar hits back at BJP amid 'Jinnah ji ko naman' row,'Jinnah was also from India': Maha Cong leader on Rajendra Pal Gautam's remark
+tune,0.50,123,0.5487,different,Andy Burnham suffers humiliating blow as 'failed' pledge torn to shreds on live TV,"Andy Burnham's 'thin, cliched' ten-year plan held back for frantic 11th-hour rewrite"
+tune,0.50,123,0.5468,related,"Millions of pho bowls, millions of connections: A taste of home far from Vietnam",Bargain-hunting diners flock to Vietnam's Pho Day Festival
+tune,0.50,123,0.5454,related,Georgia Muslim leader responds to Milwaukee Islamic center attack,Mrvan Statement on Milwaukee Mosque Shooting and Security of Northwest Indiana's Muslim Community
+tune,0.50,123,0.5447,different,Nigeria's 2027 elections: five essential reads on what's at stake,Towards 2027 Nigerian Elections; Remember Local Governments -By Prince Charles Dickson Ph.D.
+tune,0.50,123,0.5423,different,"Man dies after armed standoff, gunfire with Michigan State Police in Upper Peninsula",Man killed after shooting at deputies during standoff in Montgomery County
+tune,0.50,123,0.5401,related,Gem of a deal! India eyes $2-billion jewellery exports to Canada as trade pact scraps duties,97.7 pc of Indian exports to get zero-duty access in Canada under CEPA: Commerce Secretary
+tune,0.50,123,0.5390,different,FEMA opens recovery centers in Volusia County for flood aid,Geneva flood multi-agency recovery center opens Saturday for flood victims
+tune,0.50,123,0.5348,same,Pope Leo urges Catholics to report abuses by clergy,Pope gives fresh instructions to church leaders in wake of damning abuse report - LocalNews8.com
+tune,0.50,123,0.5337,related,"""Close as it's ever been"": US Envoy Sergio Gor on India-US trade deal, says Trump ""big fan"" of PM Modi",Trump says India trade deal 'going fine'
+tune,0.50,123,0.5333,related,"Education Ministry, GES delaying action on Obuasi SHTS abuse case – Kwasi Kwarteng – Ghanamma.com","Obuasi SHTS: 79 days, a letter and a debate Ghana keeps avoiding – Ghanamma.com"
+tune,0.50,123,0.5316,same,"Dozens killed, wounded across Yemen in latest round of Saudi air raids","Saudi strikes kill 55 in Yemen, Houthi media says"
+tune,0.50,123,0.5295,different,"Rajnath Singh calls AN-32 overhaul historic achievement, pushes for defence self-reliance",'India no longer depends on others for security': Rajnath Singh on indigenous AK-203 'SHER'
+tune,0.50,123,0.5261,same,IRGC mocks CENTCOM over 'stock footage' as it releases new images of third seized US underwater drone,Iran's IRGC claims seizure of third US underwater drone
+tune,0.50,123,0.5247,same,President Murmu gives assent to Delimitation Bills linked to women's reservation,Delimitation bill becomes law after president's assent
+tune,0.50,123,0.5196,different,Pan American Energy Announces Mineral Resource Estimate for the Big Mack Lithium Project,Patriot Nickel Announces Mineral Resource Estimate for the Cleopatra Nickel-Cobalt Laterite Deposit
+tune,0.50,123,0.5177,different,"Yemeni air defenses detect, destroy over dozen Saudi drones in three days","Arab News | Saudi project clears more than 5,600 explosive devices across Yemen in December"
+tune,0.50,123,0.5154,same,Cruise giant settles water pollution violations by ships sailing in Alaska and elsewhere,DOJ: Carnival corp. agrees to pay $10.1M penalty over nationwide cruise ship pollution violations
+tune,0.50,123,0.5100,same,'I was stabbed nine times near police checkpoint': News Central Bureau Chief recounts Abuja robbery ordeal,News Central demands action after attack on Abuja journalist
+tune,0.50,123,0.5098,related,OYO IPO: Siddharth Malhotra to Ashish Kacholia - Check star-studded investor club backing Ritesh Agarwal-led PRISM,Marriott bids for Rs 50 crore worth of shares in OYO parent PRISM's IPO
+tune,0.50,123,0.5083,same,"""Bihar was defined by illegal firearms under Lalu Yadav's era; Sushasan advanced under PM Modi"": Amit Shah in Darbhanga","Amit Shah takes veiled dig at Congress-RJD, credits Nitish Kumar for curbing 'goonda raj' in Bihar"
+tune,0.50,123,0.5067,same,First fully indigenous AK-203 rifle handed over to Rajnath Singh in UP's Amethi,'India no longer depends on others for security': Rajnath Singh on indigenous AK-203 'SHER'
+tune,0.50,123,0.5032,related,Delhi Assembly backs women's reservation amendment,President Murmu gives assent to bills for fresh delimitation to implement women's reservation law
+tune,0.50,123,0.5030,related,China warns US auto makers backing bill to ban Chinese cars,One senator could block the US ban on Chinese-made cars
+tune,0.50,123,0.5016,related,"Why Nvidia delayed release of its latest quarterly report – KTBB News, Weather, Talk",Nvidia just issued a slew of new warnings about problems with its business
+tune,0.50,123,0.5014,related,Carney heading to Miami today for Trump's G20 summit,Trump arrives in Florida ahead of G20 Summit
+tune,0.50,123,0.5005,related,'A bad look.' Outgoing GOP Senators reject Vance's economic messaging,'Not a good start': Conservatives turn on JD Vance as his 'revolution' warning backfires
+tune,0.45,114,0.4933,same,Ruto arrives at Nyayo Stadium for 63rd Jamhuri Day celebrations,President Ruto praises Judiciary and Parliament as democracy's cornerstones at Jamhuri Day
+tune,0.45,114,0.4903,different,Denver killing highlights gaps in tools police use to keep domestic violence victims safe (Opinion),Police dismissal of women's calls for help often leads to tragedy
+tune,0.45,114,0.4869,different,'I probably relate more to the millennials': management is making Gen Z reevaluate things,Snail mail and CD collections: Why Gen Z is finding appeal in doing life offline
+tune,0.45,114,0.4844,same,Appeals court rules Pentagon can't punish Mark Kelly for urging troops to refuse illegal orders,Appeals Court…Hegseth Cannot Punish retired Military Members for Protected Free Speech
+tune,0.45,114,0.4842,related,Fundraiser for family of Chinese chef killed in New York tops $12 mn,Family of slain Brooklyn chef Jie Cai Liang arrives in NYC ahead of Friday funeral
+tune,0.45,114,0.4827,related,Bondi attack hero: The story of a shopkeeper who disarmed a killer,How Bondi Beach's surf lifesavers responded to Australia's worst terror attack
+tune,0.45,114,0.4774,same,"""Traitors voted against women"": Rijiju hails Presidential assent to women's quota law, slams Congress over Jinnah remarks","""Those opposing women's representation in legislatures are Gaddars"": Kiren Rijiju"
+tune,0.45,114,0.4767,different,"2027 Election: How Atiku, Obi are working for Tinubu  —  Morka","2027: Abiru mobilises Epe APC stakeholders for Tinubu, Hamzat"
+tune,0.45,114,0.4741,different,Nvidia just issued a slew of new warnings about problems with its business,Wedbush sends a blunt signal to Nvidia stock investors
+tune,0.45,114,0.4707,different,UK supermarket mince pies ranked from worst to best | Braintree and Witham Times,Mince pies will be 'even tastier' if you add 1 household ingredient
+tune,0.45,114,0.4704,related,Minnesota Star Tribune's Got a Brutal Fact Check About the Illegal Alien Murdering a Police Chief,Bill Melugin Breaks Down Why Minnesota Is At Fault For Murder Of Police Chief
+tune,0.45,114,0.4703,same,NYC mayor: 'no evidence' to suggest subway attack of chef was hate crime – NBC New York,Mamdani says Jacky Liang's NYC subway killing was not a hate crime
+tune,0.45,114,0.4697,different,Muslims are (allegedly) cancelling Christmas again,Harry and Meghan 'cancelled UK Christmas' - 'what they don't want' revealed | Royal | News
+tune,0.45,114,0.4666,same,India stands resolute in fight against terrorism: President on 2001 Parliament attack anniversary,India Pays Tribute to 2001 Parliament Attack Martyrs on 25th Anniversary
+tune,0.45,114,0.4666,different,"Gadi Eisenkot's new government: A change of leadership, will it bring a change of policy towards Palestinians?",Israel's security doctrine needs a rethink: the challenge facing Gadi Eisenkot
+tune,0.45,114,0.4636,related,'Traitor' accusations fly as Trump sides with Putin in stunning on-air moment,"Trump speaks with Putin, then posted this summary."
+tune,0.45,114,0.4623,related,Feds impound plane used by Canadian pilot to drop anti-regime leaflets over Cuba,Canadian pilot flying with dog drops leaflets over Havana calling for free elections
+tune,0.45,114,0.4613,different,What Did Baba Vanga Predict for 2026? Here's What Has (and Hasn't) Happened.,"2026: A Year of Progress, Solidarity and Collective Action…"
+tune,0.45,114,0.4601,different,Suspect arrested in connection with Northern Wisconsin drive-by shooting,White Settlement shooting suspect arrested after 2 injured – NBC 5 Dallas-Fort Worth
+tune,0.45,114,0.4591,different,"Kehoe declares December Christmas Tree Month, honors Holt farm",Festival of trees brings Christmas spirit to Preeceville
+tune,0.45,114,0.4580,same,Putin secures Trump's agreement to free Russian journalist,Russian journalist detained in US released
+tune,0.45,114,0.4575,different,Instability at vital maritime chokepoints including Hormuz and Red Sea threatens global peace: Pakistan,Strait of Hormuz Faces Severe Threat: Gulf Shipping Risks at All-Time High
+tune,0.45,114,0.4568,related,US-China AI dialogue hits impasse before Trump-Xi meeting in Miami: Report,"China, US unlikely to reach Miami consensus on military crisis communication, sources say"
+tune,0.45,114,0.4564,same,"Woodford bus crash kills driver, leaves 13 injured","One dead, 13 injured, four critically hurt, after bus plunges into ravine in St Andrew"
+tune,0.45,114,0.4514,different,Israeli fire wounds Palestinian in Gaza as eight detained in West Bank,Palestinian injured in Israeli gunfire in Gaza succumbs
+tune,0.45,114,0.4508,different,Data centers New York Hochul regulation | Opinion,Federal principles on AI data centers
+tune,0.45,114,0.4501,related,"Why is Trump ramping up pressure on Cuba – and where does Turkiye fit in?  - Dominican Republic Post – Caribbean News, Business, Travel & Culture","'Something Will Probably Happen With Cuba,' Donald Trump Hints At Possible Developments Amid Worsening Energy Crisis"
+tune,0.40,154,0.4496,related,"At G20, Trump is expected to dine with Xi, meet with Erdogan and sign a trade deal with Vietnam","Trump to receive leaders of Azerbaijan, Armenia, Kazakhstan and Uzbekistan, documents to be signed"
+tune,0.40,154,0.4486,different,Minority Parti Québécois government survives confidence vote as it wraps up session,French gov't survives no-confidence votes over social security budget--China Economic Net
+tune,0.40,154,0.4468,different,Duluth orgs supporting people experiencing homelessness prepare for winter,"As seasons change, homelessness remains"
+tune,0.40,154,0.4389,related,G20: Showunmi condemns anti-Tinubu campaign in US,G20: Presidency dismisses claim Nigeria threatened US over Tinubu's safety
+tune,0.40,154,0.4381,different,Iran war could usher in a new energy world order,Iraq's Pivot Toward Egypt Could Reshape ME Energy Flows
+tune,0.40,154,0.4378,different,Attempts at State Data Center Rules Renewed As Fights Ramp Up Across South Carolina,Virginia data center moratorium debate grows as tax and utility costs draw scrutiny
+tune,0.40,154,0.4366,different,'Underrated' thriller fans call their 'favourite series of all time' now on Amazon Prime Video,'Perfect period drama' is winning new fans 'over 20 years later' on ITV | TV & Radio | Showbiz & TV
+tune,0.40,154,0.4328,different,Pakistan's Minority Rights Commission faces questions over independence: Report,Pakistan's security system for CPEC faces scrutiny over escalating Baloch insurgent attacks: Report
+tune,0.40,154,0.4323,related,GOP Commentator Blames 'GTA6' for Deadly Milwaukee Mosque Shooting,CNN MS NOW Link Milwaukee Mosque Attack to Anti El-Sayed 2026 Midterm Rhetoric
+tune,0.40,154,0.4312,different,NMSP investigates deadly shooting involving Roswell police,Officer-involved shooting investigated - The Mining Journal
+tune,0.40,154,0.4263,different,Chocolate box village 40 minutes from Hertfordshire is a gem,Swiss chocolatier to open 13th UK shop in Bicester Village
+tune,0.40,154,0.4251,different,Without Hanukkah there  would be no Christmas,Menorah? Hanukkiah? What is the difference? – San Diego Jewish World
+tune,0.40,154,0.4247,different,Nigeria's judicial primary season By CHIDI ANSELM ODINKALU — National Accord Newspaper %,Nigeria's 2027 elections: five essential reads on what's at stake
+tune,0.40,154,0.4230,different,"2027: Don't use Tinubu's name to intimidate judges – APC chieftain warns politicians - Latest News In Nigeria, Nigeria News Today, Your Online Nigerian Newspaper",2027: Opposition's consensus move shows they fear Tinubu - Oyintiloye
+tune,0.40,154,0.4226,different,That MFP goal! These official Ipswich 0 Newcastle 3 match highlights are well worth a watch,Reggie Lambe Scores Both Goals In Ipswich Win
+tune,0.40,154,0.4220,same,New Finance Minister promises sweeping reforms,Israel's New Finance Minister Vows to End Netanyahu's Isolationist 'Spartan' Economic Vision
+tune,0.40,154,0.4207,different,Beyond oil: Can Iran build an economy that withstands US pressure?,"Iran's Energy, Public Health Crises Deepen Amid Mounting US Economic Pressure"
+tune,0.40,154,0.4188,different,"In Home Ransacked by Israeli Settlers, a Palestinian Hopes Eisenkot Will Be as Good as His Word",Israel's security doctrine needs a rethink: the challenge facing Gadi Eisenkot
+tune,0.40,154,0.4184,different,"Edwin vs. ICE: Locked Up, Denied Bond, and Surprised by Two Helpful Visitors","Behind the ICE detentions roiling Sonoma County, and legal challenges they face"
+tune,0.40,154,0.4180,different,Outgoing Kentucky congressman says he has not ruled out a run for White House,Outgoing Speaker Johnson suggests he might leave Congress
+tune,0.40,154,0.4126,different,ICE detention of parents threatens health of their children with disabilities,"Behind the ICE detentions roiling Sonoma County, and legal challenges they face"
+tune,0.40,154,0.4120,different,"5 Ways a Rogue AI Could Seize Control of Our Planet, According to Experts",AI apocalypse
+tune,0.40,154,0.4112,related,"China Reaffirms Support For Ethiopia's Sovereignty, Peaceful Quest For Sea Access",China cancels USD 39 million in Ethiopian debt under bilateral agreement
+tune,0.40,154,0.4099,different,"Man dies after armed standoff, gunfire with Michigan State Police in Upper Peninsula",Man shot by police after reported attemped burglary in town of Maine
+tune,0.40,154,0.4089,different,Nvidia just issued a slew of new warnings about problems with its business,"Nvidia Tightens Global AI Chip Controls With New Hardware Ownership Rules - Trak.in - Indian Business of Tech, Mobile & Startups"
+tune,0.40,154,0.4062,different,6 soldiers killed in military helicopter crash in Indonesia,Helicopter carrying military supplies crashes in Somalia
+tune,0.40,154,0.4043,different,Sanford Health Expands Cancer Clinical Trial Access,Sanford Health Watertown Welcomes Physician Assistant to Primary Care Team
+check,,,0.9930,same,Australian prime minister urges human control of AI amid wave of cyberattacks,Australian PM urges human control of AI amid wave of cyberattacks
+check,,,0.9916,same,"Xi says practical cooperation between China, Germany stems from mutual needs-Xinhua","Xi says practical cooperation between China, Germany stems from mutual needs"
+check,,,0.9851,same,MPs urge Home Secretary to 'personally and urgently' review Harry's security,MPs urge Home Secretary to 'personally and urgently' review Harry's security | East London and West Essex Guardian Series
+check,,,0.9762,same,Social media 'fuelling sexist attitudes' – Justice Secretary | Dumbarton and Vale of Leven Reporter,Social media 'fuelling sexist attitudes' – Justice Secretary
+check,,,0.9753,same,Baku Initiative Group holds first international decolonization conference in Africa [PHOTOS],Baku Initiative Group holds first decolonization conference in Africa
+check,,,0.9740,same,"Xi says practical cooperation between China, Germany stems from mutual needs-Xinhua","Xi says practical cooperation between China, Germany based on mutual needs"
+check,,,0.9735,same,Eisenkot asks EU to halt moves to sanction Israel,Gadi Eisenkot asks EU to halt moves to sanction Israel
+check,,,0.9690,same,Andy Burnham's latest migrant move shows utter contempt for ordinary people,Andy Burnham's latest migrant move shows contempt for ordinary people | Politics | News
+check,,,0.9677,same,Canada's ex-PM Paul Martin dies at age 88 | The Jerusalem Post,Former Canadian PM Paul Martin dies at 88-Xinhua
+check,,,0.9244,same,South Korea appoints minister despite 'dirtiest races' remark about Singapore,South Korea appoints minister despite 'dirtiest races' remark
+check,,,0.8883,same,"Econet Group connects nearly 800 schools, universities to free Wi-Fi, expanding access to digital learning – DailyNews","Econet connects nearly 800 schools and universities to Wi-Fi, reaching over 400 000 learners"
+check,,,0.8762,same,MPs urge Home Secretary to 'personally and urgently' review Harry's security,"Prince Harry and his family's security must be urgently reviewed, cross-party MPs warn"
+check,,,0.8728,same,"Microsoft Azure suffers global outage: What caused it, what is the impact and when will services recover?","Microsoft Azure outage takes down services worldwide: Outage timeline; services, regions impacted, and Microsoft 'update' on disruption cause"
+check,,,0.8672,same,"After 36-year hiatus, Somali airlines takes to skies again as Somalia revives national carrier",Somali Airlines Resumes Operations After 35 Years
+check,,,0.8639,same,"After 36-year hiatus, Somali airlines takes to skies again as Somalia revives national carrier",Somali airline relaunches after 35 years 35 years on the ground
+check,,,0.8484,same,'I was hungry': Man jailed for stealing food from delivery riders' bags at HDB blocks,'I was hungry': Unemployed father of 4 jailed for stealing food from delivery riders' bags
+check,,,0.8383,same,"Serbia factory explosions kill 13, injure about 1,700",Death toll from Serbian factory explosions rises to 13 as investigation continues
+check,,,0.8379,same,Getting very close with India: Donald Trump on trade deal,'Getting very close': Trump on India-US trade deal ahead of PM Modi meeting
+check,,,0.8365,same,Trump Urges Saudi Arabia to Join Abraham Accords,Trump Says He Believes Saudi Arabia Will Join Abraham Accords | LIVE BLOG
+check,,,0.8276,same,"Microsoft Azure suffers global outage: What caused it, what is the impact and when will services recover?",Microsoft Azure outage disrupts cloud services across multiple regions; 80% of affected VMs restored
+check,,,0.8244,same,Tanker Struck by Unknown Projectile off Oman Coast,Tanker Hit Off the Coast of Oman — Ship & Bunker
+check,,,0.8205,same,Azerbaijan–US economic relations enter a new stage,Azerbaijan-US economic ties enter new phase - political analyst
+check,,,0.8169,same,Baku Initiative Group holds first international decolonization conference in Africa [PHOTOS],Baku Initiative Group holds decolonization event in Addis Ababa (PHOTO)
+check,,,0.8072,same,Micheál Martin welcomes Israeli embassy reopening in Dublin,Irish PM welcomes Israel's decision to reopen embassy in Dublin
+check,,,0.8019,same,UK accuses Russia of launching major cyber-attack on energy sector,British leader says Russia was behind a cyberattack on the UK energy sector in June
+check,,,0.8015,related,ACT commemorates anniversary of Bondi terror attack,Terror attack anniversary marked at Bondi
+check,,,0.7934,same,Nigeria is world's second deadliest country after Ukraine - Acled report,Nigeria ranks world's second-deadliest conflict nation after Ukraine: Report
+check,,,0.7789,same,ABC Bank Placed Under Receivership as CBK Cites Liquidity Strain,Why ABC Bank has been placed under receivership
+check,,,0.7786,same,EU slaps sanctions on Iranian state actors linked to cyberattacks on supermarkets,EU imposes sanctions on Iran over French supermarket cyberattack
+check,,,0.7775,same,Two Malaysians among 24 people injured after ferry hits pier in Bangkok,Five Singaporeans among 24 injured after ferry crashes into Bangkok's ICONSIAM pier
+check,,,0.7760,same,"UK will not be ready for war in 1,000 days, parliamentary group warns","UK 'will not be ready for war in 1,000 days' as Russian threat grows, report warns"
+check,,,0.7731,same,Bombay High Court Rejects Skoda Volkswagen's Challenge To $1.4 Billion Tax Demand,"Bombay HC rejects Volkswagen's Rs 11,526 cr tax plea - The HinduBusinessLine"
+check,,,0.7707,same,Security alert as 'viable device' found at Northern Ireland Santa's Grotto,Security fears as 'viable device' found at Santa's grotto event
+check,,,0.7698,same,Serica buys BP's North Sea assets for up to $3.6 billion,BP sells North Sea oil and gas assets to Serica Energy in £2.8bn deal
+check,,,0.7677,same,"UK will not be ready for war in 1,000 days, parliamentary group warns","Britain won't be ready for war by 2030, parliamentarians warn – UK politics live | Politics"
+check,,,0.7673,same,"""Shield of India"": Political leaders pay tribute to Guru Tegh Bahadur on 350th martyrdom anniversary","""Immortal chapter in Indian history"": Amit Shah, Rajnath Singh, Rahul Gandhi pay tributes to Guru Tegh Bahadur"
+check,,,0.7642,same,"COAS consolidates Nigerian Army expansion in Kogi, hails Governor Ododo's strategic support",Insecurity: Gov Ododo's support strengthens Army expansion in Kogi - Chief of Army Staff  - Ben Television | Breaking
+check,,,0.7633,same,"At Italian Senate Conference on Human Rights Day, Representative Thinlay Chukki Warns China's Ethnic Unity Law Legalises Cultural Eradication – Central Tibetan Administration",Tibetan representative warns against Chinas Ethnic Unity Law at Italian Senate conference
+check,,,0.7622,same,Bengal mine blast: Angry kin of trapped miners' clash with police,Bengal Mine Blast: Relatives Hurl Bricks at Police Over Rescue Delay
+check,,,0.7568,same,"Iran claims drone strike on Kuwait, says it targeted US asset",Iran claims a drone attack on Kuwait's Ali Al Salem airbase used by the US military | News
+check,,,0.7549,same,Getting very close with India: Donald Trump on trade deal,"Trump says US, India close to finalising trade pact - News Today"
+check,,,0.7395,same,Canada's doctors invest $10 million to launch national AI evaluation lab for primary care,New Ontario health lab to assess AI tools in healthcare launches
+check,,,0.7358,same,"'I love PM Modi': Tim Cook, Sundar Pichai meet Modi on G20 sidelines in Miami",G20 Summit: PM Modi meets Sundar Pichai & Tim Cook
+check,,,0.7338,same,"""PM Modi very focused on India's development"": Google CEO Sundar Pichai after meeting PM on G20 sidelines",PM Modi meets Google CEO Sundar Pichai on sidelines of G20 Summit
+check,,,0.7321,same,"Forty trapped, one dead after India coal mine blast",Around 40 miners feared trapped after explosion at Indian coal mine
+check,,,0.7300,same,"5.8-Magnitude Earthquake Hits China's Gansu, Leaves 37 Dead As Buildings Collapse; What Happened In The Devastating 2008 Disaster?",China Earthquake: How a 5.8 Magnitude Quake Claimed 39 Lives in Gansu Province
+check,,,0.7267,same,DNC 2028: Why the Democrats selected Philadelphia,Democrats announce Philadelphia as pick for 2028 presidential convention
+check,,,0.7242,same,BJP terms Congress' no red carpet claim for PM Modi fake news: 'Congress is frustrated','Fake News': BJP Hits Out At Congress Over Red Carpet Row During PM's US Visit
+check,,,0.7242,same,Kumasi to enjoy improved power supply as GRIDCo prepares to energise new transmission lines by week's end,Kumasi power lines due this week after 10 December date – Ghanamma.com
+check,,,0.7203,same,PM Modi holds bilateral meeting with UK PM Burnham on G20 sidelines,PM Modi talks with UK PM Burnham & German Chancellor Merz
+check,,,0.7144,same,'May go offensive and finish it all off': Trump threatens fresh military action against Iran as Democrats push to curb war powers,Trump signals US may go on 'offensive' against Iran
+check,,,0.7087,same,Israel's new government approves official inquiry into security failures around the Oct. 7 attacks,Israel cabinet unanimously approves state commission for inquiry into October 7 massacre
+check,,,0.7085,same,Israeli Prime Minister announces official inquiry into October 7 attack,Israel PM Gadi Eisenkot orders inquiry into October 7 failures
+check,,,0.7070,same,Meta aware of 'trouble' after reports of Facebook and Instagram outages,"Meta confirms issues with Whatsapp, Facebook and Instagram"
+check,,,0.7003,same,Australian prime minister urges human control of AI amid wave of cyberattacks,Australia's Albanese calls for human oversight as AI cyberattacks escalate  - Grenada Chronicle – Daily Grenada And Caribbean News
+check,,,0.6988,same,"Pakistan, seven other countries condemn Israeli airstrikes on Gaza, demand ceasefire",Eight Muslim-majority states condemn Israeli airstrike on Gaza
+check,,,0.6947,related,ACT commemorates anniversary of Bondi terror attack,Australia remembers Bondi terror attack
+check,,,0.6919,same,PM Mark Carney pays tribute to Paul Martin as 'generational' leader,Paul Martin death: Carney reflects on legacy
+check,,,0.6914,same,Xi Jinping meets EU leaders ahead of G20 summi,President Xi Jinping Meets with President of the European Council António Costa and President of the European Commission Ursula von der Leyen
+check,,,0.6889,same,Bondi attack's youngest survivors 'will carry memories forever' as heartbreaking trauma revealed,Bondi Beach survivors recall trauma of Australia's deadliest terror attack
+check,,,0.6879,same,Analysis-Doubt abounds in Asia's once-hot AI trade as governments step in,Doubt grips Asia's AI market after routs - Shafaqna English | International Shia News & Fatwas
+check,,,0.6854,same,"'I love PM Modi': Tim Cook, Sundar Pichai meet Modi on G20 sidelines in Miami","'I love PM Modi': Tim Cook calls PM Modi 'incredible' after meeting in Miami, expresses interest in visiting India"
+check,,,0.6848,same,"Pakistan, seven other countries condemn Israeli airstrikes on Gaza, demand ceasefire",Eight Muslim countries strongly condemn Israeli airstrike in Gaza
+check,,,0.6807,same,Israeli Prime Minister announces official inquiry into October 7 attack,Israel to launch inquiry into October 7 security failures
+check,,,0.6791,same,"Forty trapped, one dead after India coal mine blast","One dead, 50 feared trapped after coal mine explosion in eastern India"
+check,,,0.6768,same,"Kuwait Intercepts Iranian Drone Attack, Condemns 'Criminal' Strikes",'Flagrant violation of sovereignty': Kuwait condemns Iran's drone attacks
+check,,,0.6709,same,Canada's ex-PM Paul Martin dies at age 88 | The Jerusalem Post,Former PM Martin remembered as visionary leader who paved way for modern Canada
+check,,,0.6695,same,"Carlsberg India IPO opens on December 17; check price band, issue size, valuation & key details",Carlsberg India seeks $2.6 billion valuation as parent offloads 15% stake
+check,,,0.6647,same,Bombay High Court Rejects Skoda Volkswagen's Challenge To $1.4 Billion Tax Demand,Volkswagen loses Indian court fight over 'life and death' $1.2bn tax
+check,,,0.6621,same,DNC 2028: Why the Democrats selected Philadelphia,Philly To Host 2028 Democratic National Convention | News Radio 105.5 WERC
+check,,,0.6615,same,18-year-old woman dies in Lucknow over two weeks after she was attacked with acid and knife at home,Lucknow acid attack: 18-year-old girl dies 15 days after assault over rejected marriage proposal; murder charge to be added
+check,,,0.6561,same,PM Modi holds bilateral meeting with UK PM Burnham on G20 sidelines,Modi: 'We see things the same way': UK PM Burnham on 'strong bond' with PM Modi after G20 meet | India News
+check,,,0.6523,same,Death toll in Serbia from blast at ammunition factory rises to 14,Serbia explosions: Death toll rises to 14; Organized Crime Prosecutor's Office takes over investigation
+check,,,0.6519,same,"IndiGo adjusts flight schedule, cancels services amid Microsoft Azure outage; Aviation Ministry monitoring situation",IndiGo cancels 270 flights today: What is Microsoft Azure and why are airlines so dependent on it?
+check,,,0.6509,same,South Australia to invest $100m in wine industry loans,SA offers $100 million lifeline to struggling grape growers
+check,,,0.6477,same,Modi-Carney reset aims to build India-Canada business together,"India-Canada ties reset, placed on broader, more forward-looking footing"
+check,,,0.6351,same,"Kuwait Intercepts Iranian Drone Attack, Condemns 'Criminal' Strikes",Kuwait condemns Iranian attacks | The Peninsula Qatar
+check,,,0.6337,same,Xi says China is 'not the source' of issues facing Europe,Xi urges Europe against moving away from China
+check,,,0.6264,same,Israel's Eisenkot plans to visit Trump in Florida this month,Trump to host Israeli Prime Minister Gadi Eisenkot at Mar-a-Lago next week
+check,,,0.6176,same,Man dead after shooting at Young Park in Las Cruces,Young Park the site of another deadly shooting
+check,,,0.6096,same,Daughters confront 'monster' who killed their mum,'Don't lie to me': How a murdered mum's daughters helped trap her killer
+check,,,0.6089,same,"IndiGo adjusts flight schedule, cancels services amid Microsoft Azure outage; Aviation Ministry monitoring situation",Microsoft glitch grounds 43 IndiGo flights at Hyderabad airport
+check,,,0.6044,same,Xi says China is 'not the source' of issues facing Europe,China's Xi says EU's trade diversification push should not mean excluding China
+check,,,0.5964,same,Meta aware of 'trouble' after reports of Facebook and Instagram outages,Consumers experience issues accessing Meta platforms
+check,,,0.5812,related,ACT commemorates anniversary of Bondi terror attack,Australia marks Bondi Beach shooting anniversary amid security warnings
+check,,,0.5747,same,UK accuses Russia of launching major cyber-attack on energy sector,Putin spies 'behind cyber attack on UK's energy sector' as Andy Burnham issues warning
+check,,,0.5595,same,'May go offensive and finish it all off': Trump threatens fresh military action against Iran as Democrats push to curb war powers,Trump Hints at Possible Military Offensive Against Iran Amid Talks with Saudi Defense Minister
+check,,,0.5550,same,Xi says China is 'not the source' of issues facing Europe,"Xi says China always views EU as partner, supports its strategic autonomy"
+check,,,0.5395,same,"""PM Modi very focused on India's development"": Google CEO Sundar Pichai after meeting PM on G20 sidelines","PM Modi meets Google CEO Sundar Pichai, Apple chief Tim Cook in Miami"
+check,,,0.4738,same,"Iran claims drone strike on Kuwait, says it targeted US asset",Iran has struck a radio control center in Kuwait that was used by the US
