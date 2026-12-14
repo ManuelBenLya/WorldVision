@@ -8,6 +8,7 @@ import { useFiles, useManifest } from '../data/hooks'
 import { dataUntil, tableFiles } from '../data/manifest'
 import { STORY_ID, storyShard } from '../data/shard'
 import type { Country, MapPoint, StoryDetails, StoryEvent } from '../data/types'
+import { hasPoint } from '../data/types'
 import { decodeEntities, fmtDecimal, fmtInt, fmtPercent, fmtShortDateTime } from '../format'
 import {
   colouringOf,
@@ -22,7 +23,7 @@ import {
 } from '../map/filters'
 import type { MapFilters } from '../map/filters'
 import { StoryMap } from '../map/StoryMap'
-import { StoryPanel, Swatch, TopStories } from '../map/StoryPanel'
+import { GlobalStories, StoryPanel, Swatch, TopStories } from '../map/StoryPanel'
 import type { MapGroup } from '../theme'
 import {
   groupColor,
@@ -49,6 +50,8 @@ function withoutStory(params: URLSearchParams): string {
 export default function MapPage() {
   const { mode } = useTheme()
   const [params, setParams] = useSearchParams()
+  // The side panel lists the global stories instead of the top ones (button over the map).
+  const [showGlobal, setShowGlobal] = useState(false)
   // Opening a story changes only ?story=: the filters, and the stories they select, stay put.
   const filterKey = withoutStory(params)
   const filters = useMemo(() => filtersFromParams(new URLSearchParams(filterKey)), [filterKey])
@@ -152,6 +155,9 @@ export default function MapPage() {
     if (p.map_colour === 'conflict') conflicts += 1
   }
   const conflictShare = shown.length ? conflicts / shown.length : 0
+  // Global stories have no point: the globe cannot draw them.
+  const globalStories = shown.filter((p) => !hasPoint(p))
+  const listingGlobal = showGlobal && !selected && globalStories.length > 0
   const typeNames = new Map(typeOptions.map((o) => [o.value, o.label]))
   const colourOptions = typeOptions.filter((o) => hasMark(o.value))
   // Colours actually on screen: past three, some pairs look alike.
@@ -191,6 +197,20 @@ export default function MapPage() {
       <div className="map-layout">
         <div className="map-column">
           <div className="map-frame">
+            {globalStories.length > 0 && (
+              <button
+                type="button"
+                className="map-global-button"
+                aria-pressed={listingGlobal}
+                title="Stories that happen nowhere in particular: listed, not drawn on the globe"
+                onClick={() => {
+                  if (selected) select(null)
+                  setShowGlobal(!listingGlobal)
+                }}
+              >
+                🌐 Global stories ({fmtInt(globalStories.length)})
+              </button>
+            )}
             <StoryMap
               shown={placed}
               matching={matching}
@@ -212,9 +232,6 @@ export default function MapPage() {
                     With more than {MAX_DISTINCT_COLOURS} colours some look alike: hover a dot to
                     read its type.
                   </li>
-                )}
-                {shown.length > placed.length && (
-                  <li>Global, listed only ({fmtInt(shown.length - placed.length)})</li>
                 )}
               </ul>
             )}
@@ -242,6 +259,16 @@ export default function MapPage() {
               colouring={colouring}
               onClose={() => {
                 select(null)
+              }}
+            />
+          ) : listingGlobal ? (
+            <GlobalStories
+              stories={globalStories}
+              mode={mode}
+              colouring={colouring}
+              onSelect={select}
+              onClose={() => {
+                setShowGlobal(false)
               }}
             />
           ) : (

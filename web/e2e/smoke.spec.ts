@@ -39,6 +39,8 @@ test('the legend follows the colour view', async ({ page }) => {
   await page.goto('/')
   const legend = page.getByRole('list', { name: 'Legend' })
   await expect(legend).toContainText('Politics')
+  // No fixture story is global, so there is nothing for the global button to list.
+  await expect(page.getByRole('button', { name: /Global stories/ })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Events' }).click()
   await expect(page).toHaveURL(/colour=events/)

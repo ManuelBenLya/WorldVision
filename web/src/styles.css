@@ -619,6 +619,37 @@ tr[aria-selected='true'] td {
   pointer-events: none;
 }
 
+/* Lists the global stories, which the globe cannot draw. Dark in both page themes. */
+.map-global-button {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1;
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(125, 160, 215, 0.35);
+  background: rgba(7, 12, 24, 0.78);
+  color: #c9d4e5;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.map-global-button:hover,
+.map-global-button[aria-pressed='true'] {
+  border-color: rgba(201, 212, 229, 0.8);
+  background: rgba(20, 32, 58, 0.92);
+}
+
+.map-global-button:focus-visible {
+  outline: 2px solid #c9d4e5;
+  outline-offset: 2px;
+}
+
+.panel-back {
+  margin-top: 0.75rem;
+}
+
 .story-popup .maplibregl-popup-content {
   padding: 0.5rem 0.7rem;
   border-radius: var(--radius);

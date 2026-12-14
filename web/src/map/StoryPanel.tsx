@@ -187,7 +187,41 @@ export function StoryPanel({
   )
 }
 
-/** Shown before any story is picked: the top stories, as buttons (keyboard friendly). */
+/** Story titles as buttons (keyboard friendly), each with its mark on the map. */
+function StoryButtons({
+  stories,
+  mode,
+  colouring,
+  onSelect,
+}: {
+  stories: MapPoint[]
+  mode: Mode
+  colouring: Colouring
+  onSelect: (storyId: string) => void
+}) {
+  return (
+    <ol className="top-stories">
+      {stories.map((story) => {
+        const group = storyGroup(story, colouring)
+        return (
+          <li key={story.story_id}>
+            <button
+              type="button"
+              onClick={() => {
+                onSelect(story.story_id)
+              }}
+            >
+              <Swatch color={groupColor(group, mode)} hollow={isHollow(group)} />
+              <span>{decodeEntities(story.title)}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** Shown before any story is picked: the top stories. */
 export function TopStories({
   shown,
   mode,
@@ -203,24 +237,54 @@ export function TopStories({
     <section className="story-panel" aria-label="Top stories">
       <h2 className="panel-heading">Click a point on the map</h2>
       <p className="caption">Or start with the top stories of the window:</p>
-      <ol className="top-stories">
-        {shown.slice(0, 6).map((story) => {
-          const group = storyGroup(story, colouring)
-          return (
-            <li key={story.story_id}>
-              <button
-                type="button"
-                onClick={() => {
-                  onSelect(story.story_id)
-                }}
-              >
-                <Swatch color={groupColor(group, mode)} hollow={isHollow(group)} />
-                <span>{decodeEntities(story.title)}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
+      <StoryButtons
+        stories={shown.slice(0, 6)}
+        mode={mode}
+        colouring={colouring}
+        onSelect={onSelect}
+      />
+    </section>
+  )
+}
+
+const GLOBAL_LIMIT = 50
+
+/**
+ * Stories that happen nowhere in particular (`geo_source` global): the globe cannot draw
+ * them, so a button over the map lists them here, most important first.
+ */
+export function GlobalStories({
+  stories,
+  mode,
+  colouring,
+  onSelect,
+  onClose,
+}: {
+  stories: MapPoint[]
+  mode: Mode
+  colouring: Colouring
+  onSelect: (storyId: string) => void
+  onClose: () => void
+}) {
+  return (
+    <section className="story-panel" aria-label="Global stories">
+      <h2 className="panel-heading">Global stories</h2>
+      <p className="caption">
+        They happen nowhere in particular (world markets, the climate, a global study), so the globe
+        does not draw them.{' '}
+        {stories.length > GLOBAL_LIMIT
+          ? `The ${fmtInt(GLOBAL_LIMIT)} most important of ${fmtInt(stories.length)}:`
+          : 'Most important first:'}
+      </p>
+      <StoryButtons
+        stories={stories.slice(0, GLOBAL_LIMIT)}
+        mode={mode}
+        colouring={colouring}
+        onSelect={onSelect}
+      />
+      <button type="button" className="button panel-back" onClick={onClose}>
+        Back to the top stories
+      </button>
     </section>
   )
 }
