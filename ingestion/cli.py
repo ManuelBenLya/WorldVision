@@ -125,7 +125,7 @@ def ucdp_load_file(path: Path) -> None:
 
 @ref_app.command("refresh")
 def reference_refresh(seeds_dir: Path = SEEDS_DIR) -> None:
-    """Download GeoNames and CAMEO and regenerate the reference seeds."""
+    """Download GeoNames, CAMEO and Natural Earth and regenerate the reference seeds."""
     _echo(refresh_seeds(seeds_dir))
 
 

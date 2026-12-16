@@ -78,7 +78,8 @@ models:
 
   - name: int_map__country_points
     description: >
-      The point of each country on the map: the most frequent coordinates of GDELT's
+      The point of each country on the map: Natural Earth's label point
+      (ref_country_label_points), else the most frequent coordinates of GDELT's
       country-level events in the map window.
     columns:
       - name: country_iso3

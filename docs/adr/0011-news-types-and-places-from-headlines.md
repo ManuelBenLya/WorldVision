@@ -180,3 +180,12 @@ the eight most frequent types are filled dots in the eight hues, the five least 
 (science and technology, health, disasters, environment, sport) are rings of a hue already
 used by an unrelated type. Past three colours on screen some pairs look alike, and the
 legend says so; hovering a dot names its type.
+
+## Amendment: a country's point on land (2026-12-16)
+
+The `country` point was GDELT's coordinate for country-level events, a centroid. For the
+United Kingdom it is in the Irish Sea, and 1,632 of a week's UK stories were drawn around
+it. The point is now Natural Earth's label point, which sits inside the country's main
+landmass (`ref_country_label_points`); GDELT's remains for the few countries without one
+or whose label point falls between their islands (New Zealand, Trinidad and Tobago).
+Details in [data-quality.md](../data-quality.md), item 28.

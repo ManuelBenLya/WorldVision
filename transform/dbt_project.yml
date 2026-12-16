@@ -84,6 +84,11 @@ seeds:
       +column_types:
         event_code: varchar
         event_description: varchar
+    ref_country_label_points:
+      +column_types:
+        country_iso3: varchar
+        lat: double
+        lon: double
     ref_cameo_event_codes_extra:
       +column_types:
         event_code: varchar

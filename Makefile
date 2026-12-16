@@ -52,7 +52,7 @@ sources:  ## Fetch World Bank indicators and UCDP releases (needed by dbt-build)
 	$(BIN)/worldvision worldbank fetch
 	$(BIN)/worldvision ucdp fetch
 
-seeds-refresh:  ## Regenerate reference seeds (GeoNames, CAMEO)
+seeds-refresh:  ## Regenerate reference seeds (GeoNames, CAMEO, Natural Earth)
 	$(BIN)/worldvision reference refresh
 
 dbt-deps:

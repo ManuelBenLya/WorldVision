@@ -207,7 +207,8 @@ tests/              pytest + fixtures
 - [GDELT Project](https://www.gdeltproject.org/): open data, free to use with attribution.
 - Map images are **not stored**: they load from the original outlet publishing the story.
 - Basemap: [CARTO](https://carto.com/attributions) styles with [OpenStreetMap](https://www.openstreetmap.org/copyright) data.
-- Country shapes: [Natural Earth](https://www.naturalearthdata.com/) 1:110m (public domain), via `world-atlas`.
+- Country shapes: [Natural Earth](https://www.naturalearthdata.com/) 1:110m (public domain), via `world-atlas`;
+  the map's point for each country is Natural Earth's 1:10m label point.
 - [GeoNames](https://www.geonames.org/) (CC BY 4.0): ISO / FIPS country codes.
 - CAMEO codes published by GDELT.
 - [UCDP](https://ucdp.uu.se/) Georeferenced Event Dataset, final and candidate (CC BY 4.0).
