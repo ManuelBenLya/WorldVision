@@ -19,9 +19,12 @@ story it uses. It is public only if a model passes this test.
 
 - **Same inputs for every model.** One snapshot of the 7-day map window. Each question's
   retrieved stories are frozen, and every candidate answers from the same ones.
-- **Candidates:** gpt-oss-120b, Qwen3 235B, Mistral Large 3, GLM 5.x and Grok 4.7, on
-  Bedrock in eu-west-1. Claude and OpenAI's GPT-5 and 6 are not available to this
-  account.
+- **Candidates:** gpt-oss-120b, Qwen3-VL 235B, MiniMax M2.5, Amazon Nova Pro and Kimi
+  K3.1, on Bedrock in eu-west-1 (amended, see below). Claude and OpenAI's GPT-5 and 6
+  are not available to this account.
+- **The router is the same for every candidate:** gpt-oss-120b with medium reasoning
+  turns each question into a search, so all of them answer from the same stories. A
+  follow-up is routed after each candidate's own first answer.
 
 ## Labels
 
@@ -52,3 +55,18 @@ A model passes only if it meets all of these:
 **If none passes:** one adjustment of the prompt or of the retrieval, written on the `dev`
 questions only. It is then measured once on a later snapshot, with the same 40 questions.
 If that also fails, the chat is not published.
+
+## Amendment before the test run (2026-12-17)
+
+Made after the `dev` questions only; no `test` question had run.
+
+- **Candidates.** The first list does not run on this account:
+  - Qwen3 235B (2507) and Mistral Large 3 are in the eu-west-1 price list but not
+    offered there;
+  - GLM 5.x and Grok 4.7 refuse the account (`AccessDenied`).
+
+  They are replaced by Qwen3-VL 235B, MiniMax M2.5, Amazon Nova Pro and Kimi K3.1.
+  Kimi is the strongest model the account can use, at about 20 times the others' price
+  per answer. gpt-oss-120b stays.
+- **Router.** Its reasoning goes from low to medium. On low, it read a question in Chinese
+  as Spanish and limited a question with no date to a single day.
