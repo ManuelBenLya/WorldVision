@@ -31,3 +31,19 @@ provider "aws" {
     }
   }
 }
+
+# CloudFront takes certificates from us-east-1 only (web.tf, web_domain).
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+
+  allowed_account_ids = [var.account_id]
+
+  default_tags {
+    tags = {
+      project    = "worldvision"
+      stack      = "platform"
+      managed_by = "terraform"
+    }
+  }
+}

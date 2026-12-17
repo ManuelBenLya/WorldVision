@@ -171,9 +171,32 @@ resource "aws_cloudfront_response_headers_policy" "web" {
   }
 }
 
+# Optional custom domain, in two steps: web_domain requests the certificate, whose DNS
+# validation record goes to whoever runs the domain's DNS (web_domain_records); once it is
+# published, web_domain_enabled waits for the certificate and serves the app on the domain.
+resource "aws_acm_certificate" "web" {
+  count    = var.web_domain == null ? 0 : 1
+  provider = aws.us_east_1
+
+  domain_name       = var.web_domain
+  validation_method = "DNS"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "aws_acm_certificate_validation" "web" {
+  count    = var.web_domain_enabled ? 1 : 0
+  provider = aws.us_east_1
+
+  certificate_arn = aws_acm_certificate.web[0].arn
+}
+
 resource "aws_cloudfront_distribution" "web" {
   enabled             = true
   comment             = "WorldVision web app"
+  aliases             = var.web_domain_enabled ? [var.web_domain] : []
   default_root_object = "index.html"
   http_version        = "http2and3"
   is_ipv6_enabled     = true
@@ -237,7 +260,11 @@ resource "aws_cloudfront_distribution" "web" {
     }
   }
 
+  # SNI only: a dedicated IP certificate costs $600 a month.
   viewer_certificate {
-    cloudfront_default_certificate = true
+    cloudfront_default_certificate = !var.web_domain_enabled
+    acm_certificate_arn            = var.web_domain_enabled ? aws_acm_certificate_validation.web[0].certificate_arn : null
+    ssl_support_method             = var.web_domain_enabled ? "sni-only" : null
+    minimum_protocol_version       = var.web_domain_enabled ? "TLSv1.2_2021" : null
   }
 }
