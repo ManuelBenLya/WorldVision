@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-01
-- **Amended by:** ADR-0008 (story colours need the headline and the actors to agree)
+- **Amended by:** ADR-0008 (story colours need the headline and the actors to agree); amendments below (2026-12-11, 2026-12-17)
 
 ## Context
 
@@ -125,3 +125,28 @@ importance = ln(1 + distinct headlines)
     Bedrock cost.
 - **With `group_stories: false`** every story has one headline. Importance then falls
   back to GDELT's counts and the country bonus.
+
+## Amendment (2026-12-17): the dashboard counts news types, not CAMEO events
+
+The dashboard counted CAMEO events per country and day (`agg_country_daily_events`):
+protests, armed violence, agreements. The map has since moved to stories labelled with
+13 news types (ADR-0011), so the two pages described different things, and the
+dashboard only covered conflict and cooperation.
+
+- **The dashboard now counts the map's stories** per UTC day, country and news type
+  (`agg_country_daily_news`, served as `country_daily_news`). A story is the map's unit,
+  a point that may group several headlines (ADR-0012), and counts on the day its first
+  article was seen. Global stories (no country) count in the world totals only.
+- **The history is kept, not recomputed.** `mart_map_stories` only holds the 7-day map
+  window, so the daily counts are an incremental table that each run rewrites only for
+  the days with a whole day of the window before them. Older days are frozen, and
+  `full_refresh` is off for that model: a full refresh would drop the days the window
+  no longer covers, and nothing could rebuild them. The history starts on the first day
+  the model ran (11 December 2026); the page says so while it is shorter than the period.
+- **Whole days are replaced** with a `delete` pre-hook and an `append`, not a merge:
+  Athena's `MERGE` needs unique matches, and a day's set of rows changes between runs.
+- **Ratios against coverage bias**: with a type chosen, the map and the ranking can show
+  that type's share of each country's stories (only for countries with at least 20), so
+  the countries with the most English-language coverage do not top every list.
+- **Kept**: `agg_country_daily_events` stays in the warehouse (daily build) for analysis
+  with SQL; it is no longer served. The index keeps the CAMEO categories (ADR-0005).

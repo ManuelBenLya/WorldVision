@@ -231,4 +231,6 @@ def test_maintenance_compacts_then_vacuums_each_merged_table(handlers, settings)
     assert athena.statements[2:] == [
         "optimize parity_intermediate.int_country_daily_signals rewrite data using bin_pack",
         "vacuum parity_intermediate.int_country_daily_signals",
+        "optimize parity_marts.agg_country_daily_news rewrite data using bin_pack",
+        "vacuum parity_marts.agg_country_daily_news",
     ]

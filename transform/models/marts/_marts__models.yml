@@ -102,6 +102,41 @@ models:
                 min_value: 0
                 max_value: 1
 
+  - name: agg_country_daily_news
+    description: >
+      Stories (map points) and headlines per country, UTC day of first appearance and news
+      type. The history of the news types: days that left the map window are kept, never
+      recomputed (full_refresh is off).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [news_day, country_iso3, news_type]
+    columns:
+      - name: news_day
+        data_tests: [not_null]
+      - name: country_iso3
+        description: Null for a global story (world markets, the climate).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_iso3
+      - name: news_type
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_news_types')
+                field: news_type
+      - name: stories
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: 1}
+      - name: headlines
+        description: Headlines of those stories (n_stories); at least one per story.
+        data_tests: [not_null]
+
   - name: mart_map_stories
     description: >
       Map points: one story (syndicated articles grouped, and the stories about the same

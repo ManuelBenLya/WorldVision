@@ -67,7 +67,7 @@ def test_every_web_table_is_exported(exported):
     assert manifest["version"] == 2
     assert manifest["data_until_utc"] == "2026-12-01T21:00:00"
     tables = ("map_points", "story_details", "story_events", "story_headlines", "countries")
-    for name in (*tables, "country_daily"):
+    for name in (*tables, "country_daily_news"):
         assert manifest["tables"][name]["rows"] > 0, name
 
 

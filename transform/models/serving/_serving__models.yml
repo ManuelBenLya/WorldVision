@@ -60,3 +60,11 @@ models:
         data_tests:
           - dbt_utils.accepted_range:
               arguments: {min_value: 1, max_value: 3}
+
+  - name: srv_country_daily_news
+    description: The dashboard's stories and headlines per country, day and news type.
+    columns:
+      - name: news_day
+        data_tests: [not_null]
+      - name: news_type
+        data_tests: [not_null]

@@ -25,6 +25,8 @@ selectors:
           value: mart_map_story_headlines
         - method: fqn
           value: mart_map_story_events
+        - method: fqn
+          value: agg_country_daily_news
         - method: path
           value: models/serving
 

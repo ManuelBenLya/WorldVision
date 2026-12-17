@@ -147,6 +147,9 @@ test('the dashboard and the index page render', async ({ page }) => {
 
   await page.getByRole('button', { name: '90 days' }).click()
   await expect(page).toHaveURL(/period=90/)
+  await page.getByRole('combobox', { name: 'News type' }).selectOption({ label: 'Politics' })
+  await expect(page).toHaveURL(/type=politics/)
+  await expect(page.getByRole('heading', { name: /politics stories/i }).first()).toBeVisible()
 
   await page.getByRole('link', { name: 'Instability index' }).click()
   await expect(page.getByRole('heading', { name: 'Instability index', level: 1 })).toBeVisible()

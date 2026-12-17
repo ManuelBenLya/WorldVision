@@ -95,20 +95,16 @@ export interface Country {
   population: number | null
 }
 
-export interface CountryDay {
-  country_iso3: string
-  event_day: number
-  total_events: number
-  total_articles: number
-  protest_events: number
-  armed_violence_events: number
-  coercion_events: number
-  threat_events: number
-  diplomacy_events: number
-  cooperation_events: number
-  formal_agreement_events: number
-  conflict_events: number
-  weighted_avg_tone: number | null
+/** Stories (map points) and headlines per country, UTC day of first appearance and news
+ *  type (srv_country_daily_news): the dashboard's data. */
+export interface CountryDayNews {
+  news_day: number
+  /** Null for a global story. */
+  country_iso3: string | null
+  news_type: string
+  news_type_name: string
+  stories: number
+  headlines: number
 }
 
 export type Driver = 'conflict' | 'protest' | 'sentiment'

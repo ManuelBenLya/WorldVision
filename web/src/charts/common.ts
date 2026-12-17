@@ -97,6 +97,8 @@ export function horizontalBars<T>(
     mode,
     xLabel,
     domain,
+    marginLeft = 130,
+    axisFormat,
   }: {
     x: (row: T) => number
     y: (row: T) => string
@@ -104,12 +106,16 @@ export function horizontalBars<T>(
     mode: Mode
     xLabel: string
     domain?: [number, number]
+    /** Room for the row labels. */
+    marginLeft?: number
+    /** The x axis's tick labels; by default numbers sized to the largest value. */
+    axisFormat?: (value: number) => string
   },
 ): PlotOptions {
   const step = 30
   return {
     height: rows.length * step + 40,
-    marginLeft: 130,
+    marginLeft,
     marginRight: 40,
     style: baseStyle(),
     // The section title names the measure: no axis title to collide with the ticks.
@@ -119,7 +125,7 @@ export function horizontalBars<T>(
       domain,
       nice: !domain,
       ariaLabel: xLabel,
-      tickFormat: tickFormatFor(domain?.[1] ?? Math.max(0, ...rows.map(x))),
+      tickFormat: axisFormat ?? tickFormatFor(domain?.[1] ?? Math.max(0, ...rows.map(x))),
     },
     y: { label: null, domain: rows.map(y), padding: 0.2, tickSize: 0 },
     marks: [
@@ -129,7 +135,9 @@ export function horizontalBars<T>(
         fill: BAR[mode],
         rx2: 4,
         insetTop: 0,
-        tip: { ...tipStyle(mode), format: { x: (v: number) => format(v), y: true } },
+        // Out of the pointer pool: a pooled tip renders on the next frame, so a click that
+        // follows the pointer at once (a tap, a test) would read the previous bar.
+        tip: { ...tipStyle(mode), format: { x: (v: number) => format(v), y: true }, pool: false },
       }),
       text(rows, {
         x,

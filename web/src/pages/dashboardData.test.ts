@@ -1,29 +1,57 @@
 import { describe, expect, it } from 'vitest'
-import type { Country, CountryDay } from '../data/types'
-import { absQuantile, countryTotals, dailyTrend, DAY, periodWindow } from './dashboardData'
+import type { Country, CountryDayNews } from '../data/types'
+import {
+  countryTotals,
+  DAY,
+  inContinents,
+  MIN_STORIES_FOR_SHARES,
+  periodWindow,
+  totalStories,
+  typeTotals,
+  typeTrends,
+} from './dashboardData'
 
-const day0 = Date.UTC(2026, 10, 1)
+const day0 = Date.UTC(2026, 11, 1)
 
-function row(overrides: Partial<CountryDay>): CountryDay {
+function row(overrides: Partial<CountryDayNews>): CountryDayNews {
   return {
+    news_day: day0,
     country_iso3: 'FRA',
-    event_day: day0,
-    total_events: 0,
-    total_articles: 0,
-    protest_events: 0,
-    armed_violence_events: 0,
-    coercion_events: 0,
-    threat_events: 0,
-    diplomacy_events: 0,
-    cooperation_events: 0,
-    conflict_events: 0,
-    weighted_avg_tone: null,
+    news_type: 'politics',
+    news_type_name: 'Politics',
+    stories: 1,
+    headlines: 1,
     ...overrides,
-  } as CountryDay
+  }
 }
 
+const countries = new Map<string, Country>([
+  [
+    'FRA',
+    {
+      country_iso3: 'FRA',
+      country_iso2: 'FR',
+      country_iso_numeric: '250',
+      country_name: 'France',
+      continent_name: 'Europe',
+      population: null,
+    },
+  ],
+  [
+    'KEN',
+    {
+      country_iso3: 'KEN',
+      country_iso2: 'KE',
+      country_iso_numeric: '404',
+      country_name: 'Kenya',
+      continent_name: 'Africa',
+      population: null,
+    },
+  ],
+])
+
 describe('periodWindow', () => {
-  const rows = Array.from({ length: 40 }, (_, i) => row({ event_day: day0 + i * DAY }))
+  const rows = Array.from({ length: 40 }, (_, i) => row({ news_day: day0 + i * DAY }))
   const lastDay = day0 + 39 * DAY
 
   it('leaves out the latest day until the data reaches its last hour', () => {
@@ -32,77 +60,86 @@ describe('periodWindow', () => {
     expect(window.start).toBe(lastDay - 7 * DAY)
     expect(window.previousEnd).toBe(window.start - DAY)
     expect(window.previousStart).toBe(window.start - 7 * DAY)
+    expect(window.availableDays).toBe(39)
   })
 
   it('counts the latest day once it is complete', () => {
     expect(periodWindow(rows, lastDay + 23.5 * 3_600_000, 7).end).toBe(lastDay)
   })
+})
 
-  it('reports how many days there are when fewer than the period', () => {
-    expect(periodWindow(rows, lastDay + 23.5 * 3_600_000, 90).availableDays).toBe(40)
+describe('inContinents', () => {
+  const rows = [row({}), row({ country_iso3: 'KEN' }), row({ country_iso3: null })]
+
+  it('keeps every row, global stories included, when no continent is chosen', () => {
+    expect(inContinents(rows, new Set(), countries)).toHaveLength(3)
+  })
+
+  it('leaves global stories out of a continent', () => {
+    expect(inContinents(rows, new Set(['Africa']), countries).map((r) => r.country_iso3)).toEqual([
+      'KEN',
+    ])
+  })
+})
+
+describe('typeTotals', () => {
+  it('sums stories per type, most first, with their share', () => {
+    const totals = typeTotals([
+      row({ stories: 3 }),
+      row({ news_type: 'sport', news_type_name: 'Sport', stories: 1 }),
+      row({ country_iso3: 'KEN', stories: 4 }),
+    ])
+    expect(totals.map((t) => [t.news_type, t.stories, t.share])).toEqual([
+      ['politics', 7, 7 / 8],
+      ['sport', 1, 1 / 8],
+    ])
   })
 })
 
 describe('countryTotals', () => {
-  const countries = new Map<string, Country>([
-    ['FRA', { country_iso3: 'FRA', country_name: 'France', country_iso_numeric: '250' } as Country],
-  ])
+  const rows = [
+    row({ stories: MIN_STORIES_FOR_SHARES, headlines: 30 }),
+    row({ news_type: 'sport', news_type_name: 'Sport', stories: 5, headlines: 6 }),
+    row({ country_iso3: 'KEN', news_type: 'sport', news_type_name: 'Sport', stories: 2 }),
+    row({ country_iso3: null, stories: 9 }),
+  ]
 
-  it('re-weights the daily tone by articles instead of averaging the days', () => {
-    const [france] = countryTotals(
-      [
-        row({ total_events: 100, total_articles: 900, weighted_avg_tone: -4 }),
-        row({ total_events: 100, total_articles: 100, weighted_avg_tone: 6 }),
-      ],
-      countries,
-    )
-    expect(france?.weighted_avg_tone).toBeCloseTo(-3)
-    expect(france?.country_name).toBe('France')
-    expect(france?.iso_numeric).toBe('250')
+  it('counts all types, or the chosen one, and leaves global stories out', () => {
+    const all = countryTotals(rows, null, countries)
+    expect(all.map((t) => [t.country_iso3, t.stories, t.headlines, t.top_type])).toEqual([
+      ['FRA', MIN_STORIES_FOR_SHARES + 5, 36, 'Politics'],
+      ['KEN', 2, 1, 'Sport'],
+    ])
   })
 
-  it('derives the ratios from the summed counts', () => {
-    const [france] = countryTotals(
-      [
-        row({ total_events: 1500, protest_events: 30, conflict_events: 300 }),
-        row({ total_events: 500, protest_events: 10, conflict_events: 100 }),
-      ],
-      countries,
-    )
-    expect(france?.protests_per_1000).toBe(20)
-    expect(france?.conflict_share_pct).toBe(20)
+  it('gives a share only to countries with enough stories', () => {
+    const sport = countryTotals(rows, 'sport', countries)
+    const france = sport.find((t) => t.country_iso3 === 'FRA')
+    expect(france?.stories).toBe(5)
+    expect(france?.share).toBeCloseTo(5 / (MIN_STORIES_FOR_SHARES + 5))
+    expect(sport.find((t) => t.country_iso3 === 'KEN')?.share).toBeNull()
   })
 
-  it('has no tone without articles and falls back to the code for an unknown country', () => {
-    const [unknown] = countryTotals([row({ country_iso3: 'XKX' })], countries)
-    expect(unknown?.weighted_avg_tone).toBeNull()
-    expect(unknown?.country_name).toBe('XKX')
-    expect(unknown?.protests_per_1000).toBe(0)
+  it('totals stories for a type', () => {
+    expect(totalStories(rows, 'sport')).toBe(7)
+    expect(totalStories(rows, null)).toBe(MIN_STORIES_FOR_SHARES + 16)
   })
 })
 
-describe('dailyTrend', () => {
-  it('sums the map groups per day across countries, in day order', () => {
-    const trend = dailyTrend([
-      row({ event_day: day0 + DAY, protest_events: 1 }),
-      row({ armed_violence_events: 1, coercion_events: 2, threat_events: 3, diplomacy_events: 4 }),
-      row({ country_iso3: 'ESP', cooperation_events: 5, protest_events: 2 }),
-    ])
-    expect(trend).toEqual([
-      { day: day0, conflict: 6, protest: 2, cooperation: 9 },
-      { day: day0 + DAY, conflict: 0, protest: 1, cooperation: 0 },
-    ])
-  })
-})
-
-describe('absQuantile', () => {
-  it('interpolates the quantile of absolute values', () => {
-    expect(absQuantile([-10, 0, 5], 0.5)).toBe(5)
-    expect(absQuantile([1, 2, 3, 4, 5], 0.95)).toBeCloseTo(4.8)
-  })
-
-  it('never returns a zero-width scale', () => {
-    expect(absQuantile([])).toBe(1)
-    expect(absQuantile([0, 0])).toBe(1)
+describe('typeTrends', () => {
+  it('fills every day of the period, zero when a type has no story', () => {
+    const trends = typeTrends(
+      [
+        row({ stories: 2 }),
+        row({ news_day: day0 + 2 * DAY, stories: 3 }),
+        row({ news_day: day0 + 9 * DAY, stories: 50 }),
+        row({ news_type: 'sport', news_type_name: 'Sport' }),
+      ],
+      day0,
+      day0 + 2 * DAY,
+    )
+    expect(trends.map((t) => t.news_type)).toEqual(['politics', 'sport'])
+    expect(trends[0]?.points.map((p) => p.stories)).toEqual([2, 0, 3])
+    expect(trends[0]?.total).toBe(5)
   })
 })

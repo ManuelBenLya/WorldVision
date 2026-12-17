@@ -50,6 +50,8 @@ DBT_WORK_DIR = Path("/tmp/dbt")  # the only writable path in Lambda
 MAINTAINED_TABLES = {
     "marts.fct_events": "date_added_day >= current_date - interval '7' day",
     "intermediate.int_country_daily_signals": None,
+    # Each hourly run deletes and appends the days still in the map window.
+    "marts.agg_country_daily_news": None,
 }
 
 # Built after the headline labels and the story groups: the map stories, their events,
