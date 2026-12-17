@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import Protocol
 
 from ask import answer as answering
 from ask import router
@@ -39,6 +40,16 @@ class Result:
         return Turn(self.question, tuple(cited))
 
 
+class Earlier(Protocol):
+    """An earlier turn of the conversation: a fresh Result, or one read back from where
+    the conversation is kept (ask/service.py)."""
+
+    @property
+    def answer(self) -> Answer: ...
+
+    def turn(self) -> Turn: ...
+
+
 def find_stories(
     bedrock: Bedrock, index: StoryIndex, route: Route, history: list[Turn]
 ) -> list[Story]:
@@ -57,19 +68,26 @@ def find_stories(
         if len(found) < FEW and (query.countries or query.continents):
             # The LLM may have placed the stories elsewhere (a trial in The Hague).
             wider = index.search(replace(query, countries=(), continents=()), vector)
-            found += [s for s in wider if s not in found][: LIMIT - len(found)]
+            found += _new(wider, found)[: LIMIT - len(found)]
     else:
         found = index.search(query)
         if not found and query.news_types:
             found = index.search(replace(query, news_types=()))
-    return referred + [s for s in found if s not in referred]
+    return referred + _new(found, referred)
+
+
+def _new(stories: list[Story], seen: list[Story]) -> list[Story]:
+    """The stories not seen yet, by id: a search may fold other headlines into a story
+    another search returned alone."""
+    ids = {s.story_id for s in seen}
+    return [s for s in stories if s.story_id not in ids]
 
 
 def ask(
     bedrock: Bedrock,
     model: ChatModel,
     index: StoryIndex,
-    history: list[Result],
+    history: list[Earlier],
     question: str,
     *,
     route: Route | None = None,

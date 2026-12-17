@@ -108,7 +108,9 @@ def to_route(raw: dict[str, Any], index: StoryIndex, history: list[Turn]) -> Rou
     earlier = len(history[-1].stories) if history else 0
     refs = tuple(
         dict.fromkeys(
-            int(r) for r in raw.get("refs") or [] if isinstance(r, int) and 1 <= r <= earlier
+            r
+            for r in raw.get("refs") or []
+            if isinstance(r, int) and not isinstance(r, bool) and 1 <= r <= earlier
         )
     )
     language = raw.get("language")
