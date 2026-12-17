@@ -8,6 +8,12 @@ export function fmtInt(value: number | null | undefined): string {
   return value == null || Number.isNaN(value) ? '—' : integer.format(value)
 }
 
+/** "131 headlines · 205 outlets": how widely a map point was covered. */
+export function coverageLabel(nStories: number, nOutlets: number): string {
+  const plural = (n: number, word: string) => `${fmtInt(n)} ${word}${n === 1 ? '' : 's'}`
+  return `${plural(nStories, 'headline')} · ${plural(nOutlets, 'outlet')}`
+}
+
 /** "+2 related headlines" for a map point that stands for 3 stories (ADR-0012); null for one. */
 export function relatedHeadlines(nStories: number): string | null {
   const others = nStories - 1

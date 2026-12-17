@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  coverageLabel,
   decodeEntities,
   fmtDateTime,
   fmtInt,
@@ -32,6 +33,13 @@ describe('relatedHeadlines', () => {
     expect(relatedHeadlines(1)).toBeNull()
     expect(relatedHeadlines(2)).toBe('+1 related headline')
     expect(relatedHeadlines(1205)).toBe('+1,204 related headlines')
+  })
+})
+
+describe('coverageLabel', () => {
+  it('counts headlines and outlets, singular for one', () => {
+    expect(coverageLabel(1, 1)).toBe('1 headline · 1 outlet')
+    expect(coverageLabel(131, 1205)).toBe('131 headlines · 1,205 outlets')
   })
 })
 

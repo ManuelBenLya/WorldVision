@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Kpi } from '../components/Kpi'
 import { MultiSelect } from '../components/MultiSelect'
@@ -25,6 +25,7 @@ import {
 import type { MapFilters } from '../map/filters'
 import { StoryMap } from '../map/StoryMap'
 import { GlobalStories, StoryPanel, Swatch, TopStories } from '../map/StoryPanel'
+import { TopTen } from '../map/TopTen'
 import type { MapGroup } from '../theme'
 import {
   groupColor,
@@ -53,6 +54,8 @@ export default function MapPage() {
   const [params, setParams] = useSearchParams()
   // The side panel lists the global stories instead of the top ones (button over the map).
   const [showGlobal, setShowGlobal] = useState(false)
+  // The top ten under the map opens a story in the panel beside the map: scroll up to it.
+  const layout = useRef<HTMLDivElement>(null)
   // Opening a story changes only ?story=: the filters, and the stories they select, stay put.
   const filterKey = withoutStory(params)
   const filters = useMemo(() => filtersFromParams(new URLSearchParams(filterKey)), [filterKey])
@@ -200,7 +203,7 @@ export default function MapPage() {
         />
         <Kpi label="Conflict stories" value={fmtPercent(conflictShare)} />
       </div>
-      <div className="map-layout">
+      <div className="map-layout" ref={layout}>
         <div className="map-column">
           <div className="map-frame">
             {globalStories.length > 0 && (
@@ -284,6 +287,17 @@ export default function MapPage() {
           )}
         </aside>
       </div>
+      <TopTen
+        shown={shown}
+        selected={selected}
+        mode={mode}
+        colouring={colouring}
+        onSelect={(storyId) => {
+          select(storyId)
+          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          layout.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+        }}
+      />
       <details className="table-section">
         <summary>Table of the {fmtInt(shown.length)} stories on the map</summary>
         <div className="table-scroll">

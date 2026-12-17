@@ -27,7 +27,10 @@ actors of the story's events confirm them; the other types are grey and named
 [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)). Hovering a point
 sends ripples across the surface, and clicking it shows its image, headline, actors,
 place and the extracted CAMEO events. Filters by time window, news type, country,
-importance and text. There is also a **dashboard** with a choropleth map, a country
+importance and text; a top ten under the map follows them. A story's importance is how
+many different headlines tell it, with a bonus for countries with less news, so the
+country with the most English-language coverage does not fill the map
+([ADR-0004](docs/adr/0004-serving-layer-and-news-map.md), amendment). There is also a **dashboard** with a choropleth map, a country
 ranking and daily trends. The **instability index** page ranks countries by how unusual
 their week is, with the pillars, trend and stories behind each score.
 

@@ -38,6 +38,37 @@ test('the map opens a story from the top stories list', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('the top ten under the map follows the filters and opens a story', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto('/')
+  const section = page.getByRole('region', { name: /Top \d+ stories/ })
+  const items = section.getByRole('listitem')
+  await expect(items.first()).toBeVisible()
+  expect(await items.count()).toBeLessThanOrEqual(10)
+  // Both lists are the filtered stories by importance: they start with the same one.
+  const firstSide = (await page.locator('.top-stories button').first().innerText()).split('\n')[0]
+  await expect(items.first()).toContainText(firstSide?.trim().slice(0, 20) ?? '')
+  await expect(items.first()).toContainText(/\d+ headlines? · \d+ outlets?/)
+
+  // A search leaves only the stories whose headline matches.
+  const title = (await section.locator('.top-ten-title').first().innerText()).trim()
+  const word = title.split(/\s+/).find((w) => w.length > 5) ?? title
+  await page.getByLabel('Search headlines').fill(word)
+  await expect(page).toHaveURL(/[?&]q=/)
+  for (const text of await section.locator('.top-ten-title').allInnerTexts()) {
+    expect(text.toLowerCase()).toContain(word.toLowerCase())
+  }
+
+  await items.first().getByRole('button').click()
+  await expect(page).toHaveURL(/[?&]story=[0-9a-f]{16}\b/)
+  await expect(page.locator('.story-title')).toContainText(title.slice(0, 20))
+  await expect(items.first().getByRole('button')).toHaveAttribute('aria-current', 'true')
+
+  await page.getByLabel('Search headlines').fill('zzzz no such headline')
+  await expect(section).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 // The fixture labels one story politics (Topics, the default view) and one conflict.
 test('the legend follows the colour view', async ({ page }) => {
   const errors = collectErrors(page)

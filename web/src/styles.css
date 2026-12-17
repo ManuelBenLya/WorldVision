@@ -923,6 +923,87 @@ tr[aria-selected='true'] td {
   background: var(--accent-wash);
 }
 
+/* The top ten under the map: two columns of five on wide screens, ranked down each column. */
+.top-ten {
+  margin-top: 1.5rem;
+}
+
+.top-ten h2 {
+  margin-bottom: 0.25rem;
+}
+
+.top-ten-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
+  gap: 0.5rem 1.25rem;
+}
+
+@media (max-width: 900px) {
+  .top-ten-list {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+}
+
+.top-ten-list button {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+}
+
+.top-ten-list button:hover {
+  background: var(--accent-wash);
+}
+
+.top-ten-list button[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.top-ten-rank {
+  flex: none;
+  min-width: 1.6rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: right;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.top-ten-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.top-ten-title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.top-ten-meta {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
 /* "+2 related headlines" under a title that stands for several stories (ADR-0012). */
 .related-count {
   display: block;
