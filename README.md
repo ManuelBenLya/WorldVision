@@ -36,7 +36,11 @@ a ranking of countries (by count, or by a type's share of each country's news) a
 trends per type. The **instability index** page ranks countries by how unusual
 their week is, with the pillars, trend and stories behind each score, and its history since
 February 2026: lines for the top countries of a continent or any continents and countries side
-by side, or a heatmap of every scored country by day.
+by side, or a heatmap of every scored country by day. **Ask the news** opens a chat beside
+the map: a question in any language gets an answer from the week's headlines, written by
+an LLM (Kimi K3.1 on Bedrock) that cites one story per point, and a citation flies the
+globe to that story. Five example questions are answered every day; a visitor can ask 3
+questions a day ([ADR-0014](docs/adr/0014-news-chat.md)).
 
 ```mermaid
 flowchart LR
@@ -84,7 +88,9 @@ flowchart LR
 
 The same code runs serverless ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)), and
 the web app is a static site on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md)):
-no server and no credentials sit between a visitor and the data.
+no server and no credentials sit between a visitor and the data. The one exception is the
+news chat, a Lambda function behind CloudFront's `/api/*` with its limits in DynamoDB
+([ADR-0014](docs/adr/0014-news-chat.md)).
 
 ```mermaid
 flowchart LR
@@ -96,11 +102,16 @@ flowchart LR
     AT -->|UNLOAD| SR[(S3 lake<br/>serving runs + manifest)]
     WB[(S3<br/>web build)] --> CF[CloudFront<br/>origin access control]
     SR --> CF --> BW[Browser<br/>React · MapLibre · Plot]
+    SR -.ask/ stories.-> LA[Lambda ask<br/>news chat]
+    LA <--> DB[(DynamoDB<br/>limits)]
+    LA <-->|/api/*| CF
 ```
 
 **Running cost:** about $15 a month, paid from the free plan's credits. It is mostly S3
 requests and Athena scans; Lambda, CloudFront and the Glue catalog stay within the Always Free
 quotas. Reading the map's headlines adds about $9 a month of Bedrock. Measured in Cost Explorer ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)).
+The news chat adds at most $1.33 a day: $1 of visitors' questions, a hard cap, and about
+$0.33 of daily examples ([ADR-0014](docs/adr/0014-news-chat.md)).
 
 ## Screenshots
 
@@ -173,9 +184,11 @@ make down
 
 ```
 ingestion/          Python connectors (GDELT, World Bank, UCDP, reference) + `worldvision` CLI
+enrichment/         LLM labels and story groups on Bedrock, between the two dbt passes
+ask/                the news chat: router, search, answer and its HTTP API (Lambda)
 serving/            exports the serving tables as runs behind a manifest (serving/contract.py)
 web/                React + TypeScript app: news map (MapLibre GL), dashboard and index (Observable Plot)
-validation/         backtest of the index against UCDP, engine parity, map colours against labels
+validation/         backtest of the index against UCDP, engine parity, map colours against labels, the chat's model test
 transform/          dbt project (staging → intermediate → marts, tests, seeds)
 orchestration/      Airflow DAGs + Dockerfile
 infra/              Postgres init; Terraform for AWS (lake, Athena, Lambda pipeline, CloudFront)
@@ -199,6 +212,7 @@ tests/              pytest + fixtures
 - [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) · The LLM reads each map headline for its news type and its place
 - [ADR-0012](docs/adr/0012-group-same-event-stories.md) · Stories about the same event are one point, grouped by headline vectors
 - [ADR-0013](docs/adr/0013-no-llm-country-summaries.md) · No LLM summaries of a country's week: they add what the headlines do not say (rejected)
+- [ADR-0014](docs/adr/0014-news-chat.md) · A public news chat: Kimi K3.1 answers from the week's headlines, within fixed limits
 
 ## Roadmap
 
@@ -212,6 +226,7 @@ tests/              pytest + fixtures
 - [ ] **Phase 5** · NLP/AI (NER, embeddings, pgvector, RAG), starting with an LLM that reads map headlines ([ADR-0009](docs/adr/0009-map-story-classifier-comparison.md))
   - each headline's news type and place, read by an LLM ([ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)); stories about the same event grouped by headline embeddings ([ADR-0012](docs/adr/0012-group-same-event-stories.md))
   - ~~LLM summaries of each top country's week~~ · rejected: 81% of their sentences were fully supported by the headlines they cite, against the 95% set before measuring ([ADR-0013](docs/adr/0013-no-llm-country-summaries.md))
+  - a public chat over the week's news: of 5 models, only Kimi K3.1 passed the test set before measuring (100% of 258 sentences supported by the headlines they cite), at $0.066 an answer, so it is bounded to 3 questions per visitor and $1 a day ([ADR-0014](docs/adr/0014-news-chat.md))
 - [ ] **Phase 6** · Polish and publication
 
 ## Sources and licences
