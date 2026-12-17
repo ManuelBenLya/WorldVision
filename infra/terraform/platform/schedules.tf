@@ -33,6 +33,14 @@ locals {
       description = "Full dbt build with tests, Iceberg compaction and serving export"
       input       = { mode = "daily" }
     }
+    # The news chat's example questions (ADR-0014), answered with the stories of the
+    # daily build's export.
+    ask-examples = {
+      function    = "ask"
+      expression  = "cron(10 4 * * ? *)"
+      description = "Answer the news chat's example questions"
+      input       = { mode = "examples" }
+    }
     slow-sources = {
       function    = "slow_sources"
       expression  = "cron(0 5 1 * ? *)"

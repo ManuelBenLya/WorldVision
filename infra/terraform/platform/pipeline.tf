@@ -1,6 +1,7 @@
-# The serverless pipeline (ADR-0006): one container image in ECR, three Lambda functions
+# The serverless pipeline (ADR-0006): one container image in ECR, the Lambda functions
 # that run it with different handlers, and alarms on them. The schedules that start the
-# functions are in schedules.tf, their permissions in pipeline_iam.tf.
+# functions are in schedules.tf, their permissions in pipeline_iam.tf. The news chat's
+# function (ADR-0014) runs the same image; what only it needs is in ask.tf.
 #
 # The functions need an image to exist, so a first apply creates only the repository:
 # `make aws-image` then pushes an image and writes its tag to pipeline.auto.tfvars
@@ -77,6 +78,21 @@ locals {
       retries     = 1
       alarm       = { period = 3600, evaluation_periods = 1, datapoints_to_alarm = 1 }
     }
+    ask = {
+      description = "The news chat's API behind CloudFront /api/*, and its daily examples"
+      # The week's stories and their vectors stay in memory between requests; more memory
+      # is also more CPU for the vector search.
+      memory  = 2048
+      timeout = 90
+      # A retry of the daily examples would pay for them twice.
+      retries = 0
+      alarm   = { period = 3600, evaluation_periods = 1, datapoints_to_alarm = 1 }
+    }
+  }
+
+  # Settings beyond the lake and the Athena workgroup, which every function gets.
+  function_env = {
+    ask = { WORLDVISION_ASK_TABLE = aws_dynamodb_table.ask.name }
   }
 
   function_names = { for key in keys(local.functions) : key => "worldvision-${replace(key, "_", "-")}" }
@@ -117,10 +133,13 @@ resource "aws_lambda_function" "pipeline" {
   # No VPC: the functions only call public endpoints (GDELT, S3, Athena), and a VPC
   # would need a NAT gateway (about $32 a month).
   environment {
-    variables = {
-      WORLDVISION_LAKE_URI         = "s3://${module.lake.name}"
-      WORLDVISION_ATHENA_WORKGROUP = aws_athena_workgroup.this.name
-    }
+    variables = merge(
+      {
+        WORLDVISION_LAKE_URI         = "s3://${module.lake.name}"
+        WORLDVISION_ATHENA_WORKGROUP = aws_athena_workgroup.this.name
+      },
+      lookup(local.function_env, each.key, {}),
+    )
   }
 
   logging_config {

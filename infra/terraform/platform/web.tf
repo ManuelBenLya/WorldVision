@@ -216,6 +216,27 @@ resource "aws_cloudfront_distribution" "web" {
     origin_access_control_id = aws_cloudfront_origin_access_control.s3.id
   }
 
+  # The news chat's function URL (ask.tf), once the function exists.
+  dynamic "origin" {
+    for_each = local.ask_deployed ? [aws_lambda_function_url.ask[0]] : []
+
+    content {
+      origin_id                = local.ask_origin
+      domain_name              = split("/", origin.value.function_url)[2]
+      origin_access_control_id = aws_cloudfront_origin_access_control.lambda.id
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+        # The longest CloudFront allows without a quota increase. An answer takes 15
+        # seconds at the median and 24 at the 90th percentile (ADR-0014).
+        origin_read_timeout = 60
+      }
+    }
+  }
+
   # The app: index.html is uploaded with no-cache, hashed assets as immutable.
   default_cache_behavior {
     target_origin_id           = local.web_origin
@@ -241,6 +262,36 @@ resource "aws_cloudfront_distribution" "web" {
     compress                   = true
     cache_policy_id            = aws_cloudfront_cache_policy.manifest.id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.web["manifest"].id
+  }
+
+  # The chat's example answers, written once a day.
+  ordered_cache_behavior {
+    path_pattern               = "/serving/ask/*"
+    target_origin_id           = local.lake_origin
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = aws_cloudfront_cache_policy.manifest.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.web["manifest"].id
+  }
+
+  # The chat's API: never cached. CloudFront accepts POST only with every method; the
+  # function answers 405 to the others.
+  dynamic "ordered_cache_behavior" {
+    for_each = local.ask_deployed ? ["/api/*"] : []
+
+    content {
+      path_pattern               = ordered_cache_behavior.value
+      target_origin_id           = local.ask_origin
+      viewer_protocol_policy     = "https-only"
+      allowed_methods            = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
+      origin_request_policy_id   = aws_cloudfront_origin_request_policy.ask.id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.web["default"].id
+    }
   }
 
   ordered_cache_behavior {

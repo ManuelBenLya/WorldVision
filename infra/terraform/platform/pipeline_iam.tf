@@ -52,6 +52,7 @@ resource "aws_iam_role_policy" "pipeline" {
     ingest       = data.aws_iam_policy_document.ingest.json
     transform    = data.aws_iam_policy_document.transform.json
     slow_sources = data.aws_iam_policy_document.slow_sources.json
+    ask          = data.aws_iam_policy_document.ask.json
   }[each.key]
 }
 
@@ -178,7 +179,7 @@ data "aws_iam_policy_document" "transform" {
     resources = local.bedrock_model_arns
   }
 
-  # dbt tables, serving exports and the run lock.
+  # dbt tables, serving exports (the news chat's stories under ask/) and the run lock.
   statement {
     sid = "WriteWarehouse"
     actions = [
@@ -188,7 +189,7 @@ data "aws_iam_policy_document" "transform" {
       "s3:AbortMultipartUpload",
       "s3:ListMultipartUploadParts",
     ]
-    resources = [for prefix in ["warehouse", "serving", "pipeline"] : "${module.lake.arn}/${prefix}/*"]
+    resources = [for prefix in ["warehouse", "serving", "ask", "pipeline"] : "${module.lake.arn}/${prefix}/*"]
   }
 
   statement {
