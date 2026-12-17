@@ -1,9 +1,11 @@
 """What keeps the public chat cheap and the pipeline safe (ADR-0014), in one DynamoDB
 table keyed by ``pk``, whose items expire through the ``expires`` attribute (TTL):
 
-- ``visitor#<day>#<hash>``: the questions a visitor asked that UTC day. The hash is a
-  keyed hash of the IP address with the day's random ``salt#<day>``: the address itself
-  is never stored, and a visitor's days cannot be linked;
+- ``visitor#<day>#<hash>``: the questions a visitor asked that UTC day. A visitor is the
+  anonymous random id their browser keeps, hashed with the day's random ``salt#<day>``:
+  the id itself is never stored, and a visitor's days cannot be linked. Not the IP
+  address: behind carrier-grade NAT one visitor changes address from one connection to
+  the next, and strangers share one;
 - ``budget#<day>``: the dollars the day's answers spent. Each question reserves a fixed
   amount before it is answered and settles the actual cost after;
 - ``slot#<n>``: the answers in progress. A question takes a free slot or waits for none:
@@ -44,8 +46,8 @@ class LimitReached(Exception):
         self.reason = reason
 
 
-def visitor_hash(salt: str, address: str) -> str:
-    return hmac.new(salt.encode(), address.encode(), hashlib.sha256).hexdigest()[:32]
+def visitor_hash(salt: str, visitor_id: str) -> str:
+    return hmac.new(salt.encode(), visitor_id.encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def _n(value: float | int) -> dict[str, str]:
@@ -85,8 +87,8 @@ class Limits:
 
     # Questions per visitor.
 
-    def visitor(self, address: str) -> str:
-        """The visitor's key for today: the day and the address hashed with its salt."""
+    def visitor(self, visitor_id: str) -> str:
+        """The visitor's key for today: the day and the browser's id hashed with its salt."""
         day = self.today()
         if day not in self._salts:
             key = {"pk": {"S": f"salt#{day}"}}
@@ -103,7 +105,7 @@ class Limits:
                 )
             item = self.client.get_item(TableName=self.table, Key=key, ConsistentRead=True)
             self._salts = {day: item["Item"]["salt"]["S"]}
-        return f"{day}#{visitor_hash(self._salts[day], address)}"
+        return f"{day}#{visitor_hash(self._salts[day], visitor_id)}"
 
     def questions_left(self, visitor: str) -> int:
         item = self.client.get_item(

@@ -63,6 +63,7 @@ test('the chat opens an example, flies to a cited story and answers a follow-up'
   await page.route('**/api/ask', async (route) => {
     const request = route.request()
     expect(request.headers()['x-amz-content-sha256']).toMatch(/^[0-9a-f]{64}$/)
+    expect(request.headers()['x-visitor-id']).toMatch(/^[0-9a-f]{32}$/)
     asked = request.postDataJSON() as Record<string, unknown>
     await route.fulfill({
       json: {

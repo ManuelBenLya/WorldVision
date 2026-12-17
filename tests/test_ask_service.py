@@ -16,7 +16,7 @@ from test_ask import FakeClient, make_index, story_row, story_table, unit
 from ask.bedrock import MODELS, Bedrock
 from ask.examples import EXAMPLES, EXAMPLES_KEY, ExampleSource, answer_examples, write_examples
 from ask.limits import LimitReached, Limits
-from ask.service import Config, Service, lambda_entry, viewer_address
+from ask.service import Config, Service, lambda_entry
 from ask.source import IndexSource, NoStories
 from ask.turns import Said, turn_json
 from ingestion.lake import open_lake
@@ -24,6 +24,8 @@ from serving.contract import build_manifest, write_manifest
 
 TABLE = "worldvision-ask"
 NOW = 1_797_552_000.0  # 2026-12-18 00:00 UTC
+# Anonymous ids, as browsers keep them (web/src/ask/api.ts).
+ME, YOU = "a" * 32, "b" * 32
 MODEL = MODELS["gpt-oss-120b"]
 
 
@@ -59,25 +61,25 @@ def limits(client, clock=None, **kw: Any) -> Limits:
 def test_a_visitor_has_three_questions_a_day(dynamodb) -> None:
     clock = Clock()
     lim = limits(dynamodb, clock)
-    v = lim.visitor("203.0.113.7")
+    v = lim.visitor(ME)
     assert [lim.take_question(v) for _ in range(3)] == [2, 1, 0]
     with pytest.raises(LimitReached, match="visitor"):
         lim.take_question(v)
     lim.give_back_question(v)
     assert lim.questions_left(v) == 1
-    assert lim.questions_left(lim.visitor("198.51.100.1")) == 3
+    assert lim.questions_left(lim.visitor(YOU)) == 3
     clock.now += 86_400  # the next UTC day
-    assert lim.questions_left(lim.visitor("203.0.113.7")) == 3
+    assert lim.questions_left(lim.visitor(ME)) == 3
 
 
-def test_visitor_keys_hide_the_address_and_change_every_day(dynamodb) -> None:
+def test_visitor_keys_hide_the_id_and_change_every_day(dynamodb) -> None:
     clock = Clock()
     first, other = limits(dynamodb, clock), limits(dynamodb, clock)
-    today = first.visitor("203.0.113.7")
-    assert today.startswith("2026-12-18#") and "203.0.113.7" not in today
-    assert other.visitor("203.0.113.7") == today  # another function, the same salt
+    today = first.visitor(ME)
+    assert today.startswith("2026-12-18#") and ME not in today
+    assert other.visitor(ME) == today  # another function, the same salt
     clock.now += 86_400
-    assert first.visitor("203.0.113.7").split("#")[1] != today.split("#")[1]
+    assert first.visitor(ME).split("#")[1] != today.split("#")[1]
 
 
 def test_the_budget_reserves_then_settles(dynamodb) -> None:
@@ -191,9 +193,9 @@ def make_service(dynamodb, replies: list[str], *, index="default", examples=None
     return service, client
 
 
-def post(service: Service, body: dict | bytes, address: str = "203.0.113.7"):
+def post(service: Service, body: dict | bytes, visitor: str = ME):
     raw = body if isinstance(body, bytes) else json.dumps(body).encode()
-    return service.handle("POST", "/api/ask", address, raw, "request-1")
+    return service.handle("POST", "/api/ask", visitor, raw, "request-1")
 
 
 def test_a_question_is_answered_and_its_conversation_kept(dynamodb) -> None:
@@ -244,8 +246,8 @@ def test_the_fourth_question_of_the_day_is_refused(dynamodb) -> None:
         assert post(service, {"question": "Spain?"})[0] == 200
     status, body = post(service, {"question": "Spain?"})
     assert (status, body["error"], body["questions_left"]) == (429, "visitor", 0)
-    # Another address is another visitor.
-    assert service.handle("GET", "/api/quota", "198.51.100.1", b"", "r")[1]["questions_left"] == 3
+    # Another browser is another visitor.
+    assert service.handle("GET", "/api/quota", YOU, b"", "r")[1]["questions_left"] == 3
 
 
 def test_a_spent_budget_refuses_and_gives_the_question_back(dynamodb) -> None:
@@ -253,7 +255,7 @@ def test_a_spent_budget_refuses_and_gives_the_question_back(dynamodb) -> None:
     status, body = post(service, {"question": "Spain?"})
     assert (status, body["error"], body["questions_left"]) == (429, "budget", 3)
     assert client.requests == []
-    quota = service.handle("GET", "/api/quota", "203.0.113.7", b"", "r")[1]
+    quota = service.handle("GET", "/api/quota", ME, b"", "r")[1]
     assert quota == {"questions_left": 3, "questions_per_day": 3, "budget_left": False}
 
 
@@ -261,7 +263,7 @@ def test_a_failed_answer_does_not_count(dynamodb) -> None:
     service, _ = make_service(dynamodb, [ROUTE, "no json", "still none"])
     status, body = post(service, {"question": "Spain?"})
     assert (status, body["error"]) == (502, "answer_failed")
-    assert service.limits.questions_left(service._visitor("203.0.113.7")) == 3
+    assert service.limits.questions_left(service._visitor(ME)) == 3
     # What the two tries cost stays spent; the slot is free again.
     assert service.limits.spent_today() == pytest.approx(3 * MODEL.cost(1000, 200), abs=1e-6)
     assert service.limits.take_slot("x") == 0
@@ -301,18 +303,14 @@ def test_a_conversation_has_at_most_three_questions(dynamodb) -> None:
 
 def test_routes_and_methods(dynamodb) -> None:
     service, _ = make_service(dynamodb, [])
-    assert service.handle("GET", "/api/ask", "1.2.3.4", b"", "r")[0] == 405
-    assert service.handle("GET", "/api/nothing", "1.2.3.4", b"", "r")[0] == 404
-    assert service.handle("GET", "/api/quota", None, b"", "r")[0] == 400
+    assert service.handle("GET", "/api/ask", ME, b"", "r")[0] == 405
+    assert service.handle("GET", "/api/nothing", ME, b"", "r")[0] == 404
+    # Only an id shaped like the ones browsers draw: 32 lowercase hex digits.
+    for visitor in (None, "", "203.0.113.7", "A" * 32, "a" * 33):
+        assert service.handle("GET", "/api/quota", visitor, b"", "r")[0] == 400
 
 
 # --- the Lambda entry --------------------------------------------------------------------
-
-
-def test_viewer_address_drops_the_port() -> None:
-    assert viewer_address({"cloudfront-viewer-address": "203.0.113.7:46532"}) == "203.0.113.7"
-    assert viewer_address({"cloudfront-viewer-address": "2001:db8::1:46532"}) == "2001:db8::1"
-    assert viewer_address({}) is None
 
 
 def test_lambda_entry_reads_a_function_url_event(dynamodb, monkeypatch) -> None:
@@ -322,7 +320,7 @@ def test_lambda_entry_reads_a_function_url_event(dynamodb, monkeypatch) -> None:
     monkeypatch.setattr(module, "_service", service)
     event = {
         "rawPath": "/api/ask",
-        "headers": {"CloudFront-Viewer-Address": "203.0.113.7:443"},
+        "headers": {"X-Visitor-Id": ME},
         "requestContext": {"http": {"method": "POST"}},
         "isBase64Encoded": True,
         "body": base64.b64encode(json.dumps({"question": "¿España?"}).encode()).decode(),

@@ -109,13 +109,15 @@ data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
 }
 
-# What the function needs from the request: its body's type and the visitor's address, for
-# the per-visitor limit. Not the Host header: the function URL must see its own. The body's
-# hash (x-amz-content-sha256, which the browser computes) is not listed: CloudFront may not
+# What the function needs from the request: its body's type and the anonymous id the
+# visitor's browser keeps (x-visitor-id), for the per-visitor limit. Not the viewer's IP
+# address: behind carrier-grade NAT it changes between connections and strangers share it.
+# Not the Host header: the function URL must see its own. The body's hash
+# (x-amz-content-sha256, which the browser computes) is not listed: CloudFront may not
 # forward it by policy, and uses it to sign the request itself.
 resource "aws_cloudfront_origin_request_policy" "ask" {
   name    = "worldvision-ask"
-  comment = "The chat API: body type and the viewer's address"
+  comment = "The chat API: body type and the browser's anonymous visitor id"
 
   cookies_config {
     cookie_behavior = "none"
@@ -123,7 +125,7 @@ resource "aws_cloudfront_origin_request_policy" "ask" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "CloudFront-Viewer-Address"]
+      items = ["content-type", "x-visitor-id"]
     }
   }
   query_strings_config {

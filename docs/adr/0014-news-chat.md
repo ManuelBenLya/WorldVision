@@ -108,19 +108,25 @@ It costs about 20 times the other candidates per answer, so the chat is bounded:
 
 | Limit | Value | Where |
 |---|---|---|
-| Questions per visitor | 3 a day (UTC) | DynamoDB |
+| Questions per visitor (browser) | 3 a day (UTC) | DynamoDB |
 | Visitors' questions, all together | $1 a day | DynamoDB |
 | Answers at a time | 2 | DynamoDB |
 | Questions per conversation | 3, an example's answer included | DynamoDB |
 | Question length | 300 characters | the function |
 | Bedrock per question | $0.35, then it stops | the function |
 
-- **Visitors.** A visitor is the hash of their IP address, keyed with a random salt that
-  changes every day.
-  - The address is never stored.
+- **Visitors.** A visitor is an anonymous random id their browser draws once and keeps
+  (`localStorage`), sent with every request. The function counts the hash of that id,
+  keyed with a random salt that changes every day.
+  - No IP address is used, and the id itself is never stored.
   - One visitor's days cannot be linked.
-  - The function's logs keep each question, without the address, for 14 days: they show
-    what the chat is asked and how it fails.
+  - The function's logs keep each question, without the id, for 14 days: they show what
+    the chat is asked and how it fails.
+  - **Why not the IP address**, as first deployed: the first tests in production came from
+    a connection behind carrier-grade NAT. One machine reached CloudFront from at least two
+    public addresses, in different networks, changing from one connection to the next. Its
+    questions were counted against two visitors, and strangers behind the same addresses
+    would have shared one count.
 - **Money.** Each question reserves $0.15 of the day's dollar before it is answered.
   - The test's dearest answer cost $0.10, so the reservation covers it.
   - The actual cost replaces the reservation after, so a day can end a few cents over the
@@ -146,8 +152,8 @@ It costs about 20 times the other candidates per answer, so the chat is bounded:
   - Its function URL accepts only requests signed by CloudFront (origin access control
     for Lambda).
   - CloudFront serves it at `/api/*`, uncached, with a 60-second read timeout.
-  - The browser sends the SHA-256 of the body, which a signed POST needs. CloudFront adds
-    the visitor's address (`CloudFront-Viewer-Address`).
+  - The browser sends the SHA-256 of the body, which a signed POST needs, and its visitor
+    id (`x-visitor-id`), the only header CloudFront forwards besides the body's type.
 - **State.** The limits, the day's salts and the conversations are in the DynamoDB table
   `worldvision-ask`. Every item expires.
   - A follow-up is answered from the stored conversation, not from what a browser sends.
@@ -166,8 +172,11 @@ It costs about 20 times the other candidates per answer, so the chat is bounded:
   supported by the headlines it cited.
 - ✅ The cost has a ceiling: at most $1.33 a day, whatever the traffic.
   - The Bedrock budget alerts at $50 a month and the account's budget at $65.
-- ✅ No address is stored, and the app reads the map's data as before: static files, no
-  database behind the map.
+- ✅ No IP address is used or stored, and the app reads the map's data as before: static
+  files, no database behind the map.
+- ⚠️ **The 3 questions bind an honest visitor, not an abuser.** Clearing the browser's
+  storage, or a script that draws a new id for every request, gets 3 more. The day's
+  dollar still caps what that costs; it does not keep the day's answers for others.
 - ⚠️ **The ceiling is more than the credits cover.** If every day reaches it, the chat
   costs about $40 a month, on top of about $20 for the rest. The free plan's credits do not
   cover that until the plan ends in April 2027. The examples alone cost about $10 a month.

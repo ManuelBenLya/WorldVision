@@ -2,7 +2,8 @@
  * The news chat's API (ADR-0014), on the app's own origin: CloudFront sends /api/* to a
  * Lambda function URL, and the example answers are a file next to the serving manifest.
  * CloudFront signs the requests it forwards, and a signed POST must carry the SHA-256 of
- * its body: the browser computes it.
+ * its body: the browser computes it. Every request names the visitor by an anonymous
+ * random id the browser keeps, which the daily questions are counted against.
  */
 
 export const MAX_QUESTION_CHARS = 300
@@ -87,6 +88,30 @@ export class AskError extends Error {
 
 const UNAVAILABLE = 'The chat is not available right now.'
 
+const VISITOR_KEY = 'worldvision-visitor'
+let sessionVisitor: string | null = null
+
+function newVisitorId(): string {
+  return crypto.randomUUID().replaceAll('-', '')
+}
+
+/**
+ * The visitor's anonymous id: 32 random hex digits, drawn once and kept in this browser.
+ * Where storage is off it lasts as long as the page.
+ */
+export function visitorId(): string {
+  try {
+    const stored = localStorage.getItem(VISITOR_KEY)
+    if (stored && /^[0-9a-f]{32}$/.test(stored)) return stored
+    const drawn = newVisitorId()
+    localStorage.setItem(VISITOR_KEY, drawn)
+    return drawn
+  } catch {
+    sessionVisitor ??= newVisitorId()
+    return sessionVisitor
+  }
+}
+
 export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
@@ -140,14 +165,18 @@ export async function ask(request: AskRequest, signal?: AbortSignal): Promise<An
   const body = JSON.stringify(request)
   return (await call('/api/ask', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-amz-content-sha256': await sha256Hex(body) },
+    headers: {
+      'content-type': 'application/json',
+      'x-amz-content-sha256': await sha256Hex(body),
+      'x-visitor-id': visitorId(),
+    },
     body,
     signal,
   })) as Answered
 }
 
 export async function fetchQuota(signal?: AbortSignal): Promise<Quota> {
-  return (await call('/api/quota', { signal })) as Quota
+  return (await call('/api/quota', { signal, headers: { 'x-visitor-id': visitorId() } })) as Quota
 }
 
 /** The day's example answers, or null before the first are written. */

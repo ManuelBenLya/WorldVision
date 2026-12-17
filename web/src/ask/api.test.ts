@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ask, AskError, fetchExamples, fetchQuota, sha256Hex } from './api'
+import { ask, AskError, fetchExamples, fetchQuota, sha256Hex, visitorId } from './api'
 import { citedStories } from './useAsk'
 import type { AskStory } from './api'
 
@@ -43,6 +43,7 @@ describe('ask', () => {
     expect(path).toBe('/api/ask')
     const headers = init.headers as Record<string, string>
     expect(headers['x-amz-content-sha256']).toBe(await sha256Hex(init.body as string))
+    expect(headers['x-visitor-id']).toBe(visitorId())
   })
 
   it('passes on the function’s refusal, with the questions left', async () => {
@@ -77,6 +78,30 @@ describe('ask', () => {
   it('has no examples before the first are written', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 })))
     expect(await fetchExamples()).toBeNull()
+  })
+})
+
+describe('visitorId', () => {
+  it('draws 32 hex digits once and keeps them', () => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    })
+    const id = visitorId()
+    expect(id).toMatch(/^[0-9a-f]{32}$/)
+    expect(visitorId()).toBe(id)
+    store.set('worldvision-visitor', 'not an id')
+    expect(visitorId()).not.toBe('not an id')
+  })
+
+  it('lasts as long as the page where storage is off', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new DOMException('denied', 'SecurityError')
+      },
+    })
+    expect(visitorId()).toBe(visitorId())
   })
 })
 

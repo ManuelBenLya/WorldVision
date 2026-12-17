@@ -7,6 +7,10 @@
 - ``GET /api/quota`` tells the visitor's questions left, and whether the day's budget is
   spent, without asking anything.
 
+Both need the ``x-visitor-id`` header: the anonymous random id (32 hex digits) the
+visitor's browser keeps. It only shares the day's budget out fairly: a script can send a
+new id with every request, and the day's budget still caps what it costs.
+
 Before a question costs anything it must pass, in this order: the visitor's daily
 questions, the day's budget (a fixed reservation, settled with the actual cost after),
 and a free slot among the answers in progress (ask/limits.py). A question that is not
@@ -91,14 +95,14 @@ class Service:
     new_id: Callable[[], str] = lambda: secrets.token_hex(16)
 
     def handle(
-        self, method: str, path: str, address: str | None, body: bytes, request_id: str
+        self, method: str, path: str, visitor_id: str | None, body: bytes, request_id: str
     ) -> tuple[int, dict[str, Any]]:
         route = path.rstrip("/")
         try:
             if route == "/api/ask" and method == "POST":
-                return self._ask(address, body, request_id)
+                return self._ask(visitor_id, body, request_id)
             if route == "/api/quota" and method == "GET":
-                return self._quota(address)
+                return self._quota(visitor_id)
             if route in ("/api/ask", "/api/quota"):
                 return 405, {"error": "method", "message": f"{method} is not allowed here."}
             return 404, {"error": "not_found", "message": "No such endpoint."}
@@ -107,14 +111,14 @@ class Service:
         except Conflict as exc:
             return 409, {"error": "conversation", "message": str(exc)}
 
-    def _visitor(self, address: str | None) -> str:
-        if not address:
-            raise BadRequest("The request does not say where it comes from.")
-        return self.limits.visitor(address)
+    def _visitor(self, visitor_id: str | None) -> str:
+        if not visitor_id or not ID.match(visitor_id):
+            raise BadRequest("The request has no visitor id: reload the page.")
+        return self.limits.visitor(visitor_id)
 
-    def _quota(self, address: str | None) -> tuple[int, dict[str, Any]]:
+    def _quota(self, visitor_id: str | None) -> tuple[int, dict[str, Any]]:
         return 200, {
-            "questions_left": self.limits.questions_left(self._visitor(address)),
+            "questions_left": self.limits.questions_left(self._visitor(visitor_id)),
             "questions_per_day": self.config.questions_per_visitor,
             "budget_left": self.limits.spent_today() + self.config.reserve_usd
             <= self.config.usd_per_day,
@@ -158,9 +162,11 @@ class Service:
             raise Conflict(f"A conversation has at most {MAX_TURNS} questions: start a new one.")
         return turns
 
-    def _ask(self, address: str | None, body: bytes, request_id: str) -> tuple[int, dict[str, Any]]:
+    def _ask(
+        self, visitor_id: str | None, body: bytes, request_id: str
+    ) -> tuple[int, dict[str, Any]]:
         question, conversation, example = self._request(body)
-        visitor = self._visitor(address)
+        visitor = self._visitor(visitor_id)
         history = self._history(conversation, example)
         reserved = self.config.reserve_usd
         try:
@@ -279,12 +285,6 @@ def service() -> Service:
     return _service
 
 
-def viewer_address(headers: dict[str, str]) -> str | None:
-    """The visitor's IP from CloudFront's ``CloudFront-Viewer-Address`` (``ip:port``)."""
-    value = headers.get("cloudfront-viewer-address")
-    return value.rsplit(":", 1)[0] if value and ":" in value else None
-
-
 def lambda_entry(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     """A function URL request, or ``{"mode": "examples"}`` from the daily schedule."""
     if event.get("mode") == "examples":
@@ -296,7 +296,7 @@ def lambda_entry(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     status, payload = service().handle(
         http["method"],
         event.get("rawPath", "/"),
-        viewer_address(headers),
+        headers.get("x-visitor-id"),
         raw,
         getattr(context, "aws_request_id", None) or secrets.token_hex(8),
     )
