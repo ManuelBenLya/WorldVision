@@ -1,10 +1,11 @@
 """The table comparison behind `make parity` (the Athena half needs AWS and is not tested)."""
 
+import json
 from datetime import UTC, datetime
 
 import pyarrow as pa
 
-from validation.parity import compare_tables
+from validation.parity import compare_tables, kept_relations
 
 
 def test_identical_tables_match_regardless_of_row_order_and_name_case():
@@ -47,3 +48,26 @@ def test_an_empty_unload_without_columns_matches_an_empty_table():
     assert compare_tables("t", duck, pa.table({})).ok
     [problem] = compare_tables("t", pa.table({"story_id": ["a"]}), pa.table({})).problems
     assert "columns only in DuckDB" in problem
+
+
+def test_lists_the_models_a_full_refresh_keeps(tmp_path):
+    def node(name, resource_type="model", **config):
+        return {
+            "name": name,
+            "resource_type": resource_type,
+            "schema": "marts",
+            "alias": name,
+            "config": config,
+        }
+
+    nodes = [
+        node("agg_country_daily_news", full_refresh=False),
+        node("fct_events", full_refresh=None),
+        node("mart_map_stories"),
+        node("ref_news_types", resource_type="seed", full_refresh=False),
+    ]
+    (tmp_path / "target").mkdir()
+    (tmp_path / "target" / "manifest.json").write_text(
+        json.dumps({"nodes": {f"model.x.{n['name']}": n for n in nodes}})
+    )
+    assert kept_relations(tmp_path, "target") == [("marts", "agg_country_daily_news")]

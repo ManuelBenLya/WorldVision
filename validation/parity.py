@@ -225,6 +225,17 @@ def model_relations(project: Path, target_path: str) -> dict[str, tuple[str, str
     }
 
 
+def kept_relations(project: Path, target_path: str) -> list[tuple[str, str]]:
+    """(schema, table) of the models with ``full_refresh: false``, which keep their rows
+    through ``--full-refresh`` (the dashboard's history, ADR-0004 amendment)."""
+    manifest = json.loads((project / target_path / "manifest.json").read_text())
+    return [
+        (node["schema"], node["alias"])
+        for node in manifest["nodes"].values()
+        if node["resource_type"] == "model" and node["config"].get("full_refresh") is False
+    ]
+
+
 def upload_bronze(local_bronze: Path, lake_bucket: str) -> None:
     """Replace s3://<lake>/parity/bronze/ with the local fixture files."""
     s3, root = pafs.FileSystem.from_uri(f"s3://{lake_bucket}/parity/bronze")
@@ -321,6 +332,16 @@ def build_both(work_dir: Path, *, lake_bucket: str, work_group: str, region: str
         "WORLDVISION_ATHENA_WORKGROUP": work_group,
         "AWS_REGION": region,
     }
+    # --full-refresh leaves the tables with full_refresh: false alone, so a previous
+    # parity run's rows would stay in them: drop them first.
+    from serving.athena import Athena
+
+    athena = Athena(work_group, boto3.client("athena", region_name=region))
+    glue = boto3.client("glue", region_name=region)
+    for schema, table in kept_relations(project, "target/duckdb"):
+        with contextlib.suppress(glue.exceptions.EntityNotFoundException):
+            glue.get_table(DatabaseName=f"{PREFIX}{schema}", Name=table)
+            athena.run(f"drop table `{PREFIX}{schema}`.`{table}`")
     for args in (("build", "--full-refresh"), ("run",)):
         run_dbt(project, env, *args, "--target", "aws", "--target-path", "target/athena")
 
