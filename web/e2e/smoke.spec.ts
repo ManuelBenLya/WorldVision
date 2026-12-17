@@ -62,6 +62,8 @@ test('the top ten under the map follows the filters and opens a story', async ({
   await items.first().getByRole('button').click()
   await expect(page).toHaveURL(/[?&]story=[0-9a-f]{16}\b/)
   await expect(page.locator('.story-title')).toContainText(title.slice(0, 20))
+  // The page scrolls up to the panel that opened it.
+  await expect(page.locator('.story-title')).toBeInViewport()
   await expect(items.first().getByRole('button')).toHaveAttribute('aria-current', 'true')
 
   await page.getByLabel('Search headlines').fill('zzzz no such headline')

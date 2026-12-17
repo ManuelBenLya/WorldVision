@@ -42,6 +42,21 @@ import {
 
 const TABLE_LIMIT = 300
 
+/**
+ * Scrolls the page so an element starts just below the sticky header, whose height
+ * changes when the navigation wraps on a narrow screen. The side panel starts level with
+ * the map on a wide screen and below it on a narrow one.
+ */
+function scrollBelowHeader(element: HTMLElement | null) {
+  if (!element) return
+  const header = document.querySelector('.app-header')?.getBoundingClientRect().height ?? 0
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({
+    top: element.getBoundingClientRect().top + window.scrollY - header - 12,
+    behavior: reduced ? 'auto' : 'smooth',
+  })
+}
+
 /** The query string without the selected story, as a stable string. */
 function withoutStory(params: URLSearchParams): string {
   const rest = new URLSearchParams(params)
@@ -54,8 +69,8 @@ export default function MapPage() {
   const [params, setParams] = useSearchParams()
   // The side panel lists the global stories instead of the top ones (button over the map).
   const [showGlobal, setShowGlobal] = useState(false)
-  // The top ten under the map opens a story in the panel beside the map: scroll up to it.
-  const layout = useRef<HTMLDivElement>(null)
+  // The top ten under the map opens a story in the side panel: scroll up to it.
+  const panel = useRef<HTMLElement>(null)
   // Opening a story changes only ?story=: the filters, and the stories they select, stay put.
   const filterKey = withoutStory(params)
   const filters = useMemo(() => filtersFromParams(new URLSearchParams(filterKey)), [filterKey])
@@ -203,7 +218,7 @@ export default function MapPage() {
         />
         <Kpi label="Conflict stories" value={fmtPercent(conflictShare)} />
       </div>
-      <div className="map-layout" ref={layout}>
+      <div className="map-layout">
         <div className="map-column">
           <div className="map-frame">
             {globalStories.length > 0 && (
@@ -257,7 +272,7 @@ export default function MapPage() {
             </p>
           )}
         </div>
-        <aside className="panel-column">
+        <aside className="panel-column" ref={panel}>
           {selected ? (
             <StoryPanel
               story={story}
@@ -294,8 +309,7 @@ export default function MapPage() {
         colouring={colouring}
         onSelect={(storyId) => {
           select(storyId)
-          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          layout.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+          scrollBelowHeader(panel.current)
         }}
       />
       <details className="table-section">
