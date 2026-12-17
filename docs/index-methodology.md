@@ -80,6 +80,8 @@ missing, the weights are renormalized over the available one and the row is flag
 
 `instability_score` is null unless both `escalation_score` and `baseline_risk` exist.
 
+The last row of each country is the **last complete day**. The daily build runs at 03:25 UTC, so the current day is left out until the next build ([data quality](data-quality.md) item 29).
+
 `has_lethality` is false only when there is no UCDP data or no population. A country with
 no UCDP events has *F* = 0, a known zero. Since percentile ranks ignore monotonic
 transforms, ranking *F / pop* is the same as ranking the logarithm. WGI uses the latest year not after the day even if it was

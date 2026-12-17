@@ -115,6 +115,8 @@ Each country gets, every day, over the previous 7 days:
 - **Baseline risk** (0–100): UCDP deaths per capita and World Bank political stability.
 - **Instability**: the average of both.
 
+Scores cover complete days only: the daily build leaves out the day in progress.
+
 Backtest, February to October 2026 (`make validate`,
 [methodology and full results](docs/index-methodology.md)):
 

@@ -13,9 +13,33 @@ with signals as (
 
 ),
 
+-- The last complete day. The daily build runs at 03:25 UTC, when the current day holds
+-- about 3 hours of news: its window would mix six days with a fraction of one, and the
+-- ranking moved by 3 places on average (docs/data-quality.md item 29). The latest day
+-- counts only when data ingested after its end shows it is over (a backfill, the CI
+-- fixtures); otherwise the day before it is the last. The last 15-minute file of a day
+-- can be ingested a few minutes before midnight, so "ingested after its end" cannot be
+-- required of the day before.
+latest as (
+
+    select event_day as latest_day, max(max_ingested_at) as latest_ingested_at
+    from signals
+    where event_day = (select max(event_day) from signals)
+    group by event_day
+
+),
+
 bounds as (
 
-    select min(event_day) as first_day, max(event_day) as last_day from signals
+    select
+        (select min(event_day) from signals)                            as first_day,
+        case
+            when l.latest_ingested_at
+                >= cast({{ dbt.dateadd('day', 1, 'l.latest_day') }} as timestamp)
+                then l.latest_day
+            else cast({{ dbt.dateadd('day', -1, 'l.latest_day') }} as date)
+        end                                                             as last_day
+    from latest as l
 
 ),
 
