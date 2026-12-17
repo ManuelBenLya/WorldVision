@@ -109,12 +109,13 @@ data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
 }
 
-# What the function needs from the request: its body's type and hash (signed POSTs carry
-# the hash; the browser computes it) and the visitor's address, for the per-visitor limit.
-# Not the Host header: the function URL must see its own.
+# What the function needs from the request: its body's type and the visitor's address, for
+# the per-visitor limit. Not the Host header: the function URL must see its own. The body's
+# hash (x-amz-content-sha256, which the browser computes) is not listed: CloudFront may not
+# forward it by policy, and uses it to sign the request itself.
 resource "aws_cloudfront_origin_request_policy" "ask" {
   name    = "worldvision-ask"
-  comment = "The chat API: body type and hash, and the viewer's address"
+  comment = "The chat API: body type and the viewer's address"
 
   cookies_config {
     cookie_behavior = "none"
@@ -122,7 +123,7 @@ resource "aws_cloudfront_origin_request_policy" "ask" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "x-amz-content-sha256", "CloudFront-Viewer-Address"]
+      items = ["content-type", "CloudFront-Viewer-Address"]
     }
   }
   query_strings_config {
