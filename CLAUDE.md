@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-WorldVision: a portfolio Data Engineering project, an observatory of world events built on GDELT 2.0, World Bank and UCDP. The flagship product (Phase 2) is a per-country instability index. The backtest did not support using it to detect violence, and its page says it does not measure violence (the docs call it experimental). The project grows in phases (see the README roadmap): local batch → AWS (S3, Athena, Lambda; ADR-0006) → NLP/RAG. The streaming phase was dropped for its cost (ADR-0010). Don't start a phase until the previous one is deployed and documented.
+WorldVision: a portfolio Data Engineering project, an observatory of world events built on GDELT 2.0, World Bank and UCDP. The flagship product (Phase 2) is a per-country instability index. The backtest did not support using it to detect violence, and its page says it does not measure violence (the docs call it experimental). The project grows in phases (see the README roadmap): local batch → AWS (S3, Athena, Lambda; ADR-0006) → NLP/RAG. The streaming phase was dropped for its cost (ADR-0010). LLM summaries of a country's week were measured and rejected (ADR-0013): `validation/summaries` and the dbt analysis `country_summary_inputs` (compiled, never built) are that experiment, not part of the pipeline. Don't start a phase until the previous one is deployed and documented.
 
 Everything in the repo is written in **English**: code identifiers (following standard Python/SQL/dbt naming), comments, docs, ADRs and user-facing strings.
 

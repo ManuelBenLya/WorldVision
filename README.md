@@ -198,6 +198,7 @@ tests/              pytest + fixtures
 - [ADR-0010](docs/adr/0010-no-streaming-phase.md) · No streaming phase: its cost buys nothing the map needs
 - [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) · The LLM reads each map headline for its news type and its place
 - [ADR-0012](docs/adr/0012-group-same-event-stories.md) · Stories about the same event are one point, grouped by headline vectors
+- [ADR-0013](docs/adr/0013-no-llm-country-summaries.md) · No LLM summaries of a country's week: they add what the headlines do not say (rejected)
 
 ## Roadmap
 
@@ -209,6 +210,8 @@ tests/              pytest + fixtures
 - [x] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
 - ~~**Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map~~ · dropped: it would multiply the running cost by more than ten for a map at most an hour fresher ([ADR-0010](docs/adr/0010-no-streaming-phase.md))
 - [ ] **Phase 5** · NLP/AI (NER, embeddings, pgvector, RAG), starting with an LLM that reads map headlines ([ADR-0009](docs/adr/0009-map-story-classifier-comparison.md))
+  - each headline's news type and place, read by an LLM ([ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)); stories about the same event grouped by headline embeddings ([ADR-0012](docs/adr/0012-group-same-event-stories.md))
+  - ~~LLM summaries of each top country's week~~ · rejected: 81% of their sentences were fully supported by the headlines they cite, against the 95% set before measuring ([ADR-0013](docs/adr/0013-no-llm-country-summaries.md))
 - [ ] **Phase 6** · Polish and publication
 
 ## Sources and licences
