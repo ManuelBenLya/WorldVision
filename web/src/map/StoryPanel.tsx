@@ -109,7 +109,7 @@ export function StoryPanel({
         {others > 0 && ` and ${fmtInt(others)} more outlets`}
       </p>
       <dl className="story-metrics">
-        <div title="How widely the story was covered: the outlets that published it and GDELT's counts of sources and articles, on a log scale. The rank is among the stories that match the filters.">
+        <div title="How widely the story was covered: the number of different headlines that tell it (copies of one headline across outlets count once), with GDELT's counts breaking ties, plus a bonus for countries with less news so that one country does not fill the map. On a log scale. The rank is among the stories that match the filters.">
           <dt>Importance</dt>
           <dd>
             {fmtDecimal(story.importance)}

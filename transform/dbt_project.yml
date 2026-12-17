@@ -27,6 +27,10 @@ vars:
   # groups an embedding model gave them (enrichment/story_groups.py) and lists the stories
   # still to group; `false` draws every story apart and stops the grouping.
   group_stories: true
+  # Weight of the importance bonus for countries with less news (mart_map_stories,
+  # docs/data-quality.md item 27): 0 ranks stories by their headlines alone, so the
+  # country with the most news takes about half the map; 0.15 about a fifth.
+  importance_country_balance: 0.15
   # Athena only: incremental runs read the bronze partitions of the last N days (UTC).
   # See macros/lake_windows.sql.
   bronze_lookback_days: 2

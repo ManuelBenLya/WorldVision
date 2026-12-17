@@ -4,9 +4,19 @@
     (map_key, ADR-0012). n_stories counts the headlines a point stands for; the panel lists
     the others (mart_map_story_headlines).
 
-    Importance: ln(1+sources) + ln(1+articles) + ln(1+outlets publishing it).
-    Logarithmic so a few huge stories don't flatten the scale. Not rounded: DuckDB and
-    Trino round halfway values differently, and the app formats it.
+    Importance (picks the stories the map shows and sizes their dots):
+      ln(1 + distinct headlines)
+      + 0.05 * (ln(1 + GDELT sources) + ln(1 + GDELT articles))
+      + importance_country_balance * ln(busiest country's stories / this country's stories)
+    Distinct headlines count newsrooms that wrote the story, not copies: a chain's or a
+    wire's syndicated copies share one headline (domains counted chain papers apart).
+    GDELT's counts, about the event extracted from the article rather than the story,
+    only break ties. The last term is a bonus for countries with less news, so that the
+    one with the most stories does not fill the map; within a country it is the same for
+    every story, so it never changes their order there. Logarithmic so a few huge
+    stories don't flatten the scale, and never negative (the density view weighs points
+    by it). Not rounded: DuckDB and Trino round halfway values differently, and the app
+    formats it.
     The representative article is the one with an image and the most coverage, across
     every story of the group: its headline names the point.
 
@@ -217,6 +227,30 @@ coloured as (
     join {{ ref('ref_news_types') }} as t
         on p.news_type = t.news_type
 
+),
+
+-- The stories each country has in the window, among those the map can show (a global
+-- story's country is null, a key of its own here). The busiest country gets no bonus.
+country_volume as (
+
+    select
+        coalesce(action_country_iso3, '')                               as country_key,
+        count(*)                                                        as n_country_stories
+    from coloured
+    where news_type <> 'no_headline'
+    group by 1
+
+),
+
+country_bonus as (
+
+    select
+        v.country_key,
+        -- Cast first: Trino truncates integer division.
+        ln(cast(b.n_busiest as double) / v.n_country_stories)           as bonus
+    from country_volume as v
+    cross join (select max(n_country_stories) as n_busiest from country_volume) as b
+
 )
 
 select
@@ -237,7 +271,10 @@ select
     s.n_events,
     s.num_sources,
     s.num_articles,
-    ln(1 + s.num_sources) + ln(1 + s.num_articles) + ln(1 + s.n_outlets) as importance,
+    ln(1 + s.n_stories)
+        + 0.05 * (ln(1 + s.num_sources) + ln(1 + s.num_articles))
+        -- A story hidden from the map (no_headline) may have no country volume.
+        + {{ var('importance_country_balance') }} * coalesce(cb.bonus, 0)  as importance,
 
     r.news_type,
     r.news_type_name,
@@ -282,3 +319,5 @@ join story_stats as s
     on r.map_key = s.map_key
 left join {{ ref('dim_country') }} as c
     on r.action_country_iso3 = c.country_iso3
+left join country_bonus as cb
+    on coalesce(r.action_country_iso3, '') = cb.country_key

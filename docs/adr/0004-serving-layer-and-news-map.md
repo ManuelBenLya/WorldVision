@@ -90,3 +90,38 @@ The SSE push planned for Phase 4 was dropped with the phase ([ADR-0010](0010-no-
   spiral, density view, and the three categorical colours plus grey.
 - **Streamlit is retired.** With it go the cache on file `mtime` and the rerun-per-click
   limitation.
+
+## Amendment (2026-12-17): importance from distinct headlines, balanced by country
+
+The first formula leaned on GDELT's `NumSources` and `NumArticles`. Both count the event
+GDELT extracted from an article, not the story, and they barely tell stories apart.
+Outlets are web domains, so a chain's or a wire's copies counted as separate outlets
+([data quality](../data-quality.md) item 27). Grouping same-event stories
+([ADR-0012](0012-group-same-event-stories.md)) made a better count
+possible: how many different headlines tell a story.
+
+```
+importance = ln(1 + distinct headlines)
+           + 0.05 * (ln(1 + NumSources) + ln(1 + NumArticles))
+           + importance_country_balance * ln(busiest country's stories / this country's stories)
+```
+
+- **Distinct headlines** count newsrooms that wrote the story. The copies of one headline
+  count once.
+- **GDELT's counts only break ties.** At 0.05, the formula ranks the same top 50 and top
+  750 as a strict order by headlines then GDELT. The order inside them can change a little.
+- **A bonus for countries with less news** (dbt var `importance_country_balance`, 0.15).
+  - Without it, the United States took 46% of the default map: GDELT's English feed
+    follows many US local sites. With it, 22%, and 137 countries instead of 70.
+  - The bonus is the same for every story of a country, so filtering to one country
+    keeps their order. The busiest country gets none, so importance is never negative.
+  - It is an editorial choice. It spreads the map across countries but adds no news:
+    those countries are still seen through English-language outlets.
+- **Rejected:**
+  - outlets counted with a falling weight per headline: nearly the same ranking, more to
+    explain;
+  - a cap per country: the top stories stayed the same;
+  - GDELT's translated feed: the real fix for the input, but it would roughly double the
+    Bedrock cost.
+- **With `group_stories: false`** every story has one headline. Importance then falls
+  back to GDELT's counts and the country bonus.

@@ -224,7 +224,8 @@ export function StoryMap({ shown, matching, view, colouring, selected, onSelect 
         type: 'heatmap',
         source: DENSITY,
         paint: {
-          'heatmap-weight': ['/', ['get', 'weight'], 10],
+          // Importance's median is about 1.2 and its top about 5: a typical story weighs 0.4.
+          'heatmap-weight': ['/', ['get', 'weight'], 3],
           'heatmap-radius': 25,
           'heatmap-opacity': 0.85,
           'heatmap-color': [

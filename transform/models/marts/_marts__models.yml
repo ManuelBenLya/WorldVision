@@ -170,8 +170,14 @@ models:
       - name: title
         data_tests: [not_null]
       - name: importance
-        description: ln(1+sources) + ln(1+articles) + ln(1+outlets).
-        data_tests: [not_null]
+        description: >
+          ln(1 + distinct headlines) + 0.05 * (ln(1+GDELT sources) + ln(1+GDELT articles))
+          + importance_country_balance * ln(busiest country's stories / this country's
+          stories). Never negative.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: 0}
       - name: lat
         description: Null for a global story, the only kind without a point.
         data_tests:
