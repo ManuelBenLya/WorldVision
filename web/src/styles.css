@@ -1048,6 +1048,54 @@ tr[aria-selected='true'] td {
   margin-top: 2rem;
 }
 
+.history-section > .segmented {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.history-section .filter-bar {
+  margin-bottom: 0.25rem;
+}
+
+.line-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+
+.line-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.line-swatch {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  flex: none;
+}
+
+/* Text tokens, not the link blue: a blue name would read as the blue line's. */
+.line-legend .link-button {
+  color: var(--text-primary);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.line-value {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.multiselect-note {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
 /* A click on a cell opens its country. */
 .history-heatmap figure > svg:last-child {
   cursor: pointer;

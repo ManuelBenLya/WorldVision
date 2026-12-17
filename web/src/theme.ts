@@ -187,6 +187,23 @@ export function sequentialRamp(mode: Mode): string[] {
   return mode === 'dark' ? [...SEQUENTIAL_BLUE].reverse() : SEQUENTIAL_BLUE
 }
 
+/**
+ * Line colours, in the palette's slot order: blue, orange, aqua, yellow, magenta, green,
+ * violet, red. Lines are validated on adjacent pairs, which holds only when the slots are
+ * taken in this order without gaps (orange and yellow side by side fail the
+ * normal-vision floor), so a chart takes the first n.
+ */
+export const LINE_SLOTS: readonly { light: string; dark: string }[] = [
+  HUES.blue,
+  HUES.orange,
+  HUES.aqua,
+  HUES.yellow,
+  HUES.magenta,
+  HUES.green,
+  HUES.violet,
+  HUES.red,
+]
+
 /** The single-series bar colour of each mode. */
 export const BAR: Record<Mode, string> = { light: '#2370cd', dark: '#338ced' }
 

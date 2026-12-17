@@ -150,7 +150,7 @@ test('the dashboard and the index page render', async ({ page }) => {
 
   await page.getByRole('link', { name: 'Instability index' }).click()
   await expect(page.getByRole('heading', { name: 'Instability index', level: 1 })).toBeVisible()
-  await expect(page.getByText(/Experimental \(v1\)/)).toBeVisible()
+  await expect(page.getByText(/does not measure violence/)).toBeVisible()
   // One day of fixtures cannot be scored: the page says so instead of breaking.
   await expect(page.getByText(/No country has a score yet/)).toBeVisible()
   expect(errors).toEqual([])

@@ -52,7 +52,8 @@ function Footer() {
       <span>
         Sources: <a href="https://www.gdeltproject.org/">GDELT</a>,{' '}
         <a href="https://ucdp.uu.se/">UCDP</a> and{' '}
-        <a href="https://data.worldbank.org/">World Bank</a>
+        <a href="https://data.worldbank.org/">World Bank</a> (UCDP and World Bank data under CC BY
+        4.0)
       </span>
       <span>
         <a href="https://github.com/ManuelBenLya/WorldVision">Source code</a>

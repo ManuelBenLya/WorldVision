@@ -32,8 +32,9 @@ many different headlines tell it, with a bonus for countries with less news, so 
 country with the most English-language coverage does not fill the map
 ([ADR-0004](docs/adr/0004-serving-layer-and-news-map.md), amendment). There is also a **dashboard** with a choropleth map, a country
 ranking and daily trends. The **instability index** page ranks countries by how unusual
-their week is, with the pillars, trend and stories behind each score, and a heatmap of every
-scored country by day since February 2026.
+their week is, with the pillars, trend and stories behind each score, and its history since
+February 2026: lines for the top countries of a continent or any continents and countries side
+by side, or a heatmap of every scored country by day.
 
 ```mermaid
 flowchart LR

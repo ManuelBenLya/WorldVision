@@ -5,19 +5,25 @@ export interface Option {
   label: string
 }
 
-/** A dropdown of checkboxes, with a search box when the list is long. */
+/**
+ * A dropdown of checkboxes, with a search box when the list is long. With `max`, no more
+ * than that many can be ticked, and there is no "All" button. Values keep the order in
+ * which they were ticked.
+ */
 export function MultiSelect({
   label,
   options,
   selected,
   onChange,
   placeholder = 'All',
+  max,
 }: {
   label: string
   options: Option[]
   selected: string[]
   onChange: (values: string[]) => void
   placeholder?: string
+  max?: number
 }) {
   const id = useId()
   const [search, setSearch] = useState('')
@@ -31,6 +37,7 @@ export function MultiSelect({
       : selected.length === 1
         ? (options.find((o) => o.value === selected[0])?.label ?? selected[0])
         : `${selected.length} selected`
+  const full = max !== undefined && selected.length >= max
   const toggle = (value: string) => {
     onChange(chosen.has(value) ? selected.filter((v) => v !== value) : [...selected, value])
   }
@@ -54,14 +61,18 @@ export function MultiSelect({
             />
           )}
           <div className="multiselect-actions">
-            <button
-              type="button"
-              onClick={() => {
-                onChange(options.map((o) => o.value))
-              }}
-            >
-              All
-            </button>
+            {max === undefined ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(options.map((o) => o.value))
+                }}
+              >
+                All
+              </button>
+            ) : (
+              <span className="multiselect-note">Up to {max}</span>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -78,6 +89,7 @@ export function MultiSelect({
                   <input
                     type="checkbox"
                     checked={chosen.has(option.value)}
+                    disabled={full && !chosen.has(option.value)}
                     onChange={() => {
                       toggle(option.value)
                     }}
