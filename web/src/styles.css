@@ -1044,6 +1044,15 @@ tr[aria-selected='true'] td {
   padding-left: 1.1rem;
 }
 
+.history-section {
+  margin-top: 2rem;
+}
+
+/* A click on a cell opens its country. */
+.history-heatmap figure > svg:last-child {
+  cursor: pointer;
+}
+
 .country-stories li {
   margin-bottom: 0.5rem;
 }

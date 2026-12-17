@@ -79,6 +79,17 @@ export function fmtDay(ms: number): string {
   return day.format(ms)
 }
 
+const month = new Intl.DateTimeFormat('en-GB', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+/** "Dec 2026" */
+export function fmtMonth(ms: number): string {
+  return month.format(ms)
+}
+
 /** "a;b;a;c" → ["A", "B", "C"]: deduplicated in order, title case, at most `limit`. */
 export function splitNames(raw: string | null, limit = 6): string[] {
   if (!raw) return []

@@ -21,14 +21,17 @@ function useWidth(ref: React.RefObject<HTMLElement | null>): number {
 
 /**
  * An Observable Plot chart sized to its container. `build` gets the width and returns
- * the plot options; the figure re-renders when either changes.
+ * the plot options; the figure re-renders when either changes. `onPick` gets the datum
+ * under the pointer (a mark with the pointer transform sets it) when the chart is clicked.
  */
 export function PlotFigure({
   build,
   label,
+  onPick,
 }: {
   build: (width: number) => PlotOptions
   label: string
+  onPick?: (value: unknown) => void
 }) {
   const container = useRef<HTMLDivElement>(null)
   const width = useWidth(container)
@@ -38,9 +41,15 @@ export function PlotFigure({
     const figure = plot({ ...build(width), width })
     figure.setAttribute('aria-label', label)
     element.replaceChildren(figure)
+    const pick = () => {
+      const value: unknown = figure.value
+      if (onPick && value != null) onPick(value)
+    }
+    figure.addEventListener('click', pick)
     return () => {
+      figure.removeEventListener('click', pick)
       figure.remove()
     }
-  }, [build, width, label])
+  }, [build, width, label, onPick])
   return <div ref={container} className="plot" />
 }

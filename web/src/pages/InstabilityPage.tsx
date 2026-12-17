@@ -1,9 +1,11 @@
 import { lineY, pointerX, ruleX, ruleY, tip } from '@observablehq/plot'
 import type { PlotOptions } from '@observablehq/plot'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { baseStyle, choropleth, COUNTRY_SHAPES, horizontalBars, tipStyle } from '../charts/common'
 import type { ChoroplethDatum } from '../charts/common'
+import { heatmapLayout, heatmapPlot, monthlyMeans } from '../charts/heatmap'
+import type { HeatmapCell, HeatmapLayout } from '../charts/heatmap'
 import { PlotFigure } from '../charts/PlotFigure'
 import { Kpi } from '../components/Kpi'
 import { DataState, Notice } from '../components/Notice'
@@ -11,7 +13,8 @@ import { useTheme } from '../components/ThemeProvider'
 import { useFiles, useManifest } from '../data/hooks'
 import { tableFiles } from '../data/manifest'
 import type { Country, CountryIndex, CountryTopStory } from '../data/types'
-import { decodeEntities, fmtDay, fmtInt, fmtSigned, safeUrl } from '../format'
+import { decodeEntities, fmtDay, fmtInt, fmtMonth, fmtSigned, safeUrl } from '../format'
+import { scrollBelowHeader } from '../scroll'
 import type { Mode } from '../theme'
 import { BAR, sequentialRamp } from '../theme'
 
@@ -21,6 +24,17 @@ const SCORES = {
   baseline_risk: 'Baseline risk (structural)',
 } as const
 type Score = keyof typeof SCORES
+
+/** Scores the history heatmap can show. All exist on the same days: a country's week
+ *  has either all of them or none (too little news, or too short a history). */
+const HISTORY_SCORES = {
+  escalation_score: 'Escalation',
+  conflict_pillar: 'Conflict pillar',
+  protest_pillar: 'Protest pillar',
+  sentiment_pillar: 'Sentiment pillar',
+  instability_score: 'Instability',
+} as const
+type HistoryScore = keyof typeof HISTORY_SCORES
 
 const PILLARS = {
   conflict_pillar: 'Conflict',
@@ -44,6 +58,9 @@ export default function InstabilityPage() {
   const [params, setParams] = useSearchParams()
   const score = (Object.keys(SCORES).find((s) => s === params.get('score')) ??
     'escalation_score') as Score
+  const history = (Object.keys(HISTORY_SCORES).find((s) => s === params.get('history')) ??
+    'escalation_score') as HistoryScore
+  const why = useRef<HTMLElement>(null)
 
   const manifest = useManifest()
   const index = useFiles<CountryIndex>(tableFiles(manifest.data, 'country_instability'))
@@ -63,8 +80,19 @@ export default function InstabilityPage() {
     const ranked = latest
       .filter((r) => r.escalation_score !== null)
       .sort((a, b) => (b.escalation_score ?? 0) - (a.escalation_score ?? 0))
-    return { latestDay, latest, ranked }
+    return { latestDay, latest, ranked, countries }
   }, [index.data, countryRows.data])
+
+  const layout = useMemo(() => {
+    if (!index.data || !view) return null
+    const countries = new Map(
+      [...view.countries.values()].map((c) => [
+        c.country_iso3,
+        { name: c.country_name, continent: c.continent_name },
+      ]),
+    )
+    return heatmapLayout(index.data, (r) => r[history], countries)
+  }, [index.data, view, history])
 
   const error = manifest.error ?? index.error ?? countryRows.error
   if (error || !view) {
@@ -77,7 +105,10 @@ export default function InstabilityPage() {
   }
 
   const chosen = params.get('country')
-  const row = view.ranked.find((r) => r.country_iso3 === chosen) ?? view.ranked[0]
+  // Any country with a row on the latest day: the heatmap also opens countries without a
+  // score this week.
+  const row = view.latest.find((r) => r.country_iso3 === chosen) ?? view.ranked[0]
+  const choices = !row || view.ranked.includes(row) ? view.ranked : [...view.ranked, row]
   const set = (key: string, value: string | null) => {
     setParams(
       (current) => {
@@ -142,7 +173,7 @@ export default function InstabilityPage() {
             </section>
           </div>
 
-          <section className="country-detail">
+          <section className="country-detail" ref={why}>
             <div className="section-heading">
               <h2>Why? {row.country_name}</h2>
               <label className="field inline">
@@ -153,7 +184,7 @@ export default function InstabilityPage() {
                     set('country', e.target.value)
                   }}
                 >
-                  {[...view.ranked]
+                  {[...choices]
                     .sort((a, b) => a.country_name.localeCompare(b.country_name))
                     .map((r) => (
                       <option key={r.country_iso3} value={r.country_iso3}>
@@ -184,7 +215,14 @@ export default function InstabilityPage() {
             <div className="two-columns">
               <figure className="panel">
                 <figcaption>Pillars, 0–100 (0 = a normal week)</figcaption>
-                <Pillars row={row} mode={mode} />
+                {row.escalation_score === null ? (
+                  <p className="caption">
+                    No score for the 7 days to {fmtDay(view.latestDay)}: too little news, or too
+                    short a history.
+                  </p>
+                ) : (
+                  <Pillars row={row} mode={mode} />
+                )}
               </figure>
               <figure className="panel">
                 <figcaption>Escalation over time (0–100)</figcaption>
@@ -225,10 +263,54 @@ export default function InstabilityPage() {
             </ul>
           </section>
 
+          {layout && (
+            <section className="history-section">
+              <div className="section-heading">
+                <h2>History by country</h2>
+                <label className="field inline">
+                  <span className="field-label">Score</span>
+                  <select
+                    value={history}
+                    onChange={(e) => {
+                      set('history', e.target.value === 'escalation_score' ? null : e.target.value)
+                    }}
+                  >
+                    {Object.entries(HISTORY_SCORES).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="caption">
+                Each column is a day, and each cell the score of the 7 days to that day (0–100).
+                Countries are grouped by continent, highest average first. Grey means no score that
+                week, not stability. Click a country to see why.
+              </p>
+              <HistoryHeatmap
+                layout={layout}
+                label={HISTORY_SCORES[history]}
+                selected={row.country_iso3}
+                mode={mode}
+                onSelect={(iso3) => {
+                  set('country', iso3)
+                  scrollBelowHeader(why.current)
+                }}
+              />
+            </section>
+          )}
+
           <details className="table-section">
             <summary>Table of all scored countries</summary>
             <ScoredTable rows={view.ranked} />
           </details>
+          {layout && (
+            <details className="table-section">
+              <summary>Table of monthly averages · {HISTORY_SCORES[history].toLowerCase()}</summary>
+              <HistoryTable layout={layout} />
+            </details>
+          )}
         </>
       )}
     </div>
@@ -338,6 +420,83 @@ function EscalationHistory({ rows, mode }: { rows: CountryIndex[]; mode: Mode })
     }
   }, [rows, mode])
   return <PlotFigure build={build} label="Escalation score over time" />
+}
+
+function HistoryHeatmap({
+  layout,
+  label,
+  selected,
+  mode,
+  onSelect,
+}: {
+  layout: HeatmapLayout
+  label: string
+  selected: string
+  mode: Mode
+  onSelect: (iso3: string) => void
+}) {
+  const build = useCallback(
+    (width: number): PlotOptions => heatmapPlot(layout, { mode, width, selected, label }),
+    [layout, mode, selected, label],
+  )
+  const pick = useCallback(
+    (value: unknown) => {
+      onSelect((value as HeatmapCell).iso3)
+    },
+    [onSelect],
+  )
+  return (
+    <div className="history-heatmap">
+      <PlotFigure
+        build={build}
+        label={`${label} of ${fmtInt(layout.rows.length)} countries by day, ${fmtDay(layout.firstDay)} to ${fmtDay(layout.lastDay)}`}
+        onPick={pick}
+      />
+    </div>
+  )
+}
+
+/** The heatmap's table view: one row per country, in the heatmap's order, one column per
+ *  month. */
+function HistoryTable({ layout }: { layout: HeatmapLayout }) {
+  const { months, means } = useMemo(() => monthlyMeans(layout), [layout])
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Country</th>
+            {months.map((month) => (
+              <th key={month} className="num">
+                {fmtMonth(month)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {layout.groups.map((group) => (
+          <tbody key={group.continent}>
+            <tr>
+              <th colSpan={months.length + 1} scope="colgroup">
+                {group.continent}
+              </th>
+            </tr>
+            {layout.rows
+              .filter((r) => r.continent === group.continent)
+              .map((r) => (
+                <tr key={r.iso3}>
+                  <td>{r.name}</td>
+                  {(means.get(r.iso3) ?? []).map((mean, i) => (
+                    <td key={months[i]} className="num">
+                      {fmtScore(mean)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  )
 }
 
 function ScoredTable({ rows }: { rows: Scored[] }) {

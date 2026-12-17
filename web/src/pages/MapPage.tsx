@@ -10,6 +10,7 @@ import { STORY_ID, storyShard } from '../data/shard'
 import type { Country, MapPoint, StoryDetails, StoryEvent, StoryHeadline } from '../data/types'
 import { hasPoint } from '../data/types'
 import { decodeEntities, fmtDecimal, fmtInt, fmtPercent, fmtShortDateTime } from '../format'
+import { scrollBelowHeader } from '../scroll'
 import {
   colouringOf,
   daysInWindow,
@@ -41,21 +42,6 @@ import {
 } from '../theme'
 
 const TABLE_LIMIT = 300
-
-/**
- * Scrolls the page so an element starts just below the sticky header, whose height
- * changes when the navigation wraps on a narrow screen. The side panel starts level with
- * the map on a wide screen and below it on a narrow one.
- */
-function scrollBelowHeader(element: HTMLElement | null) {
-  if (!element) return
-  const header = document.querySelector('.app-header')?.getBoundingClientRect().height ?? 0
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({
-    top: element.getBoundingClientRect().top + window.scrollY - header - 12,
-    behavior: reduced ? 'auto' : 'smooth',
-  })
-}
 
 /** The query string without the selected story, as a stable string. */
 function withoutStory(params: URLSearchParams): string {
@@ -309,6 +295,8 @@ export default function MapPage() {
         colouring={colouring}
         onSelect={(storyId) => {
           select(storyId)
+          // The side panel starts level with the map on a wide screen and below it on a
+          // narrow one.
           scrollBelowHeader(panel.current)
         }}
       />
