@@ -115,3 +115,21 @@ def test_map_points_are_partitioned_by_the_day_they_were_last_seen(exported):
     for file in manifest["tables"]["map_points"]["files"]:
         days = pq.read_table(serving / file["path"], columns=["last_seen"])[0].to_pylist()
         assert {day.date().isoformat() for day in days} == {file["partition"]}
+
+
+def test_the_chat_reads_the_stories_the_export_writes(exported):
+    # The news chat's stories (ADR-0014) go to the private ask/ prefix, in the same run.
+    from ask.index import Query
+    from ask.source import IndexSource
+    from ingestion.lake import open_lake
+
+    serving, manifest = exported
+    source = IndexSource(open_lake(str(serving.parent)))
+    index = source.get()
+    assert source.run_id == manifest["run_id"]
+    assert index.n == manifest["tables"]["story_details"]["rows"]
+    [grouped] = [s for s in index.search(Query(), limit=100) if s.n_headlines == 2]
+    assert {grouped.title, *grouped.other_titles} == {
+        "House to vote on a bill compelling the release of more Epstein records",
+        "Judge lowers bond for mother charged after daughter found alone in Charlotte",
+    }

@@ -36,6 +36,11 @@ MODELS = {
     "kimi-k3.1": ChatModel("global.moonshotai.kimi-k3.1", 3.30, 16.50, temperature=False),
 }
 
+# The chat's answering model: the only candidate that passed the model test (ADR-0014).
+ANSWER_MODEL_KEY = "kimi-k3.1"
+ANSWER_MODEL = MODELS[ANSWER_MODEL_KEY]
+ANSWER_MODEL_NAME = "Kimi K3.1"
+
 EMBEDDING_MODEL = "amazon.titan-embed-text-v2:0"
 EMBEDDING_DIMENSIONS = 512  # as the story vectors (enrichment/story_groups.py)
 EMBEDDING_USD_PER_MILLION = 0.02

@@ -16,6 +16,9 @@ INSTRUCTIONS = Path(__file__).with_name("ANSWER.md").read_text()
 MAX_POINTS = 6
 MAX_WORDS = 45  # the prompt asks for 35: a little slack before an answer is refused
 MAX_INTRO_WORDS = 30
+# The note is the one free text of an answer. Added after the model test, in which no note
+# of the chosen model passed 44 words: it keeps a public answer from turning into an essay.
+MAX_NOTE_WORDS = 60
 MAX_TOKENS = 1500
 REASONING_TOKENS = 6000  # room for the models that think before answering
 
@@ -116,6 +119,8 @@ def check(parsed: dict[str, Any], n_stories: int) -> Answer:
     note = _text(parsed.get("note"), "note")
     if len(intro.split()) > MAX_INTRO_WORDS:
         raise InvalidAnswer("`intro` is one short sentence")
+    if len(note.split()) > MAX_NOTE_WORDS:
+        raise InvalidAnswer(f"`note` is at most {MAX_NOTE_WORDS} words")
     items = parsed.get("points") or []
     if not isinstance(items, list):
         raise InvalidAnswer("`points` must be a list")

@@ -1,7 +1,8 @@
 """AWS Lambda entry points of the pipeline (ADR-0006).
 
-One container image (``orchestration/aws/Dockerfile``) serves three functions, each
-started by an EventBridge schedule that passes the scheduled time in the event:
+One container image (``orchestration/aws/Dockerfile``) serves four functions. The
+pipeline's three are started by EventBridge schedules that pass the scheduled time in the
+event:
 
 - ``ingest``: one GDELT feed (``{"feed": "events" | "gkg"}``) over the overlapping window
   around the scheduled time, every 15 minutes, as the Airflow DAG does locally. With
@@ -15,7 +16,10 @@ started by an EventBridge schedule that passes the scheduled time in the event:
   (ADR-0012), so the map stories built in the second pass already use both. An
   optional ``"vars"`` object goes to dbt, e.g. ``{"bronze_lookback_days": 7}`` after a
   backfill;
-- ``slow_sources``: World Bank and UCDP into bronze, monthly.
+- ``slow_sources``: World Bank and UCDP into bronze, monthly;
+- ``ask``: the news chat (ADR-0014). Its function URL, behind CloudFront's ``/api/*``,
+  answers the visitors' questions; once a day, ``{"mode": "examples"}`` answers the
+  example questions.
 
 The account's concurrency quota is too low to reserve one execution for ``transform``,
 the equivalent of Airflow's ``max_active_runs=1``, so a lock object in S3 keeps two runs
@@ -91,6 +95,12 @@ def backfill(feed: core.Feed, start: str, end: str) -> dict:
     if summary["failed"]:
         raise core.IngestWindowError(f"Some {feed} slots failed: run the same range again")
     return summary
+
+
+def ask(event: dict, context: Any = None) -> dict:
+    from ask.service import lambda_entry
+
+    return lambda_entry(event, context)
 
 
 def slow_sources(event: dict, context: Any = None) -> dict:

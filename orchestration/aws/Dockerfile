@@ -1,5 +1,5 @@
-# The AWS pipeline image (ADR-0006): ingestion, dbt on Athena and the serving export
-# behind the Lambda handlers in handlers.py. Build and push it with `make aws-image`;
+# The AWS pipeline image (ADR-0006): ingestion, dbt on Athena, the serving export and the
+# news chat (ADR-0014) behind the Lambda handlers in handlers.py. Build and push it with `make aws-image`;
 # each function picks its handler with image_config.command (infra/terraform/platform).
 # The build context is the repository root, trimmed by /.dockerignore.
 # Python 3.12, as in CI and the Airflow image: dbt-athena pins mmh3 < 4.2, which has no
@@ -17,6 +17,7 @@ RUN cd ${LAMBDA_TASK_ROOT}/transform \
     && WORLDVISION_DATA_DIR=/tmp dbt deps --profiles-dir . --log-path /tmp/dbt-logs \
     && rm -rf /tmp/dbt-logs
 
+COPY ask ${LAMBDA_TASK_ROOT}/ask
 COPY enrichment ${LAMBDA_TASK_ROOT}/enrichment
 COPY ingestion ${LAMBDA_TASK_ROOT}/ingestion
 COPY serving ${LAMBDA_TASK_ROOT}/serving
