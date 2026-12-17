@@ -1048,6 +1048,18 @@ tr[aria-selected='true'] td {
   margin-top: 2rem;
 }
 
+.score-note {
+  max-width: 80ch;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.score-note strong {
+  color: var(--text-primary);
+}
+
 .history-section > .segmented {
   margin: 0.25rem 0 0.75rem;
 }

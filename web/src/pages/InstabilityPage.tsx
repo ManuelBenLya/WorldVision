@@ -13,6 +13,7 @@ import { tableFiles } from '../data/manifest'
 import type { Country, CountryIndex, CountryTopStory } from '../data/types'
 import { decodeEntities, fmtDay, fmtInt, fmtSigned, safeUrl } from '../format'
 import { HistorySection } from '../instability/HistorySection'
+import { ScoreNote } from '../instability/ScoreNote'
 import { scrollBelowHeader } from '../scroll'
 import type { Mode } from '../theme'
 import { BAR, sequentialRamp } from '../theme'
@@ -23,6 +24,13 @@ const SCORES = {
   baseline_risk: 'Baseline risk (structural)',
 } as const
 type Score = keyof typeof SCORES
+
+/** The scores' short names, for the note under the map. */
+const SCORE_LABELS: Record<Score, string> = {
+  escalation_score: 'Escalation',
+  instability_score: 'Instability',
+  baseline_risk: 'Baseline risk',
+}
 
 const PILLARS = {
   conflict_pillar: 'Conflict',
@@ -143,6 +151,7 @@ export default function InstabilityPage() {
                 {view.ranked.length} countries have enough news volume for an escalation score. Grey
                 means no score, not stability.
               </p>
+              <ScoreNote score={score} label={SCORE_LABELS[score]} />
             </section>
           </div>
 

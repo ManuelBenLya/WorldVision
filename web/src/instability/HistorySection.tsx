@@ -1,5 +1,6 @@
 import type { PlotOptions } from '@observablehq/plot'
 import { useCallback, useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { heatmapLayout, heatmapPlot, monthlyMeans } from '../charts/heatmap'
 import type { HeatmapCell, HeatmapLayout } from '../charts/heatmap'
 import { PlotFigure } from '../charts/PlotFigure'
@@ -19,6 +20,7 @@ import { MultiSelect } from '../components/MultiSelect'
 import type { Country, CountryIndex } from '../data/types'
 import { fmtDay, fmtInt, fmtMonth } from '../format'
 import type { Mode } from '../theme'
+import { ScoreNote } from './ScoreNote'
 
 /** Scores the history can show. All exist on the same days: a country's week has either
  *  all of them or none (too little news, or too short a history). */
@@ -116,6 +118,7 @@ export function HistorySection({
         <LinesView
           layout={layout}
           label={SCORES[score]}
+          note={<ScoreNote score={score} label={SCORES[score]} />}
           params={params}
           set={set}
           selected={selected}
@@ -136,6 +139,7 @@ export function HistorySection({
             mode={mode}
             onSelect={onSelectCountry}
           />
+          <ScoreNote score={score} label={SCORES[score]} />
           <details className="table-section">
             <summary>Table of monthly averages · {SCORES[score].toLowerCase()}</summary>
             <MonthlyTable layout={layout} />
@@ -203,6 +207,7 @@ function resolveLines(
 function LinesView({
   layout,
   label,
+  note,
   params,
   set,
   selected,
@@ -211,6 +216,7 @@ function LinesView({
 }: {
   layout: HeatmapLayout
   label: string
+  note: ReactNode
   params: URLSearchParams
   set: (key: string, value: string | null) => void
   selected: string
@@ -330,6 +336,7 @@ function LinesView({
             build={build}
             label={`${label} over time: ${lines.map((l) => l.label).join(', ')}`}
           />
+          {note}
           <details className="table-section">
             <summary>Table of the lines · {label.toLowerCase()}</summary>
             <LinesTable lines={lines} />
