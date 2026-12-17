@@ -6,9 +6,13 @@ export const DAY = 86_400_000
  *  one story swings it). */
 export const MIN_STORIES_FOR_SHARES = 20
 
-export const PERIODS = [7, 30, 90] as const
+export const PERIODS = [1, 7, 30, 90] as const
 export type Period = (typeof PERIODS)[number]
 export const DEFAULT_PERIOD: Period = 7
+
+/** The continent filter's option for the global stories, which have no country: with it,
+ *  ticking every option counts the same as no filter. */
+export const GLOBAL = 'Global'
 
 export const MEASURES = {
   stories: 'Stories',
@@ -16,26 +20,24 @@ export const MEASURES = {
 } as const
 export type Measure = keyof typeof MEASURES
 
-export interface Window {
-  start: number
-  end: number
-  previousStart: number
-  previousEnd: number
-  /** The first day with data. */
+/** The days with data: the first, the last complete one and how many there are. */
+export interface Span {
   first: number
-  /** Complete days of data up to `end`. */
+  end: number
   availableDays: number
 }
 
+export interface Window extends Span {
+  start: number
+  previousStart: number
+  previousEnd: number
+}
+
 /**
- * The period ends on the last complete day: the latest day only counts once the data
+ * The span ends on the last complete day: the latest day only counts once the data
  * reaches its last hour.
  */
-export function periodWindow(
-  rows: readonly CountryDayNews[],
-  until: number | null,
-  period: Period,
-): Window {
+export function dataSpan(rows: readonly CountryDayNews[], until: number | null): Span {
   let last = 0
   let first = Infinity
   for (const row of rows) {
@@ -43,32 +45,47 @@ export function periodWindow(
     first = Math.min(first, row.news_day)
   }
   const end = until !== null && new Date(until).getUTCHours() < 23 ? last - DAY : last
-  const start = end - (period - 1) * DAY
-  return {
-    start,
-    end,
-    previousStart: start - period * DAY,
-    previousEnd: start - DAY,
-    first,
-    availableDays: Math.max(0, Math.round((end - first) / DAY) + 1),
+  return { first, end, availableDays: Math.max(0, Math.round((end - first) / DAY) + 1) }
+}
+
+/** A period is offered once the history is longer than the next shorter period, so that
+ *  each button shows something different; the shortest always is. */
+export function periodAvailable(period: Period, availableDays: number): boolean {
+  const index = PERIODS.indexOf(period)
+  const shorter = PERIODS[index - 1]
+  return shorter === undefined || availableDays > shorter
+}
+
+/** The chosen period, or the longest one offered below it while the history is short. */
+export function effectivePeriod(chosen: Period, availableDays: number): Period {
+  for (let i = PERIODS.indexOf(chosen); i > 0; i--) {
+    const period = PERIODS[i]
+    if (period !== undefined && periodAvailable(period, availableDays)) return period
   }
+  return PERIODS[0]
+}
+
+export function periodWindow(span: Span, period: Period): Window {
+  const start = span.end - (period - 1) * DAY
+  return { ...span, start, previousStart: start - period * DAY, previousEnd: start - DAY }
 }
 
 export function inRange(day: number, start: number, end: number): boolean {
   return day >= start && day <= end
 }
 
-/** Rows in a set of continents (all rows when none); global stories have no continent. */
+/** Rows in a set of continents, GLOBAL standing for the stories without a country; all
+ *  rows when the set is empty. */
 export function inContinents(
   rows: readonly CountryDayNews[],
   continents: ReadonlySet<string>,
   countries: ReadonlyMap<string, Country>,
 ): CountryDayNews[] {
   if (continents.size === 0) return [...rows]
-  return rows.filter(
-    (r) =>
-      r.country_iso3 !== null &&
-      continents.has(countries.get(r.country_iso3)?.continent_name ?? ''),
+  return rows.filter((r) =>
+    r.country_iso3 === null
+      ? continents.has(GLOBAL)
+      : continents.has(countries.get(r.country_iso3)?.continent_name ?? ''),
   )
 }
 

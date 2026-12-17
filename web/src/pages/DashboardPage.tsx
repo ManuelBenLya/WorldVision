@@ -25,12 +25,17 @@ import { BAR, sequentialRamp } from '../theme'
 import type { CountryTotals, Measure, Period, TypeTotal, TypeTrend } from './dashboardData'
 import {
   countryTotals,
+  dataSpan,
+  DAY,
   DEFAULT_PERIOD,
+  effectivePeriod,
+  GLOBAL,
   inContinents,
   inRange,
   MEASURES,
   MIN_STORIES_FOR_SHARES,
   PERIODS,
+  periodAvailable,
   periodWindow,
   totalHeadlines,
   totalStories,
@@ -51,7 +56,8 @@ function change(now: number, before: number): string | undefined {
 export default function DashboardPage() {
   const { mode } = useTheme()
   const [params, setParams] = useSearchParams()
-  const period: Period = PERIODS.find((p) => String(p) === params.get('period')) ?? DEFAULT_PERIOD
+  const chosenPeriod: Period =
+    PERIODS.find((p) => String(p) === params.get('period')) ?? DEFAULT_PERIOD
   const continentParam = params.get('continent') ?? ''
   const continents = continentParam.split(',').filter(Boolean)
   const type = params.get('type') || null
@@ -81,7 +87,9 @@ export default function DashboardPage() {
 
   const view = useMemo(() => {
     if (!daily.data) return null
-    const window = periodWindow(daily.data, until, period)
+    const span = dataSpan(daily.data, until)
+    const period = effectivePeriod(chosenPeriod, span.availableDays)
+    const window = periodWindow(span, period)
     const scope = inContinents(
       daily.data,
       new Set(continentParam.split(',').filter(Boolean)),
@@ -100,8 +108,21 @@ export default function DashboardPage() {
         : totals.filter((t) => t.stories > 0)
     // Every type ever seen, so that a type without stories in the period stays selectable.
     const allTypes = typeTotals(daily.data)
-    return { window, scope, current, previous, types, allTypes, totals, plotted }
-  }, [daily.data, until, period, continentParam, type, measure, countries])
+    // The trends show at least a week, so that one day still has some context.
+    const trendStart = Math.max(window.first, window.end - (Math.max(period, 7) - 1) * DAY)
+    return {
+      period,
+      window,
+      trendStart,
+      scope,
+      current,
+      previous,
+      types,
+      allTypes,
+      totals,
+      plotted,
+    }
+  }, [daily.data, until, chosenPeriod, continentParam, type, measure, countries])
 
   const error = manifest.error ?? daily.error ?? countryRows.error
   if (error || !view) {
@@ -113,10 +134,16 @@ export default function DashboardPage() {
     )
   }
 
-  const continentOptions = [...new Set([...countries.values()].map((c) => c.continent_name))]
-    .filter((c): c is string => Boolean(c))
-    .sort()
-    .map((c) => ({ value: c, label: c }))
+  const { period } = view
+  const continentOptions = [
+    ...[...new Set([...countries.values()].map((c) => c.continent_name))]
+      .filter((c): c is string => Boolean(c))
+      .sort()
+      .map((c) => ({ value: c, label: c })),
+    { value: GLOBAL, label: 'Global (no country)' },
+  ]
+  const lockedPeriods = PERIODS.filter((p) => !periodAvailable(p, view.window.availableDays))
+  const days = (n: number) => (n === 1 ? '1 day' : `${fmtInt(n)} days`)
   const typeName = (key: string | null) =>
     key === null
       ? 'All types'
@@ -147,11 +174,17 @@ export default function DashboardPage() {
               key={p}
               type="button"
               aria-pressed={p === period}
+              disabled={lockedPeriods.includes(p)}
+              title={
+                lockedPeriods.includes(p)
+                  ? `Opens when the history, which starts on ${fmtDay(view.window.first)}, is longer than ${days(PERIODS[PERIODS.indexOf(p) - 1] ?? 0)}`
+                  : undefined
+              }
               onClick={() => {
                 set('period', p === DEFAULT_PERIOD ? null : String(p))
               }}
             >
-              {p} days
+              {days(p)}
             </button>
           ))}
         </fieldset>
@@ -196,17 +229,25 @@ export default function DashboardPage() {
           </select>
         </label>
       </form>
-      {view.window.availableDays < period && (
+      {(lockedPeriods.length > 0 || view.window.availableDays < period) && (
         <Notice>
-          The news types are kept day by day since {fmtDay(view.window.first)}: only{' '}
-          {view.window.availableDays} complete days so far, fewer than the period.
+          {`The history by news type starts on ${fmtDay(view.window.first)} (${days(view.window.availableDays)} so far)`}
+          {view.window.availableDays < period &&
+            `, so this view covers ${days(view.window.availableDays)}, not ${days(period)}`}
+          .
+          {lockedPeriods.length > 0 &&
+            ` The ${lockedPeriods.join(' and ')} day periods open as it grows.`}
         </Notice>
       )}
       <p className="caption">
-        {fmtDay(Math.max(view.window.start, view.window.first))} – {fmtDay(view.window.end)} (UTC)
-        {view.previous.length > 0 && `, compared with the ${period} days before`}. A story is the
-        headlines about one event grouped together, counted on the day it first appeared; the
-        current, incomplete day is left out.
+        {view.window.start >= view.window.end
+          ? fmtDay(view.window.end)
+          : `${fmtDay(Math.max(view.window.start, view.window.first))} – ${fmtDay(view.window.end)}`}{' '}
+        (UTC)
+        {view.previous.length > 0 &&
+          `, compared with the ${period === 1 ? 'day' : days(period)} before`}
+        . A story is the headlines about one event grouped together, counted on the day it first
+        appeared; the current, incomplete day is left out.
       </p>
       <div className="kpis">
         <Kpi
@@ -270,7 +311,7 @@ export default function DashboardPage() {
 
       <section>
         <div className="section-heading">
-          <h2>Stories per day by type</h2>
+          <h2>Stories per day by type{period < 7 && ' · last 7 days'}</h2>
           <label className="field inline">
             <span className="field-label">Scope</span>
             <select
@@ -293,7 +334,7 @@ export default function DashboardPage() {
         <Trends
           trends={typeTrends(
             trendCountry ? view.scope.filter((r) => r.country_iso3 === trendCountry) : view.scope,
-            Math.max(view.window.start, view.window.first),
+            view.trendStart,
             view.window.end,
           )}
           selected={type}

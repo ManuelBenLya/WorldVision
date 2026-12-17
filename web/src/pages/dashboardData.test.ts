@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { Country, CountryDayNews } from '../data/types'
 import {
   countryTotals,
+  dataSpan,
   DAY,
+  effectivePeriod,
+  GLOBAL,
   inContinents,
   MIN_STORIES_FOR_SHARES,
+  periodAvailable,
   periodWindow,
   totalStories,
   typeTotals,
@@ -55,7 +59,7 @@ describe('periodWindow', () => {
   const lastDay = day0 + 39 * DAY
 
   it('leaves out the latest day until the data reaches its last hour', () => {
-    const window = periodWindow(rows, lastDay + 13 * 3_600_000, 7)
+    const window = periodWindow(dataSpan(rows, lastDay + 13 * 3_600_000), 7)
     expect(window.end).toBe(lastDay - DAY)
     expect(window.start).toBe(lastDay - 7 * DAY)
     expect(window.previousEnd).toBe(window.start - DAY)
@@ -64,7 +68,25 @@ describe('periodWindow', () => {
   })
 
   it('counts the latest day once it is complete', () => {
-    expect(periodWindow(rows, lastDay + 23.5 * 3_600_000, 7).end).toBe(lastDay)
+    expect(dataSpan(rows, lastDay + 23.5 * 3_600_000).end).toBe(lastDay)
+  })
+})
+
+describe('periods', () => {
+  it('offers a period once the history is longer than the next shorter one', () => {
+    expect(periodAvailable(1, 0)).toBe(true)
+    expect(periodAvailable(7, 1)).toBe(false)
+    expect(periodAvailable(7, 2)).toBe(true)
+    expect(periodAvailable(30, 7)).toBe(false)
+    expect(periodAvailable(30, 8)).toBe(true)
+    expect(periodAvailable(90, 31)).toBe(true)
+  })
+
+  it('falls back to the longest period offered below the chosen one', () => {
+    expect(effectivePeriod(90, 5)).toBe(7)
+    expect(effectivePeriod(30, 0)).toBe(1)
+    expect(effectivePeriod(7, 5)).toBe(7)
+    expect(effectivePeriod(90, 40)).toBe(90)
   })
 })
 
@@ -78,6 +100,13 @@ describe('inContinents', () => {
   it('leaves global stories out of a continent', () => {
     expect(inContinents(rows, new Set(['Africa']), countries).map((r) => r.country_iso3)).toEqual([
       'KEN',
+    ])
+  })
+
+  it('counts the same with every option ticked as with none', () => {
+    expect(inContinents(rows, new Set(['Africa', 'Europe', GLOBAL]), countries)).toHaveLength(3)
+    expect(inContinents(rows, new Set([GLOBAL]), countries).map((r) => r.country_iso3)).toEqual([
+      null,
     ])
   })
 })

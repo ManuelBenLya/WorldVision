@@ -145,8 +145,10 @@ test('the dashboard and the index page render', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
   await expect(page.locator('.plot svg').first()).toBeVisible()
 
-  await page.getByRole('button', { name: '90 days' }).click()
-  await expect(page).toHaveURL(/period=90/)
+  // One day of fixtures: the longer periods wait for more history.
+  await expect(page.getByRole('button', { name: '90 days' })).toBeDisabled()
+  await page.getByRole('button', { name: '1 day' }).click()
+  await expect(page).toHaveURL(/period=1/)
   await page.getByRole('combobox', { name: 'News type' }).selectOption({ label: 'Politics' })
   await expect(page).toHaveURL(/type=politics/)
   await expect(page.getByRole('heading', { name: /politics stories/i }).first()).toBeVisible()
