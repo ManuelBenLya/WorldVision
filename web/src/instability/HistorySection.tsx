@@ -8,9 +8,11 @@ import {
   lineValues,
   linesPlot,
   MAX_LINES,
+  MIN_SCORED_SHARE,
   RANGES,
   rangeDays,
   TOP_LINES,
+  topCountries,
 } from '../charts/series'
 import type { Line, Range } from '../charts/series'
 import { MultiSelect } from '../components/MultiSelect'
@@ -170,7 +172,8 @@ function resolveLines(
     url.continent,
     layout.rows.find((r) => r.iso3 === url.selected)?.continent ?? continents[0] ?? '',
   )
-  // Continents by name, countries by ISO3, in the order they were picked.
+  // Continents by name, countries by ISO3, in the order they were picked. All continents
+  // when nothing was picked yet; "none" (or anything unknown) leaves the list empty.
   const picked = (url.compare === null ? continents.slice(0, MAX_LINES) : url.compare.split(','))
     .filter((key) => continents.includes(key) || names.has(key))
     .slice(0, MAX_LINES)
@@ -180,10 +183,11 @@ function resolveLines(
           ? { key, label: `${key} (average)`, values: values.continents.get(key) }
           : { key, label: names.get(key) ?? key, values: values.countries.get(key) },
       )
-    : layout.rows
-        .filter((r) => r.continent === continent)
-        .slice(0, TOP_LINES)
-        .map((r) => ({ key: r.iso3, label: r.name, values: values.countries.get(r.iso3) }))
+    : topCountries(layout, values, continent, rangeDays(layout, range)).map((r) => ({
+        key: r.iso3,
+        label: r.name,
+        values: values.countries.get(r.iso3),
+      }))
   const [start, end] = rangeDays(layout, range)
   return {
     compare,
@@ -271,7 +275,7 @@ function LinesView({
             max={MAX_LINES}
             placeholder="None"
             onChange={(next) => {
-              set('compare', next.join(','))
+              set('compare', next.length > 0 ? next.join(',') : 'none')
             }}
           />
         ) : (
@@ -309,12 +313,16 @@ function LinesView({
       <p className="caption">
         {compare
           ? 'A continent’s line is the average of its countries with a score that day. '
-          : `The ${fmtInt(TOP_LINES)} countries of ${continent} with the highest average since ${fmtDay(layout.firstDay)}. `}
-        Each point is the score of the 7 days to that day (0–100); a gap means no score that week.{' '}
-        {fmtDay(start)} → {fmtDay(end)}.
+          : `Up to ${fmtInt(TOP_LINES)} countries of ${continent}: the highest averages over these days, among the countries with a score on at least ${fmtInt(MIN_SCORED_SHARE * 100)}% of them. `}
+        Each point is the score of the 7 days to that day (0–100); a dashed stretch means no score
+        those days (too little news). {fmtDay(start)} → {fmtDay(end)}.
       </p>
       {lines.length === 0 ? (
-        <p className="caption">Pick a continent or a country to draw.</p>
+        <p className="caption">
+          {compare
+            ? 'Pick a continent or a country to draw.'
+            : `No country of ${continent} has a score on ${fmtInt(MIN_SCORED_SHARE * 100)}% of these days.`}
+        </p>
       ) : (
         <>
           <LineLegend lines={lines} onSelectCountry={onSelectCountry} isCountry={names} />

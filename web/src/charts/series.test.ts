@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { LINE_SLOTS } from '../theme'
 import { heatmapLayout } from './heatmap'
-import { buildLines, dodge, lineValues, MAX_LINES, rangeDays, scaleTop } from './series'
+import {
+  buildLines,
+  dodge,
+  lineValues,
+  MAX_LINES,
+  rangeDays,
+  scaleTop,
+  topCountries,
+} from './series'
 
 const DAY = 86_400_000
 const d = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
@@ -95,5 +103,43 @@ describe('scaleTop', () => {
     expect(scaleTop([line([21]), line([39.5])])).toBe(40)
     expect(scaleTop([line([100])])).toBe(100)
     expect(scaleTop([line([NaN])])).toBe(20)
+  })
+})
+
+describe('topCountries', () => {
+  // Over 10 days: ARG scored every day (mean 20), BRA every day (mean 30), CHL on 9 of 10
+  // (mean 50), PER on 2 (mean 90, left out: too few days with a score).
+  const days = Array.from({ length: 10 }, (_, i) => d('2026-03-01') + i * DAY)
+  const scores = [
+    ...days.map((day) => ({ country_iso3: 'ARG', date_day: day, score: 20 })),
+    ...days.map((day) => ({ country_iso3: 'BRA', date_day: day, score: 30 })),
+    ...days.slice(1).map((day) => ({ country_iso3: 'CHL', date_day: day, score: 50 })),
+    ...days.slice(0, 2).map((day) => ({ country_iso3: 'PER', date_day: day, score: 90 })),
+  ]
+  const names = new Map(
+    ['ARG', 'BRA', 'CHL', 'PER'].map((iso3) => [iso3, { name: iso3, continent: 'South America' }]),
+  )
+  const layout = heatmapLayout(scores, (r) => r.score, names)
+  if (!layout) throw new Error('no layout')
+  const values = lineValues(layout)
+  const range: [number, number] = [days[0] ?? 0, days[9] ?? 0]
+
+  it('ranks by the mean over the range, among countries scored on 90% of its days', () => {
+    expect(topCountries(layout, values, 'South America', range).map((c) => c.iso3)).toEqual([
+      'CHL',
+      'BRA',
+      'ARG',
+    ])
+    expect(topCountries(layout, values, 'South America', range, 2)).toHaveLength(2)
+  })
+
+  it('judges the share on the days shown', () => {
+    // On the first two days only, PER has a score on both and leads; CHL has one of two.
+    const firstTwo: [number, number] = [days[0] ?? 0, days[1] ?? 0]
+    expect(topCountries(layout, values, 'South America', firstTwo).map((c) => c.iso3)).toEqual([
+      'PER',
+      'BRA',
+      'ARG',
+    ])
   })
 })

@@ -11,8 +11,13 @@ const DAY = 86_400_000
 /** At most this many lines at once: the palette's first six slots. */
 export const MAX_LINES = 6
 
-/** Countries drawn for a continent: the first rows of its heatmap group. */
+/** Countries drawn for a continent. */
 export const TOP_LINES = 5
+
+/** A continent's top countries need a score on this share of the days shown: countries
+ *  that cross the news threshold only when something happens have high averages over
+ *  the few days they are scored, and broken lines. */
+export const MIN_SCORED_SHARE = 0.9
 
 /** Days shown by each range button; null is the whole history. */
 export const RANGES = { '1m': 30, '3m': 91, '6m': 182, all: null } as const
@@ -59,6 +64,35 @@ export function lineValues(layout: HeatmapLayout): LineValues {
     ]),
   )
   return { countries, continents }
+}
+
+/**
+ * The `n` countries of a continent with the highest mean over [start, end], among those
+ * with a score on at least `MIN_SCORED_SHARE` of those days.
+ */
+export function topCountries(
+  layout: HeatmapLayout,
+  values: LineValues,
+  continent: string,
+  [start, end]: [number, number],
+  n: number = TOP_LINES,
+): { iso3: string; name: string; mean: number }[] {
+  const days = Math.round((end - start) / DAY) + 1
+  const ranked: { iso3: string; name: string; mean: number }[] = []
+  for (const row of layout.rows) {
+    if (row.continent !== continent) continue
+    let sum = 0
+    let scored = 0
+    for (const [day, value] of values.countries.get(row.iso3) ?? []) {
+      if (day < start || day > end) continue
+      sum += value
+      scored += 1
+    }
+    if (scored > 0 && scored >= MIN_SCORED_SHARE * days) {
+      ranked.push({ iso3: row.iso3, name: row.name, mean: sum / scored })
+    }
+  }
+  return ranked.sort((a, b) => b.mean - a.mean || a.name.localeCompare(b.name)).slice(0, n)
 }
 
 /** The first and last day a range shows, ending on the layout's last day. */
@@ -150,6 +184,23 @@ export function linesPlot(
 
   const top = scaleTop(lines)
   const marks: Markish[] = [ruleY([0], { stroke: 'var(--axis)' })]
+  // Days without a score are bridged by a thin dashed line under the solid one, so a line
+  // reads as one without pretending those days had a value.
+  for (const line of lines) {
+    marks.push(
+      lineY(
+        line.points.filter((p) => !Number.isNaN(p.value)),
+        {
+          x: 'day',
+          y: 'value',
+          stroke: line.colour,
+          strokeWidth: 1.5,
+          strokeDasharray: '3,3',
+          strokeOpacity: 0.7,
+        },
+      ),
+    )
+  }
   for (const line of lines) {
     marks.push(
       lineY(line.points, {
