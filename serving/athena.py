@@ -3,7 +3,7 @@
 It follows the serving contract (``serving/contract.py``) under the lake's ``serving/``
 prefix: each run unloads every table to a new prefix, ``serving/runs/<run_id>/<name>/``
 (UNLOAD needs an empty one), and only then rewrites ``serving/_manifest.json``, in one
-PUT, to point at it.
+PUT, to point at it. The news chat's stories follow, the same way, under ``ask/``.
 
 Old runs are deleted by the export itself, not by an S3 lifecycle rule: the snapshot the
 manifest names survives even if the pipeline stops for days.
@@ -18,9 +18,12 @@ from typing import Any
 
 from ingestion.settings import Settings
 from serving.contract import (
+    ASK_PREFIX,
+    ASK_TABLES,
     KEEP_RUNS,
     RUNS_DIR,
     SERVING_TABLES,
+    ServingTable,
     build_manifest,
     describe_table,
     join,
@@ -104,20 +107,42 @@ def unload_select_list(glue: Any, database: str, table: str, *, last: str | None
 def export_marts_athena(
     settings: Settings, *, athena: Athena | None = None, glue: Any = None
 ) -> dict:
-    """Unload the serving tables to a new run prefix, switch the manifest, prune old runs."""
+    """Unload the serving tables to a new run prefix, switch the manifest, prune old runs;
+    then the same for the news chat's stories under ``ask/``. Returns the serving
+    manifest."""
     if athena is None or glue is None:
         import boto3
 
         athena = athena or Athena(settings.athena_workgroup, boto3.client("athena"))
         glue = glue or boto3.client("glue")
-    lake = settings.lake
-    run_id = new_run_id()
 
-    tables = {}
-    for name, table in SERVING_TABLES.items():
+    fct_events = f'"{settings.schema_prefix}marts"."fct_events"'
+    # The recent partitions hold the answer and cost a fraction of a full scan.
+    data_until = athena.scalar(
+        f"select max(date_added) from {fct_events} "
+        "where date_added_day >= current_date - interval '2' day"
+    ) or athena.scalar(f"select max(date_added) from {fct_events}")
+    run_id = new_run_id()
+    manifest = _export(settings, athena, glue, SERVING_PREFIX, SERVING_TABLES, run_id, data_until)
+    _export(settings, athena, glue, ASK_PREFIX, ASK_TABLES, run_id, data_until)
+    return manifest
+
+
+def _export(
+    settings: Settings,
+    athena: Athena,
+    glue: Any,
+    prefix: str,
+    tables: dict[str, ServingTable],
+    run_id: str,
+    data_until: str | None,
+) -> dict:
+    lake = settings.lake
+    described = {}
+    for name, table in tables.items():
         schema, relation = table.relation.split(".")
         schema = f"{settings.schema_prefix}{schema}"
-        key = join(SERVING_PREFIX, RUNS_DIR, run_id, name) + "/"
+        key = join(prefix, RUNS_DIR, run_id, name) + "/"
         select = unload_select_list(glue, schema, relation, last=table.partition_by)
         options = "format = 'PARQUET', compression = 'ZSTD'"
         if table.partition_by:
@@ -126,15 +151,8 @@ def export_marts_athena(
             f'unload (select {select} from "{schema}"."{relation}") '
             f"to '{lake.location(key)}' with ({options})"
         )
-        tables[name] = describe_table(lake, SERVING_PREFIX, key, table)
-
-    fct_events = f'"{settings.schema_prefix}marts"."fct_events"'
-    # The recent partitions hold the answer and cost a fraction of a full scan.
-    data_until = athena.scalar(
-        f"select max(date_added) from {fct_events} "
-        "where date_added_day >= current_date - interval '2' day"
-    ) or athena.scalar(f"select max(date_added) from {fct_events}")
-    manifest = build_manifest(run_id, data_until, tables)
-    write_manifest(lake, SERVING_PREFIX, manifest)
-    prune_runs(lake, SERVING_PREFIX, keep=KEEP_RUNS, current=run_id)
+        described[name] = describe_table(lake, prefix, key, table)
+    manifest = build_manifest(run_id, data_until, described)
+    write_manifest(lake, prefix, manifest)
+    prune_runs(lake, prefix, keep=KEEP_RUNS, current=run_id)
     return manifest

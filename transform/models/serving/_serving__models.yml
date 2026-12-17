@@ -1,7 +1,8 @@
 version: 2
 
-# Views shaped for the web app (ADR-0007). serving/contract.py exports them with the other
-# serving tables; the partition column comes last because Athena's UNLOAD requires it.
+# Views shaped for the web app (ADR-0007), and one for the news chat's function
+# (srv_ask_stories, ADR-0014). serving/contract.py exports them; the partition column comes
+# last because Athena's UNLOAD requires it.
 models:
   - name: srv_map_points
     description: >
@@ -68,3 +69,20 @@ models:
         data_tests: [not_null]
       - name: news_type
         data_tests: [not_null]
+
+  - name: srv_ask_stories
+    description: >
+      The stories the news chat answers from (ADR-0014): each titled map story with up to
+      three other headlines and its headline's vector. Exported to the private `ask/`
+      prefix (serving/contract.py `ASK_TABLES`), not to the web app.
+    columns:
+      - name: story_id
+        data_tests: [unique, not_null]
+      - name: title
+        data_tests: [not_null]
+      - name: other_titles
+        description: Up to three of the story's other headlines, most covered first.
+      - name: embedding
+        description: >
+          Titan's vector of the headline that names the story; null until the story is
+          grouped (ADR-0012), when only a question with no search words finds it.

@@ -31,6 +31,26 @@ def test_timestamps_compare_as_utc_instants_to_the_millisecond():
     assert compare_tables("t", duck, athena).ok
 
 
+def test_lists_compare_by_items_whatever_the_item_is_named():
+    # DuckDB names a Parquet list's item "l", Athena "element" (srv_ask_stories).
+    def lists(name: str, titles, vectors) -> pa.Table:
+        return pa.table(
+            {
+                "k": [2, 1],
+                "titles": pa.array(titles, pa.list_(pa.field(name, pa.string()))),
+                "vector": pa.array(vectors, pa.list_(pa.field(name, pa.float32()))),
+            }
+        )
+
+    duck = lists("l", [["b"], None], [[0.5, 0.25], [1.0]])
+    athena = lists("element", [["b"], None], [[0.5, 0.25 + 1e-9], [1.0]])
+    assert compare_tables("t", duck, athena).ok
+
+    other = lists("element", [["c"], None], [[0.5, 0.3], [1.0]])
+    problems = compare_tables("t", duck, other).problems
+    assert [p.split(":")[0] for p in problems] == ["titles", "vector"]
+
+
 def test_reports_missing_columns_row_counts_and_types():
     duck = pa.table({"a": [1, 2], "b": ["x", "y"]})
     [missing] = compare_tables("t", duck, duck.drop(["b"])).problems

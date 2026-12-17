@@ -88,7 +88,13 @@ def _kind(dtype: pa.DataType) -> str:
         return "string"
     if pa.types.is_null(dtype):
         return "null"
+    if pa.types.is_list(dtype) or pa.types.is_large_list(dtype):
+        # The item's name differs (DuckDB writes "l", Athena "element"): only its type counts.
+        return f"list<{_kind(dtype.value_type)}>"
     return str(dtype)
+
+
+LIST_ITEMS = {"float": pa.float64(), "int": pa.int64(), "string": pa.string()}
 
 
 def _normalize(column: pa.ChunkedArray, kind: str) -> pa.ChunkedArray:
@@ -104,11 +110,28 @@ def _normalize(column: pa.ChunkedArray, kind: str) -> pa.ChunkedArray:
         return column.cast(pa.date32())
     if kind == "string":
         return column.cast(pa.string())
+    if kind.startswith("list<") and kind[5:-1] in LIST_ITEMS:
+        return column.cast(pa.list_(LIST_ITEMS[kind[5:-1]]))
     return column
+
+
+def _same_list(a: list | None, b: list | None, item: str) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    if len(a) != len(b):
+        return False
+    if item == "float":
+        x = np.array([np.nan if v is None else v for v in a], dtype=float)
+        y = np.array([np.nan if v is None else v for v in b], dtype=float)
+        return bool(np.isclose(x, y, rtol=REL_TOL, atol=ABS_TOL, equal_nan=True).all())
+    return a == b
 
 
 def _same(left: pa.ChunkedArray, right: pa.ChunkedArray, kind: str) -> np.ndarray:
     """Element-wise equality, with NULL equal to NULL and tolerances for floats and times."""
+    if kind.startswith("list<"):
+        pairs = zip(left.to_pylist(), right.to_pylist(), strict=True)
+        return np.array([_same_list(a, b, kind[5:-1]) for a, b in pairs], dtype=bool)
     if kind == "float":
         a = left.to_numpy(zero_copy_only=False).astype(float)
         b = right.to_numpy(zero_copy_only=False).astype(float)
@@ -156,9 +179,10 @@ def compare_tables(name: str, left: pa.Table, right: pa.Table) -> Comparison:
         left_values[column] = _normalize(left[column], kind)
         right_values[column] = _normalize(right[column], kind)
 
-    # Same order on both sides: sort by every exact column first, floats last.
+    # Same order on both sides: sort by every exact column first, floats last. Lists cannot
+    # be sort keys: they are compared once the rows are in order.
     order = sorted(kinds, key=lambda c: (kinds[c] == "float", columns.index(c)))
-    sort_keys = [(c, "ascending", "at_end") for c in order]
+    sort_keys = [(c, "ascending", "at_end") for c in order if not kinds[c].startswith("list<")]
     left_sorted = pa.table(left_values).sort_by(sort_keys)
     right_sorted = pa.table(right_values).sort_by(sort_keys)
 

@@ -38,3 +38,14 @@ models:
         description: >
           How alike its headline is to the story whose group it joined; null when it
           started the group.
+
+  - name: stg_enrichment__story_vectors
+    description: >
+      The Titan Text Embeddings v2 vector (512 floats, unit length) of each grouped story's
+      headline, from the row stg_enrichment__story_groups keeps; the news chat searches
+      them (srv_ask_stories, ADR-0014). On Athena, only the map window plus two days.
+    columns:
+      - name: story_key
+        data_tests: [unique, not_null]
+      - name: embedding
+        description: Null for the fixtures, which are written without vectors.

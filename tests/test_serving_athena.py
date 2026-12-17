@@ -8,7 +8,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from serving import athena as serving_athena
-from serving.contract import SERVING_TABLES
+from serving.contract import ASK_TABLES, SERVING_TABLES
 
 COLUMNS = [
     {"Name": "story_id", "Type": "string"},
@@ -83,7 +83,11 @@ def test_export_unloads_every_table_then_points_the_manifest_at_the_run(lake_set
         if table.partition_by:
             assert [file["partition"] for file in entry["files"]] == [0, 1]
     unloads = [sql for sql in fake.statements if sql.startswith("unload")]
-    assert len(unloads) == len(SERVING_TABLES)
+    assert len(unloads) == len(SERVING_TABLES) + len(ASK_TABLES)
+    # The news chat's stories: the same run under the private ask/ prefix.
+    ask = json.loads(lake.read_bytes("ask/_manifest.json"))
+    assert ask["run_id"] == run and ask["tables"]["stories"]["rows"] == 2
+    assert any(f"/ask/runs/{run}/stories/'" in sql for sql in unloads)
     points = next(sql for sql in unloads if '"srv_map_points"' in sql)
     assert "partitioned_by = ARRAY['day']" in points
     assert f"/serving/runs/{run}/map_points/'" in points

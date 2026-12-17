@@ -10,6 +10,9 @@ alike:
   names the run and lists every file with its row count and partition: readers never see
   half of a run, and a browser, which cannot list a bucket, knows exactly what to fetch;
 - the last ``KEEP_RUNS`` runs stay, so a reader holding the previous manifest can finish.
+
+The news chat's stories follow the same contract under ``ask/`` (``ASK_TABLES``), next to
+``serving/``: private, read by the chat's function only.
 """
 
 from __future__ import annotations
@@ -49,6 +52,13 @@ SERVING_TABLES: dict[str, ServingTable] = {
     "country_daily_news": ServingTable("marts.srv_country_daily_news"),
     "countries": ServingTable("marts.dim_country"),
     "country_instability": ServingTable("marts.mart_country_instability"),
+}
+
+# The news chat's stories (ADR-0014): the same contract under a private prefix, which
+# CloudFront does not serve. Only the chat's function reads it.
+ASK_PREFIX = "ask"
+ASK_TABLES: dict[str, ServingTable] = {
+    "stories": ServingTable("marts.srv_ask_stories"),
 }
 
 

@@ -65,6 +65,10 @@ class Lake:
     def read_parquet(self, key: str, columns: list[str] | None = None) -> pa.Table:
         return pq.read_table(self.path(key), columns=columns, filesystem=self.fs)
 
+    def read_bytes(self, key: str) -> bytes:
+        with self.fs.open_input_stream(self.path(key)) as stream:
+            return stream.read()
+
     def write_bytes(self, data: bytes, key: str, *, content_type: str | None = None) -> None:
         """Write a small file atomically: a temporary file and a rename, or one S3 PUT."""
         if self.is_local:

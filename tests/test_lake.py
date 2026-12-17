@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 import responses
 from conftest import SAMPLE_VALID_ROWS
 
@@ -58,8 +59,10 @@ def test_small_files_and_directories(lake_settings):
 
     for body in (b'{"run": 1}', b'{"run": 2}'):
         lake.write_bytes(body, "serving/_manifest.json", content_type="application/json")
-    with lake.fs.open_input_stream(lake.path("serving/_manifest.json")) as manifest:
-        assert manifest.read() == b'{"run": 2}'
+    assert lake.read_bytes("serving/_manifest.json") == b'{"run": 2}'
+    # The news chat waits for its first export on this (ask/source.py).
+    with pytest.raises(FileNotFoundError):
+        lake.read_bytes("ask/_manifest.json")
 
     for run in ("r2", "r1"):
         lake.write_parquet(pa.table({"value": [1]}), f"serving/runs/{run}/table/part.parquet")

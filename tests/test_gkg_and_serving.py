@@ -8,7 +8,8 @@ from conftest import FIXTURES
 
 from ingestion.gdelt import core
 from ingestion.gdelt.gkg import GKG, GKG_KEPT_COLUMNS
-from serving.export import MANIFEST, SERVING_TABLES, export_marts, serving_dir
+from serving.contract import ASK_TABLES
+from serving.export import MANIFEST, SERVING_TABLES, ask_dir, export_marts, serving_dir
 
 SLOT = datetime(2026, 12, 1, 21, 0, tzinfo=UTC)
 GKG_FIXTURE = FIXTURES / "20261201210000.gkg.csv"
@@ -37,7 +38,7 @@ def _fake_warehouse(settings, *, latest="2026-12-01 21:00"):
     settings.warehouse_path.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(settings.warehouse_path))
     con.execute("create schema if not exists marts")
-    for table in SERVING_TABLES.values():
+    for table in [*SERVING_TABLES.values(), *ASK_TABLES.values()]:
         partition = f", 'p' || (range % 2) as {table.partition_by}" if table.partition_by else ""
         con.execute(
             f"create or replace table {table.relation} as "
@@ -73,6 +74,11 @@ def test_export_writes_a_run_and_a_manifest_listing_its_files(settings):
             assert table.partition_by not in pq.read_schema(paths[0]).names
     assert not list(out.glob("*.parquet"))
     assert not list(out.rglob(".*.tmp"))
+    # The news chat's stories: the same run, next to serving/, under the same contract.
+    ask = json.loads((ask_dir(settings) / MANIFEST).read_text())
+    assert ask["run_id"] == manifest["run_id"]
+    assert ask["tables"]["stories"]["rows"] == 3
+    assert "stories" not in manifest["tables"]
 
 
 def test_export_keeps_the_last_three_runs(settings, monkeypatch):
