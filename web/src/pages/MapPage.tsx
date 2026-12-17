@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { AskPanel } from '../ask/AskPanel'
+import { citedStories, useAsk } from '../ask/useAsk'
 import { Kpi } from '../components/Kpi'
 import { MultiSelect } from '../components/MultiSelect'
 import { DataState } from '../components/Notice'
@@ -53,8 +55,16 @@ function withoutStory(params: URLSearchParams): string {
 export default function MapPage() {
   const { mode } = useTheme()
   const [params, setParams] = useSearchParams()
-  // The side panel lists the global stories instead of the top ones (button over the map).
-  const [showGlobal, setShowGlobal] = useState(false)
+  // The side panel lists the top stories, the global ones or the news chat (buttons over
+  // the map); an open story takes its place, and closing it leads back.
+  const [side, setSide] = useState<'top' | 'global' | 'ask'>('top')
+  const asking = side === 'ask'
+  const chat = useAsk(asking)
+  const activeTurn = chat.turns[chat.active]
+  const cited = useMemo(
+    () => (asking && activeTurn ? citedStories(activeTurn.stories) : []),
+    [asking, activeTurn],
+  )
   // The top ten under the map opens a story in the side panel: scroll up to it.
   const panel = useRef<HTMLElement>(null)
   // Opening a story changes only ?story=: the filters, and the stories they select, stay put.
@@ -166,7 +176,7 @@ export default function MapPage() {
   const conflictShare = shown.length ? conflicts / shown.length : 0
   // Global stories have no point: the globe cannot draw them.
   const globalStories = shown.filter((p) => !hasPoint(p))
-  const listingGlobal = showGlobal && !selected && globalStories.length > 0
+  const listingGlobal = side === 'global' && !selected && globalStories.length > 0
   const typeNames = new Map(typeOptions.map((o) => [o.value, o.label]))
   const colourOptions = typeOptions.filter((o) => hasMark(o.value))
   // Colours actually on screen: past three, some pairs look alike.
@@ -207,20 +217,34 @@ export default function MapPage() {
       <div className="map-layout">
         <div className="map-column">
           <div className="map-frame">
-            {globalStories.length > 0 && (
+            <div className="map-buttons">
               <button
                 type="button"
                 className="map-global-button"
-                aria-pressed={listingGlobal}
-                title="Stories that happen nowhere in particular: listed, not drawn on the globe"
+                aria-pressed={asking}
+                title="Ask a question about this week's news: an AI answers from the headlines"
                 onClick={() => {
                   if (selected) select(null)
-                  setShowGlobal(!listingGlobal)
+                  setSide(asking ? 'top' : 'ask')
                 }}
               >
-                🌐 Global stories ({fmtInt(globalStories.length)})
+                💬 Ask the news
               </button>
-            )}
+              {globalStories.length > 0 && (
+                <button
+                  type="button"
+                  className="map-global-button"
+                  aria-pressed={listingGlobal}
+                  title="Stories that happen nowhere in particular: listed, not drawn on the globe"
+                  onClick={() => {
+                    if (selected) select(null)
+                    setSide(listingGlobal ? 'top' : 'global')
+                  }}
+                >
+                  🌐 Global stories ({fmtInt(globalStories.length)})
+                </button>
+              )}
+            </div>
             <StoryMap
               shown={placed}
               matching={matching}
@@ -228,6 +252,7 @@ export default function MapPage() {
               colouring={colouring}
               selected={selected}
               onSelect={select}
+              cited={cited}
             />
             {filters.view === 'stories' && (
               <ul className="legend map-legend" aria-label="Legend">
@@ -269,8 +294,20 @@ export default function MapPage() {
               blurImages={filters.blurImages}
               mode={mode}
               colouring={colouring}
+              closeLabel={asking ? 'Back to the answer' : 'Close'}
               onClose={() => {
                 select(null)
+              }}
+            />
+          ) : asking ? (
+            <AskPanel
+              chat={chat}
+              onCite={(turn, story) => {
+                chat.setActive(turn)
+                select(story.story_id)
+              }}
+              onClose={() => {
+                setSide('top')
               }}
             />
           ) : listingGlobal ? (
@@ -280,7 +317,7 @@ export default function MapPage() {
               colouring={colouring}
               onSelect={select}
               onClose={() => {
-                setShowGlobal(false)
+                setSide('top')
               }}
             />
           ) : (

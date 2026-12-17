@@ -40,6 +40,7 @@ export function StoryPanel({
   blurImages,
   mode,
   colouring,
+  closeLabel = 'Close',
   onClose,
 }: {
   story: StoryDetails | undefined
@@ -52,6 +53,8 @@ export function StoryPanel({
   blurImages: boolean
   mode: Mode
   colouring: Colouring
+  /** "Back to the answer" when the story was opened from the news chat. */
+  closeLabel?: string
   onClose: () => void
 }) {
   if (!story) {
@@ -61,7 +64,7 @@ export function StoryPanel({
           {loading ? 'Loading the story…' : 'This story is no longer on the map.'}
         </p>
         <button type="button" className="button" onClick={onClose}>
-          Close
+          {closeLabel}
         </button>
       </section>
     )
@@ -200,7 +203,7 @@ export function StoryPanel({
           </a>
         )}
         <button type="button" className="button" onClick={onClose}>
-          Close
+          {closeLabel}
         </button>
       </div>
     </section>

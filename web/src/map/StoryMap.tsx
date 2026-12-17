@@ -1,8 +1,9 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
+import { Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { GeoJSONSource, PointLike } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import type { Cited } from '../ask/useAsk'
 import type { MapPoint, PlacedPoint } from '../data/types'
 import { hasPoint } from '../data/types'
 import { relatedHeadlines } from '../format'
@@ -19,7 +20,7 @@ import {
 import { basemapStyle, spaceStyle } from './basemap'
 import type { MapView } from './filters'
 import { radiusScale, spiralPositions } from './filters'
-import { Ripples } from './ripple'
+import { FOCUS_MIN_RADIUS, Ripples } from './ripple'
 import { idleSpin } from './spin'
 
 // MapLibre finds its worker next to its own module, which a bundler moves: point at it.
@@ -30,6 +31,10 @@ const GLOW = 'stories-glow'
 const DENSITY = 'density'
 /** Pixels around the pointer that still count as a hit: targets larger than the dots. */
 const HIT_SLOP = 5
+/** Opening a story from the chat's answer zooms in at least this far. */
+const FOCUS_ZOOM = 3.2
+/** Pixels between a cited story's point and the bottom of its number. */
+const CITE_LIFT = 7
 
 interface Props {
   /** The stories to draw: only those with a point. */
@@ -39,7 +44,12 @@ interface Props {
   colouring: Colouring
   selected: string | null
   onSelect: (storyId: string) => void
+  /** The stories the chat's answer cites, numbered as in the answer. Drawn whatever the
+   *  filters, at their own position; selecting one flies to it with a wider pulse. */
+  cited?: Cited[]
 }
+
+const NO_CITATIONS: Cited[] = []
 
 type Collection = GeoJSON.FeatureCollection<GeoJSON.Point>
 type Position = [number, number]
@@ -165,19 +175,28 @@ function onNearSide(map: MapLibreMap, at: Position): boolean {
  * run change (only the sources' data is replaced). Hover and click effects are DOM
  * markers animated by CSS (ripple.ts); the globe turns slowly while idle (spin.ts).
  */
-export function StoryMap({ shown, matching, view, colouring, selected, onSelect }: Props) {
+export function StoryMap({
+  shown,
+  matching,
+  view,
+  colouring,
+  selected,
+  onSelect,
+  cited = NO_CITATIONS,
+}: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const drawn = useMemo(() => layout(shown, colouring), [shown, colouring])
-  const latest = useRef({ shown, drawn, matching, view, selected, onSelect })
+  const latest = useRef({ shown, drawn, matching, view, selected, onSelect, cited })
   useLayoutEffect(() => {
-    latest.current = { shown, drawn, matching, view, selected, onSelect }
+    latest.current = { shown, drawn, matching, view, selected, onSelect, cited }
   })
   const updaters = useRef<{
     applyStories: () => void
     applyView: () => void
     applySelection: () => void
     applyDensity: () => void
+    applyCited: () => void
   } | null>(null)
 
   // Create the map once.
@@ -210,6 +229,9 @@ export function StoryMap({ shown, matching, view, colouring, selected, onSelect 
     })
     const ripples = new Ripples(map)
     const spin = idleSpin(map, () => latest.current.selected === null)
+    let citeMarkers: { cite: Cited; marker: Marker }[] = []
+    // The cited story the camera last flew to: a data refresh does not fly there again.
+    let flownTo: string | null = null
     let hovered: number | null = null
     let selectedFeature: number | null = null
     let densityStale = true
@@ -288,7 +310,7 @@ export function StoryMap({ shown, matching, view, colouring, selected, onSelect 
       })
       applyView()
       selectedFeature = null
-      applySelection()
+      applyCited()
     }
 
     const applyStories = () => {
@@ -297,7 +319,10 @@ export function StoryMap({ shown, matching, view, colouring, selected, onSelect 
       void map
         .getSource<GeoJSONSource>(STORIES)
         ?.setData(storyFeatures(s, drawn))
-        .then(applySelection)
+        .then(() => {
+          for (const { cite, marker } of citeMarkers) marker.setLngLat(citedAt(cite))
+          applySelection()
+        })
     }
 
     // The heatmap's data is only sent to MapLibre while the density view is on.
@@ -323,13 +348,36 @@ export function StoryMap({ shown, matching, view, colouring, selected, onSelect 
       if (selectedFeature !== null) {
         map.setFeatureState({ source: STORIES, id: selectedFeature }, { selected: false })
       }
-      const { shown: s, drawn, selected: storyId } = latest.current
+      const { shown: s, drawn, selected: storyId, cited } = latest.current
       const index = storyId === null ? -1 : s.findIndex((p) => p.story_id === storyId)
       const target = drawn[index]
       selectedFeature = target ? index : null
+      if (target) map.setFeatureState({ source: STORIES, id: index }, { selected: true })
+      for (const { cite, marker } of citeMarkers) {
+        marker.getElement().classList.toggle('cite-marker-active', cite.story_id === storyId)
+      }
+      // Opened from the chat's answer: fly there, drawn or not, with a wider pulse.
+      const cite = cited.find((c) => c.story_id === storyId)
+      if (cite) {
+        const at = target?.at ?? cite.at
+        ripples.select(
+          {
+            at,
+            color: target?.color ?? SPACE.ink,
+            radius: Math.max(target?.radius ?? 0, FOCUS_MIN_RADIUS),
+          },
+          'focus',
+        )
+        if (flownTo !== cite.story_id) {
+          flownTo = cite.story_id
+          spin.interrupt()
+          map.flyTo({ center: at, zoom: Math.max(map.getZoom(), FOCUS_ZOOM), duration: 1400 })
+        }
+        return
+      }
+      flownTo = null
       ripples.select(target ?? null)
       if (!target) return
-      map.setFeatureState({ source: STORIES, id: index }, { selected: true })
       spin.interrupt()
       // Chosen from the list on the far side of the globe: turn it into view.
       const center = map.getCenter()
@@ -340,6 +388,37 @@ export function StoryMap({ shown, matching, view, colouring, selected, onSelect 
       if (offscreen || far || !onNearSide(map, target.at)) {
         map.easeTo({ center: target.at, duration: 900 })
       }
+    }
+
+    /** Where a cited story is drawn: its dot's spiral position, or its own point when the
+     *  filters leave it out. */
+    const citedAt = (cite: Cited): Position => {
+      const { shown: s, drawn } = latest.current
+      return drawn[s.findIndex((p) => p.story_id === cite.story_id)]?.at ?? cite.at
+    }
+
+    // The chat's numbered stories: upright DOM markers just above their dots, hidden on
+    // the far side.
+    const applyCited = () => {
+      for (const { marker } of citeMarkers) marker.remove()
+      citeMarkers = latest.current.cited.map((cite) => {
+        const element = document.createElement('button')
+        element.type = 'button'
+        element.className = 'cite-marker'
+        element.textContent = String(cite.n)
+        element.setAttribute('aria-label', `Story ${String(cite.n)} of the answer`)
+        element.addEventListener('click', () => {
+          latest.current.onSelect(cite.story_id)
+        })
+        const marker = new Marker({
+          element,
+          anchor: 'bottom',
+          offset: [0, -CITE_LIFT],
+          opacityWhenCovered: '0',
+        })
+        return { cite, marker: marker.setLngLat(citedAt(cite)).addTo(map) }
+      })
+      applySelection()
     }
 
     function clearHover() {
@@ -407,6 +486,9 @@ export function StoryMap({ shown, matching, view, colouring, selected, onSelect 
     })
     map.getCanvas().addEventListener('mouseleave', onLeave)
     map.on('click', (event) => {
+      // A numbered marker handles its own clicks.
+      const target = event.originalEvent.target
+      if (target instanceof Element && target.closest('.cite-marker')) return
       const index = storyAt(event.point)
       const story = index === null ? undefined : latest.current.shown[index]
       const d = index === null ? undefined : latest.current.drawn[index]
@@ -416,9 +498,10 @@ export function StoryMap({ shown, matching, view, colouring, selected, onSelect 
     })
     map.on('style.load', install)
 
-    updaters.current = { applyStories, applyView, applySelection, applyDensity }
+    updaters.current = { applyStories, applyView, applySelection, applyDensity, applyCited }
     return () => {
       cancelAnimationFrame(frame)
+      for (const { marker } of citeMarkers) marker.remove()
       map.getCanvas().removeEventListener('mouseleave', onLeave)
       spin.dispose()
       ripples.remove()
@@ -441,6 +524,9 @@ export function StoryMap({ shown, matching, view, colouring, selected, onSelect 
   useEffect(() => {
     if (mapRef.current?.getLayer(STORIES)) updaters.current?.applySelection()
   }, [selected])
+  useEffect(() => {
+    if (mapRef.current?.getLayer(STORIES)) updaters.current?.applyCited()
+  }, [cited])
 
   return (
     <div ref={container} className="story-map" aria-label="Map of news stories" role="region" />
