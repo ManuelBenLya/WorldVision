@@ -36,7 +36,8 @@ detector of rising violence ([results](#instability-index-experimental)).
 - **Ask the news**, a chat beside the map: a question in any language gets an answer from
   the week's headlines, written by Kimi K3.1 on Bedrock, citing one story per point; a
   citation flies the globe to its story. Five example questions are answered every Monday;
-  a visitor can ask 3 questions a day ([ADR-0014](docs/adr/0014-news-chat.md)).
+  a visitor can ask 3 questions a day ([ADR-0014](docs/adr/0014-news-chat.md),
+  [how it answers](#how-the-news-chat-answers)).
 - **The dashboard** counts the stories by news type and country, kept day by day.
 - **The instability index** ranks countries by how unusual their week is, with the pillars
   and stories behind each score, and its history since February 2026 as lines or as a
@@ -82,22 +83,7 @@ no server and no credentials sit between a visitor and the data. The one excepti
 news chat, a Lambda function behind CloudFront's `/api/*` with its limits in DynamoDB
 ([ADR-0014](docs/adr/0014-news-chat.md)).
 
-```mermaid
-flowchart LR
-    EB{{EventBridge Scheduler}} --> LI[Lambda ingest<br/>every 15 min]
-    EB --> LT[Lambda transform<br/>hourly · daily build]
-    LI --> BR[(S3 lake<br/>bronze)]
-    BR --> AT[Athena + Glue<br/>dbt · Iceberg]
-    LT -.runs.-> AT
-    LT -.headline labels · groups.-> BD[Amazon Bedrock<br/>gpt-oss-120b · Titan · Kimi K3.1]
-    AT -->|UNLOAD| SR[(S3 lake<br/>serving runs + manifest)]
-    WB[(S3<br/>web build)] --> CF[CloudFront<br/>origin access control]
-    SR --> CF --> BW[Browser<br/>React · MapLibre · Plot]
-    SR -.ask/ stories.-> LA[Lambda ask<br/>news chat]
-    LA -.answers.-> BD
-    LA <--> DB[(DynamoDB<br/>limits)]
-    LA <-->|/api/*| CF
-```
+![WorldVision on AWS: EventBridge, the pipeline's Lambda functions, the lake on S3 and Athena, Bedrock, the news chat and CloudFront](docs/diagrams/aws.png)
 
 **Running cost**, paid from the free plan's credits:
 
@@ -107,6 +93,15 @@ flowchart LR
 | A day of the running system | about $0.80: S3 requests, Athena scans and Bedrock reading about 19,000 headlines; Lambda, CloudFront and the Glue catalog stay within the Always Free quotas |
 | The news chat | at most $5 a month of visitors' questions (and $1 a day), and about $1.40 a month of weekly examples ([ADR-0014](docs/adr/0014-news-chat.md)) |
 
+### How the news chat answers
+
+Retrieval-augmented generation over the week's headlines: gpt-oss-120b turns the question
+into a search, the code finds up to 20 stories (Titan vectors made every hour), Kimi K3.1
+answers only from them, and the code checks every citation before the visitor sees it. The
+model was chosen by a test set before it went live ([ADR-0014](docs/adr/0014-news-chat.md)).
+
+![How the news chat answers: limits, router, retrieval, answer, check and the globe, with the hourly index and the model test](docs/diagrams/chat.png)
+
 ### Locally (DuckDB and Airflow)
 
 The same dbt project builds on DuckDB, with Airflow every 15 minutes
@@ -115,39 +110,7 @@ The same dbt project builds on DuckDB, with Airflow every 15 minutes
 laptop, by hand rather than in the DAG (`worldvision headlines classify`,
 `worldvision stories group`): the AWS pipeline already labels the same headlines.
 
-```mermaid
-flowchart LR
-    subgraph Sources
-        G[GDELT 2.0 Events<br/>every 15 min]
-        K[GDELT GKG<br/>headlines and images]
-        R[GeoNames + CAMEO<br/>reference]
-        W[World Bank<br/>population, stability]
-        U[UCDP<br/>conflict deaths]
-    end
-    subgraph Ingestion [Python · ingestion/]
-        I[worldvision gdelt · worldbank · ucdp]
-    end
-    subgraph Lake [data/lake · Parquet]
-        B[(bronze/gdelt_events · gdelt_gkg<br/>worldbank_indicators · ucdp_ged)]
-    end
-    subgraph Warehouse [DuckDB · dbt]
-        S[staging<br/>typing + renaming]
-        INT[intermediate<br/>FIPS→ISO-3]
-        M[marts<br/>fct_events · dims · aggregates<br/>mart_map_stories<br/>mart_country_instability]
-    end
-    SV[(data/serving<br/>runs + manifest)]
-    APP[Web app · React<br/>map · dashboard · index]
-    A{{Airflow 3<br/>15 min · monthly}}
-    G --> I
-    K --> I
-    W --> I
-    U --> I
-    I --> B --> S --> INT --> M --> SV --> APP
-    R -->|seeds| S
-    A -.orchestrates.-> I
-    A -.orchestrates.-> S
-    A -.orchestrates.-> SV
-```
+![WorldVision locally: Airflow and Postgres in Docker Compose, the lake, dbt and DuckDB on disk, the CLI, the checks and the web app](docs/diagrams/local.png)
 
 | Layer | Medallion | Where | Content |
 |---|---|---|---|
@@ -229,6 +192,7 @@ transform/          dbt project (staging → intermediate → marts, tests, seed
 orchestration/      Airflow DAGs + Dockerfile
 infra/              Postgres init; Terraform for AWS (lake, Athena, Lambda pipeline, CloudFront)
 docs/adr/           architecture decision records
+docs/diagrams/      the architecture and chat diagrams (make diagrams redraws them)
 docs/data-quality.md  log of data problems found and how they were solved
 tests/              pytest + fixtures
 ```
