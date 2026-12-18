@@ -9,7 +9,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from enrichment import headlines
-from enrichment.headlines import HeadlineClassifier, classify_pending, parse_answer
+from enrichment.headlines import HeadlineClassifier, Reading, classify_pending, parse_answer
 from ingestion.lake import open_lake
 from serving.athena import Athena
 
@@ -17,8 +17,9 @@ NOW = datetime(2026, 12, 12, 10, 25, tzinfo=UTC)
 
 
 class FakeBedrock:
-    """Answers every numbered headline with "<type> | <place>" from `labels`, keyed by its
-    text. Headlines in `skip` are left out of the first answer that contains them."""
+    """Answers every numbered headline with "<type> | <place> | <city> | <region>" from
+    `labels`, keyed by its text. Headlines in `skip` are left out of the first answer that
+    contains them."""
 
     def __init__(self, labels, skip=(), fail=False):
         self.labels, self.skip, self.fail = labels, set(skip), fail
@@ -46,7 +47,7 @@ def test_the_prompt_is_the_one_adr_0011_measured():
     # Changing RUBRIC.md or the answer format voids the measurement: measure again
     # (validation/classifier/news_types.py) before updating this fingerprint.
     fingerprint = hashlib.sha256(headlines.INSTRUCTIONS.encode()).hexdigest()
-    assert fingerprint == "0ebaaa6386eee66c096251b1d3b8c2e8c729184ae38c5101ef5f50fb12e8021f"
+    assert fingerprint == "1989e599d0b24a86d7e15926a31d3caeca823939fa675c6fa7cb85ab41e21f2e"
 
 
 def test_answers_are_parsed_by_position_and_unknown_types_dropped():
@@ -56,24 +57,50 @@ def test_answers_are_parsed_by_position_and_unknown_types_dropped():
         "7: no_headline | none"
     )
     assert parse_answer(answer, 7) == {
-        1: ("conflict", "UKR"),
-        2: ("politics", None),
-        3: ("sport", "FRA"),
-        5: ("economy", None),
-        6: ("economy", "global"),
-        7: ("no_headline", None),
+        1: Reading("conflict", "UKR"),
+        2: Reading("politics", None),
+        3: Reading("sport", "FRA"),
+        5: Reading("economy", None),
+        6: Reading("economy", "global"),
+        7: Reading("no_headline", None),
+    }
+
+
+def test_the_city_and_region_come_as_written_and_only_with_a_country():
+    answer = (
+        "1: culture | ESP | Málaga | Andalusia\n"
+        "2: politics | USA | Washington, D.C. | none\n"
+        "3: crime_justice | IND | none | Odisha\n"
+        "4: economy | global | London | England\n"
+        "5: society | none | Springfield | Ohio\n"
+        "6: sport | GBR | **Elstree** |\n"
+        "7: protest | FRA | Paris\n"
+        "8: health | DEU | None | NONE"
+    )
+    assert parse_answer(answer, 8) == {
+        1: Reading("culture", "ESP", "Málaga", "Andalusia"),
+        2: Reading("politics", "USA", "Washington, D.C.", None),
+        3: Reading("crime_justice", "IND", None, "Odisha"),
+        4: Reading("economy", "global"),
+        5: Reading("society", None),
+        6: Reading("sport", "GBR", "Elstree", None),
+        7: Reading("protest", "FRA", "Paris", None),
+        8: Reading("health", "DEU"),
     }
 
 
 def test_unanswered_headlines_are_asked_again_in_smaller_batches():
-    titles = {f"Headline {i}": "conflict | UKR" if i % 2 else "sport | none" for i in range(60)}
+    titles = {
+        f"Headline {i}": "conflict | UKR | Kharkiv | none" if i % 2 else "sport | none"
+        for i in range(60)
+    }
     client = FakeBedrock(titles, skip=["Headline 7"])
     classifier = HeadlineClassifier(client=client, max_usd=1.0, workers=1)
 
     labels = classifier.classify([(f"key {i}", t) for i, t in enumerate(titles)])
 
-    assert len(labels) == 60 and labels["key 7"] == ("conflict", "UKR")
-    assert labels["key 8"] == ("sport", None)
+    assert len(labels) == 60 and labels["key 7"] == Reading("conflict", "UKR", "Kharkiv")
+    assert labels["key 8"] == Reading("sport", None)
     # 50 + 10 headlines, then headline 7 again on its own batch of 10.
     assert [len(r["messages"][0]["content"][0]["text"].splitlines()) for r in client.requests] == [
         50,
@@ -116,7 +143,10 @@ def test_a_failing_model_is_logged_and_labels_nothing():
 def test_labels_are_written_to_bronze_once_per_run(tmp_path: Path):
     lake = open_lake(str(tmp_path))
     client = FakeBedrock(
-        {"Troops cross border": "conflict | UKR", "Oil prices fall": "economy | global"}
+        {
+            "Troops cross border": "conflict | UKR | none | Kharkiv Oblast",
+            "Oil prices fall": "economy | global | none | none",
+        }
     )
     classifier = HeadlineClassifier(client=client, max_usd=1.0)
     pending = [("troops cross border", "Troops cross border"), ("oil", "Oil prices fall")]
@@ -132,6 +162,8 @@ def test_labels_are_written_to_bronze_once_per_run(tmp_path: Path):
         "title",
         "news_type",
         "place",
+        "city",
+        "region",
         "model",
         "_ingested_at",
     ]
@@ -141,6 +173,8 @@ def test_labels_are_written_to_bronze_once_per_run(tmp_path: Path):
             "title": "Troops cross border",
             "news_type": "conflict",
             "place": "UKR",
+            "city": None,
+            "region": "Kharkiv Oblast",
             "model": "openai.gpt-oss-120b-1:0",
             "_ingested_at": NOW,
         },
@@ -149,6 +183,8 @@ def test_labels_are_written_to_bronze_once_per_run(tmp_path: Path):
             "title": "Oil prices fall",
             "news_type": "economy",
             "place": "global",
+            "city": None,
+            "region": None,
             "model": "openai.gpt-oss-120b-1:0",
             "_ingested_at": NOW,
         },

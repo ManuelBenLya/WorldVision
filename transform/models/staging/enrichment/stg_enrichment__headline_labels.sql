@@ -4,7 +4,9 @@
     its label is kept, because answers can vary between runs. Types outside ref_news_types
     are dropped. The place is an ISO-3 code, `global` (the story happens nowhere in
     particular) or null (the headline does not say); a code that names no country becomes
-    null.
+    null. With a country, the city and the region the headline points to, as the model
+    wrote them (int_map__headline_places finds them); null before the model was asked for
+    them.
 -#}
 
 {%- set files = env_var('WORLDVISION_DATA_DIR', '') ~ '/lake/bronze/headline_labels/*/*.parquet' %}
@@ -17,6 +19,8 @@ with labels as (
         story_key,
         news_type,
         upper(place)                                    as place,
+        nullif(trim(city), '')                          as city,
+        nullif(trim(region), '')                        as region,
         model,
         "_ingested_at"                                  as labelled_at
     from {{ source('enrichment', 'headline_labels') }}
@@ -30,6 +34,8 @@ with labels as (
         cast(null as varchar)                           as story_key,
         cast(null as varchar)                           as news_type,
         cast(null as varchar)                           as place,
+        cast(null as varchar)                           as city,
+        cast(null as varchar)                           as region,
         cast(null as varchar)                           as model,
         cast(null as timestamp with time zone)          as labelled_at
     where false
@@ -46,6 +52,8 @@ ranked as (
         l.news_type,
         c.country_iso3,
         coalesce(l.place = 'GLOBAL', false)             as is_global,
+        case when c.country_iso3 is not null then l.city end    as city,
+        case when c.country_iso3 is not null then l.region end  as region,
         l.model,
         l.labelled_at,
         row_number() over (
@@ -61,6 +69,6 @@ ranked as (
 
 )
 
-select story_key, news_type, country_iso3, is_global, model, labelled_at
+select story_key, news_type, country_iso3, is_global, city, region, model, labelled_at
 from ranked
 where label_rank = 1

@@ -151,8 +151,10 @@ def label(day: str, name: str, cap: float, workers: int, limit: int | None, tag:
         pa.table(
             {
                 "story_id": [s for s, _ in rows],
-                "news_type": [got[s][0] if s in got else None for s, _ in rows],
-                "country": [got[s][1] if s in got else None for s, _ in rows],
+                "news_type": [got[s].news_type if s in got else None for s, _ in rows],
+                "country": [got[s].place if s in got else None for s, _ in rows],
+                "city": [got[s].city if s in got else None for s, _ in rows],
+                "region": [got[s].region if s in got else None for s, _ in rows],
             }
         ),
         PRED / f"{stem}.{day}.parquet",

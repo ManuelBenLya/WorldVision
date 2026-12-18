@@ -10,8 +10,11 @@ ADR-0009). The model reads the headline instead.
   type (``NEWS_TYPES``: three that colour the map, the others grey and named, and
   ``no_headline`` for titles that are not headlines) and a place: the country where the
   story happens, ``global`` when it happens nowhere in particular, or none when the
-  headline does not say. It writes the answers to the lake as
-  ``bronze/headline_labels/date=<day>/<time>.parquet``.
+  headline does not say; and in that country, the city and the region the headline
+  points to, when it does. It writes the answers to the lake as
+  ``bronze/headline_labels/date=<day>/<time>.parquet``. dbt finds the city or region in
+  the gazetteer (``int_map__headline_places``), so the names are kept as the model wrote
+  them.
 - Each story is labelled once: answers can vary between runs, so they are kept, not
   recomputed.
 - dbt applies the labels in ``mart_map_stories``. A story without a label yet keeps the
@@ -31,7 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pyarrow as pa
 
@@ -40,7 +43,7 @@ from ingestion.lake import Lake
 log = logging.getLogger(__name__)
 
 TABLE = "headline_labels"
-COLUMNS = ("story_key", "title", "news_type", "place", "model")
+COLUMNS = ("story_key", "title", "news_type", "place", "city", "region", "model")
 INGESTED_AT = "_ingested_at"
 
 COLOURED_TYPES = ("conflict", "protest", "cooperation")
@@ -101,24 +104,48 @@ INSTRUCTIONS = (
 ## Answer
 
 You get numbered news headlines. Answer with one line per headline,
-"<number>: <type> | <place>", and nothing else. The type is one of: {", ".join(NEWS_TYPES)}.
-The place is an ISO 3166-1 alpha-3 code, global or none."""
+"<number>: <type> | <place> | <city> | <region>", and nothing else. The type is one of:
+{", ".join(NEWS_TYPES)}. The place is an ISO 3166-1 alpha-3 code, global or none, as the
+Place section says. The city and the region are names, or none."""
 )
 
-ANSWER = re.compile(
-    r"^\W*(\d+)\s*[:.)-]\s*\**([a-z_]+)\**(?:\s*[|,;/]\s*\**([a-z]{3}|global)\b)?", re.M
-)
+LINE = re.compile(r"^\W*(\d+)\s*[:.)-]\s*(.*)$", re.M)
+TYPE_AND_PLACE = re.compile(r"\**([a-z_]+)\**(?:\s*[|,;/]\s*\**([a-z]{3}|global)\b)?")
+NO_NAME = {"", "none", "null", "n/a", "na", "unknown", "-"}
+MAX_NAME = 80
 
 
-def parse_answer(answer: str, n_titles: int) -> dict[int, tuple[str, str | None]]:
-    """(type, place) by 1-based position: the place is an upper-case ISO-3 code, "global",
-    or None. Positions the answer did not cover, or covered with an unknown type, are
-    missing."""
-    return {
-        int(n): (news_type, None if not place else GLOBAL if place == GLOBAL else place.upper())
-        for n, news_type, place in ANSWER.findall(answer.lower())
-        if news_type in NEWS_TYPES and 1 <= int(n) <= n_titles
-    }
+class Reading(NamedTuple):
+    """What the model read in one headline."""
+
+    news_type: str
+    place: str | None  # an upper-case ISO-3 code, "global", or None
+    city: str | None = None
+    region: str | None = None
+
+
+def _name(text: str) -> str | None:
+    name = text.strip().strip("*\"'`").strip()
+    return None if name.lower() in NO_NAME else name[:MAX_NAME]
+
+
+def parse_answer(answer: str, n_titles: int) -> dict[int, Reading]:
+    """Readings by 1-based position. The city and the region come only with a country, as
+    the model wrote them. Positions the answer did not cover, or covered with an unknown
+    type, are missing."""
+    readings = {}
+    for number, rest in LINE.findall(answer):
+        n, head = int(number), TYPE_AND_PLACE.match(rest.lower())
+        if not head or head[1] not in NEWS_TYPES or not 1 <= n <= n_titles:
+            continue
+        place = head[2] and (GLOBAL if head[2] == GLOBAL else head[2].upper())
+        city = region = None
+        fields = rest.split("|")
+        if place and place != GLOBAL and len(fields) > 2:
+            city = _name(fields[2])
+            region = _name(fields[3]) if len(fields) > 3 else None
+        readings[n] = Reading(head[1], place or None, city, region)
+    return readings
 
 
 class SpendCapReached(RuntimeError):
@@ -156,9 +183,9 @@ class HeadlineClassifier:
     def cost(self, tokens_in: int, tokens_out: int) -> float:
         return (tokens_in * self.model.usd_in + tokens_out * self.model.usd_out) / 1e6
 
-    def ask(self, titles: list[str]) -> dict[int, tuple[str, str | None]]:
+    def ask(self, titles: list[str]) -> dict[int, Reading]:
         text = "\n".join(f"{n}: {t}" for n, t in enumerate(titles, 1))
-        max_out = 20 * len(titles) + (4000 if self.model.reasoning else 0)
+        max_out = 40 * len(titles) + (4000 if self.model.reasoning else 0)
         # The worst case (about 2 characters a token in, every output token used) is
         # reserved before the call, so concurrent calls cannot overshoot the cap together.
         worst = self.cost(len(INSTRUCTIONS + text) // 2, max_out)
@@ -192,11 +219,10 @@ class HeadlineClassifier:
         )
         return parse_answer(answer, len(titles))
 
-    def classify(self, rows: list[tuple[str, str]]) -> dict[str, tuple[str, str | None]]:
-        """rows: (story_key, title). Returns story_key → (type, place) for every headline
-        the model answered. A failed call is logged and its headlines wait for the next
-        run."""
-        got: dict[str, tuple[str, str | None]] = {}
+    def classify(self, rows: list[tuple[str, str]]) -> dict[str, Reading]:
+        """rows: (story_key, title). Returns story_key → reading for every headline the
+        model answered. A failed call is logged and its headlines wait for the next run."""
+        got: dict[str, Reading] = {}
 
         def run(chunk: list[tuple[str, str]]) -> None:
             try:
@@ -222,16 +248,18 @@ class HeadlineClassifier:
         return got
 
 
-Label = tuple[str, str, str, str | None]  # story_key, title, news_type, place
+Label = tuple[str, str, Reading]  # story_key, title, reading
 
 
 def labels_table(rows: list[Label], model_id: str, ingested_at: datetime) -> pa.Table:
     """Text columns, as in the rest of bronze, plus the time the labels were written."""
     columns = {
-        "story_key": [r[0] for r in rows],
-        "title": [r[1] for r in rows],
-        "news_type": [r[2] for r in rows],
-        "place": [r[3] for r in rows],
+        "story_key": [key for key, _, _ in rows],
+        "title": [title for _, title, _ in rows],
+        "news_type": [r.news_type for _, _, r in rows],
+        "place": [r.place for _, _, r in rows],
+        "city": [r.city for _, _, r in rows],
+        "region": [r.region for _, _, r in rows],
         "model": [model_id] * len(rows),
     }
     schema = pa.schema(
@@ -260,7 +288,7 @@ def classify_pending(
     now = now or datetime.now(UTC)
     labels = classifier.classify(pending)
     titles = dict(pending)
-    rows = [(key, titles[key], news_type, place) for key, (news_type, place) in labels.items()]
+    rows = [(key, titles[key], reading) for key, reading in labels.items()]
     location = write_labels(lake, rows, classifier.model.model_id, now)
     summary = {
         "pending": len(pending),
@@ -276,11 +304,20 @@ def classify_pending(
 
 
 def load_file(path: Path, lake: Lake, *, now: datetime | None = None) -> str | None:
-    """Labels from a CSV (story_key, title, news_type, place) into the lake: test fixtures.
-    An empty place is none."""
+    """Labels from a CSV (story_key, title, news_type, place, and optionally city and
+    region) into the lake: test fixtures. An empty value is none."""
     with path.open(newline="") as f:
         rows = [
-            (r["story_key"], r["title"], r["news_type"], r["place"] or None)
+            (
+                r["story_key"],
+                r["title"],
+                Reading(
+                    r["news_type"],
+                    r["place"] or None,
+                    r.get("city") or None,
+                    r.get("region") or None,
+                ),
+            )
             for r in csv.DictReader(f)
         ]
     return write_labels(lake, rows, "fixture", now or datetime.now(UTC))

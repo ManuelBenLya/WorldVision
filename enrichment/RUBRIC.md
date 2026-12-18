@@ -66,3 +66,18 @@ place; if that is not clear, the country the story is mainly about.
 Answer "global" when the story happens nowhere in particular: world markets and prices, a
 global study, the climate, advice, an opinion about the world. Answer "none" when it
 happens in a particular place that the headline does not say.
+
+## Where in the country
+
+Only once the type and the place are chosen, and only for a story placed in a country:
+say where in that country it happens, as far as the headline tells. This never changes the
+type or the place.
+
+- **City**: the city, town, village or district where it happens, when the headline names
+  it or a landmark or institution that is in it (the Kremlin is in Moscow, Wall Street in
+  New York).
+- **Region**: the state, province or region the headline names; else the one the city is
+  in, if you know it (Malaga is in Andalusia).
+
+Write the names in English, without the country. When the headline does not tell the city
+or the region, write none for it.
