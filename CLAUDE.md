@@ -32,6 +32,7 @@ make sources                    # World Bank indicators, UCDP releases and GeoNa
 make validate                   # backtest the index against UCDP (reads the warehouse)
 make seeds-refresh              # regenerate ref_countries.csv / ref_cameo_event_codes.csv from GeoNames + GDELT
 make tf-check                   # terraform fmt + validate of infra/terraform (no AWS credentials)
+make diagrams                   # redraw docs/diagrams (drawn by hand in render.py: update it when the architecture changes)
 make tf-plan / make tf-apply    # AWS changes, always with AWS_PROFILE=worldvision (see infra/terraform/README.md)
 make lake-sync                  # upload local bronze files missing from the S3 lake
 make bronze-schema              # regenerate infra/terraform/platform/bronze_tables.json after changing ingested columns
