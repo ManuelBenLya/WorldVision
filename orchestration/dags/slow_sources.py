@@ -1,9 +1,9 @@
 """
 ### slow_sources
 
-Monthly refresh of the sources that change rarely (World Bank and UCDP). It only
-writes bronze, never DuckDB, so it cannot collide with `gdelt_events`, whose next
-`dbt build` picks the new files up.
+Monthly refresh of the sources that change rarely (World Bank, UCDP and GeoNames'
+cities, as the `slow_sources` Lambda in AWS). It only writes bronze, never DuckDB, so it
+cannot collide with `gdelt_events`, whose next `dbt build` picks the new files up.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from airflow.sdk import dag, task
     catchup=False,
     max_active_runs=1,
     default_args={"retries": 3, "retry_delay": timedelta(minutes=10)},
-    tags=["worldbank", "ucdp", "bronze"],
+    tags=["worldbank", "ucdp", "geonames", "bronze"],
     doc_md=__doc__,
 )
 def slow_sources():
@@ -39,8 +39,16 @@ def slow_sources():
 
         return fetch_releases(Settings())
 
+    @task
+    def fetch_geonames() -> dict[str, int | str]:
+        from ingestion.geonames import fetch_cities
+        from ingestion.settings import Settings
+
+        return fetch_cities(Settings())
+
     fetch_worldbank()
     fetch_ucdp()
+    fetch_geonames()
 
 
 slow_sources()

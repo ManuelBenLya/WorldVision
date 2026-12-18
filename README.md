@@ -112,7 +112,8 @@ flowchart LR
 The same dbt project builds on DuckDB, with Airflow every 15 minutes
 ([ADR-0001](docs/adr/0001-local-first-duckdb-dbt.md),
 [ADR-0003](docs/adr/0003-airflow-as-orchestrator.md)). The LLM steps call Bedrock from the
-laptop (`worldvision headlines classify`, `worldvision stories group`).
+laptop, by hand rather than in the DAG (`worldvision headlines classify`,
+`worldvision stories group`): the AWS pipeline already labels the same headlines.
 
 ```mermaid
 flowchart LR
@@ -211,7 +212,7 @@ Explore the result:
 Orchestration with Airflow (optional in this phase):
 
 ```bash
-make up        # Postgres (+pgvector) and Airflow 3 at http://localhost:8080
+make up        # Postgres (Airflow's metadata) and Airflow 3 at http://localhost:8080
 make down
 ```
 

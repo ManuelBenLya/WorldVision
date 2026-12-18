@@ -27,7 +27,7 @@ make web-lint / web-test        # ESLint + Prettier + tsc / Vitest (cd web && np
 make web-e2e                    # Playwright smoke tests: production build on the serving layer of WORLDVISION_DATA_DIR
 make web-deploy                 # build + upload to the web bucket behind CloudFront (AWS_PROFILE=worldvision)
 make ci                         # what GitHub Actions runs: lint, test, fixture lake, dbt build
-make up / make down             # Postgres (pgvector, host port 5433) + Airflow 3.4 (UI on 127.0.0.1:8080, no login)
+make up / make down             # Postgres (Airflow's metadata, host port 5433) + Airflow 3.4 (UI on 127.0.0.1:8080, no login)
 make sources                    # World Bank indicators, UCDP releases and GeoNames cities into bronze (dbt build needs the first two)
 make validate                   # backtest the index against UCDP (reads the warehouse)
 make seeds-refresh              # regenerate ref_countries.csv / ref_cameo_event_codes.csv from GeoNames + GDELT
@@ -49,7 +49,7 @@ To reproduce CI without touching real data, point `WORLDVISION_DATA_DIR` at a te
 
 ## Architecture
 
-Data flow: `ingestion/` (Python) → `data/lake/bronze/<feed>/date=YYYY-MM-DD/<YYYYMMDDHHMMSS>.parquet` → dbt on DuckDB reads the Parquet directly via `external_location` in `transform/models/staging/gdelt/_gdelt__sources.yml` → staging (views) → intermediate (views) → marts (tables) → `serving/export.py` writes a run of Parquet files + `_manifest.json` to `data/serving/` → `web/` (React app that reads those files in the browser). Airflow (`orchestration/dags/gdelt_events.py`) runs every 15 min: ingest events ∥ ingest GKG → `dbt build` → export.
+Data flow: `ingestion/` (Python) → `data/lake/bronze/<feed>/date=YYYY-MM-DD/<YYYYMMDDHHMMSS>.parquet` → dbt on DuckDB reads the Parquet directly via `external_location` in `transform/models/staging/gdelt/_gdelt__sources.yml` → staging (views) → intermediate (views) → marts (tables) → `serving/export.py` writes a run of Parquet files + `_manifest.json` to `data/serving/` → `web/` (React app that reads those files in the browser). Airflow (`orchestration/dags/gdelt_events.py`) runs every 15 min: ingest events ∥ ingest GKG → `dbt build` → export. The LLM steps (headline labels, story groups) are not in the DAG: locally they run by hand (`worldvision headlines classify`, `worldvision stories group`), since the AWS pipeline already pays Bedrock for the same headlines.
 
 Ingestion writes through `ingestion/lake.py`, by lake-relative key, to `data/lake` or to S3 when `WORLDVISION_LAKE_URI=s3://<bucket>` (Phase 3, ADR-0006). In AWS, Athena reads the same files through Glue tables in the `bronze` database, declared in `infra/terraform/platform/bronze.tf`. The same dbt project runs there as target `aws` (dbt-athena): sources resolve to those Glue tables, and models become Iceberg tables under `s3://<lake>/warehouse/` in the `staging`, `intermediate`, `marts` and `reference` Glue databases.
 

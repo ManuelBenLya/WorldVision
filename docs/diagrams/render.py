@@ -522,7 +522,7 @@ def draw_local() -> None:
         600,
         50,
         "slow_sources · monthly",
-        "fetch_worldbank · fetch_ucdp (bronze only)",
+        "fetch_worldbank · fetch_ucdp · fetch_geonames (bronze only)",
         AIRFLOW,
     )
 
@@ -531,7 +531,7 @@ def draw_local() -> None:
         "onprem/database/postgresql",
         395,
         645,
-        ["Airflow's metadata", "127.0.0.1:5433 · pgvector image, extension unused"],
+        ["Airflow's metadata", "on 127.0.0.1:5433"],
         size=44,
         side="right",
     )
@@ -642,7 +642,7 @@ def draw_local() -> None:
         "aws/general/internet-alt1",
         72,
         501,
-        ["World Bank · UCDP", "monthly"],
+        ["World Bank · UCDP", "GeoNames · monthly"],
         size=40,
         side="right",
     )
@@ -650,7 +650,7 @@ def draw_local() -> None:
         "aws/general/internet-alt1",
         72,
         580,
-        ["GeoNames", "Natural Earth · by hand"],
+        ["Natural Earth", "seeds · by hand"],
         size=40,
         side="right",
     )

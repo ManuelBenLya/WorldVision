@@ -12,6 +12,12 @@ Every 15 minutes:
    therefore never reads DuckDB while dbt is writing (ADR-0004).
 
 `max_active_runs=1` because DuckDB allows only one writer at a time.
+
+The LLM steps of the AWS hourly run (headline labels, ADR-0011; story groups, ADR-0012)
+are not tasks here: locally they run by hand (`worldvision headlines classify`,
+`worldvision stories group`, then `dbt run -s mart_map_stories+ mart_map_story_events+`).
+The AWS pipeline already pays Bedrock for the same headlines, and the containers have no
+AWS credentials. Until they run, new stories keep the word list's colour and GDELT's place.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-# Local stack: Postgres (Airflow metadata + pgvector for phase 5) and Airflow 3 with
+# Local stack: Postgres (Airflow's metadata) and Airflow 3 with
 # LocalExecutor. Based on the official Airflow 3.4 docker-compose, simplified
 # (no Celery/Redis) for a laptop.
 name: worldvision
@@ -34,7 +34,9 @@ x-airflow-common: &airflow-common
 
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    # Bookworm: the glibc the volume's collations were built with (a newer Debian warns
+    # about collation versions and could misorder text indexes).
+    image: postgres:17-bookworm
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-worldvision}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-worldvision}
