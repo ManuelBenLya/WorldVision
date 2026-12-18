@@ -13,7 +13,7 @@ locals {
   # Bedrock for: the headline labels (ADR-0011) and the story groups (ADR-0012).
   bronze_writes = {
     ingest       = ["bronze/gdelt_events/", "bronze/gdelt_gkg/"]
-    slow_sources = ["bronze/worldbank_indicators/", "bronze/ucdp_ged/"]
+    slow_sources = ["bronze/worldbank_indicators/", "bronze/ucdp_ged/", "bronze/geonames_cities/"]
     transform    = ["bronze/headline_labels/", "bronze/story_groups/"]
   }
 

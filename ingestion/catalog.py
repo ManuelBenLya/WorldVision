@@ -20,7 +20,7 @@ import sys
 import pyarrow as pa
 
 from enrichment import headlines, story_groups
-from ingestion import ucdp, worldbank
+from ingestion import geonames, ucdp, worldbank
 from ingestion.gdelt.core import META_INGESTED_AT, META_SLOT_TS, META_SOURCE_FILE
 from ingestion.gdelt.events import EVENTS
 from ingestion.gdelt.gkg import GKG, GKG_KEPT_COLUMNS
@@ -68,7 +68,7 @@ def bronze_tables() -> dict[str, dict]:
             "columns": _columns(GKG_KEPT_COLUMNS, GDELT_LINEAGE),
         },
         headlines.TABLE: {
-            "description": "Map headline classes from an LLM (ADR-0009), one Parquet per run",
+            "description": "Map headline types and places (ADR-0011), one Parquet per run",
             "partitioned": True,
             "columns": _columns(headlines.COLUMNS, {headlines.INGESTED_AT: "timestamp"}),
         },
@@ -98,6 +98,11 @@ def bronze_tables() -> dict[str, dict]:
                     "_ingested_at": "timestamp",
                 },
             ),
+        },
+        geonames.TABLE: {
+            "description": "GeoNames cities of 1,000 people or more, one Parquet per month",
+            "partitioned": False,
+            "columns": _columns(geonames.COLUMNS, geonames.LINEAGE),
         },
     }
 

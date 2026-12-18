@@ -11,7 +11,7 @@ from typing import Annotated
 
 import typer
 
-from ingestion import ucdp
+from ingestion import geonames, ucdp
 from ingestion.gdelt import core
 from ingestion.gdelt.events import EVENTS
 from ingestion.gdelt.gkg import GKG
@@ -28,6 +28,8 @@ app.add_typer(gdelt_app, name="gdelt")
 app.add_typer(wb_app, name="worldbank")
 ucdp_app = typer.Typer(help="UCDP georeferenced events.")
 app.add_typer(ucdp_app, name="ucdp")
+geonames_app = typer.Typer(help="GeoNames cities: the gazetteer of map headlines.")
+app.add_typer(geonames_app, name="geonames")
 app.add_typer(ref_app, name="reference")
 app.add_typer(serving_app, name="serving")
 headlines_app = typer.Typer(help="Map headlines read by an LLM on Bedrock (ADR-0011).")
@@ -121,6 +123,18 @@ def ucdp_fetch(overwrite: bool = False) -> None:
 def ucdp_load_file(path: Path) -> None:
     """Load a local release file into bronze. Used by tests and CI."""
     _echo({"rows": ucdp.load_file(path, get_settings())})
+
+
+@geonames_app.command("fetch")
+def geonames_fetch(overwrite: bool = False) -> None:
+    """Download this month's GeoNames cities (1,000 people or more) unless bronze has it."""
+    _echo(geonames.fetch_cities(get_settings(), overwrite=overwrite))
+
+
+@geonames_app.command("load-file")
+def geonames_load_file(path: Path, month: str = "2026-12") -> None:
+    """Load a local cities dump into bronze. Used by tests and CI."""
+    _echo({"rows": geonames.load_file(path, get_settings(), month)})
 
 
 @ref_app.command("refresh")

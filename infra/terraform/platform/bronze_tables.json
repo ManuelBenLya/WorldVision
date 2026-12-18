@@ -324,7 +324,7 @@
     ]
   },
   "headline_labels": {
-    "description": "Map headline classes from an LLM (ADR-0009), one Parquet per run",
+    "description": "Map headline types and places (ADR-0011), one Parquet per run",
     "partitioned": true,
     "columns": [
       {
@@ -341,6 +341,14 @@
       },
       {
         "name": "place",
+        "type": "string"
+      },
+      {
+        "name": "city",
+        "type": "string"
+      },
+      {
+        "name": "region",
         "type": "string"
       },
       {
@@ -532,6 +540,64 @@
       {
         "name": "_release_order",
         "type": "int"
+      },
+      {
+        "name": "_source_file",
+        "type": "string"
+      },
+      {
+        "name": "_ingested_at",
+        "type": "timestamp"
+      }
+    ]
+  },
+  "geonames_cities": {
+    "description": "GeoNames cities of 1,000 people or more, one Parquet per month",
+    "partitioned": false,
+    "columns": [
+      {
+        "name": "geonameid",
+        "type": "string"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "asciiname",
+        "type": "string"
+      },
+      {
+        "name": "alternatenames",
+        "type": "string"
+      },
+      {
+        "name": "latitude",
+        "type": "string"
+      },
+      {
+        "name": "longitude",
+        "type": "string"
+      },
+      {
+        "name": "feature_code",
+        "type": "string"
+      },
+      {
+        "name": "country_code",
+        "type": "string"
+      },
+      {
+        "name": "admin1_code",
+        "type": "string"
+      },
+      {
+        "name": "population",
+        "type": "string"
+      },
+      {
+        "name": "_snapshot",
+        "type": "string"
       },
       {
         "name": "_source_file",

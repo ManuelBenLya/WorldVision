@@ -198,18 +198,24 @@ def test_lock_admits_one_run_at_a_time(handlers, settings, s3_uri, moto_endpoint
     assert first.acquire()
 
 
-def test_slow_sources_tries_both_and_reports_failures(handlers, monkeypatch):
+def test_slow_sources_tries_every_source_and_reports_failures(handlers, monkeypatch):
+    import ingestion.geonames
     import ingestion.ucdp
     import ingestion.worldbank
 
     def broken(settings):
         raise OSError("worldbank down")
 
+    fetched = []
     monkeypatch.setattr(ingestion.worldbank, "fetch_indicators", broken)
-    monkeypatch.setattr(ingestion.ucdp, "fetch_releases", lambda settings: {"25.1": 10})
+    monkeypatch.setattr(ingestion.ucdp, "fetch_releases", lambda settings: fetched.append("ucdp"))
+    monkeypatch.setattr(
+        ingestion.geonames, "fetch_cities", lambda settings: fetched.append("geonames")
+    )
 
     with pytest.raises(RuntimeError, match="worldbank"):
         handlers.slow_sources({})
+    assert fetched == ["ucdp", "geonames"]
 
 
 def test_maintenance_compacts_then_vacuums_each_merged_table(handlers, settings):

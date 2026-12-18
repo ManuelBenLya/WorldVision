@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     gdelt_base_url: str = "https://data.gdeltproject.org/gdeltv2"
     worldbank_base_url: str = "https://api.worldbank.org/v2"
     ucdp_base_url: str = "https://ucdp.uu.se/downloads"
+    geonames_base_url: str = "https://download.geonames.org/export/dump"
     http_timeout: float = 60.0
     max_workers: int = 8
     # Athena (Phase 3): the same variables the dbt profile reads.

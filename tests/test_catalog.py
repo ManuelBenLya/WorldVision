@@ -6,7 +6,7 @@ import pyarrow.parquet as pq
 from conftest import FIXTURES, SAMPLE_CSV
 
 from enrichment import headlines, story_groups
-from ingestion import catalog, ucdp, worldbank
+from ingestion import catalog, geonames, ucdp, worldbank
 from ingestion.gdelt import core
 from ingestion.gdelt.events import EVENTS
 from ingestion.gdelt.gkg import GKG
@@ -33,8 +33,9 @@ def test_glue_columns_match_the_parquet_files_ingestion_writes(settings):
     ucdp.load_file(FIXTURES / "GEDEvent_v26_0_10.csv", settings)
     headlines.load_file(FIXTURES / "headline_labels.csv", settings.lake)
     story_groups.load_file(FIXTURES / "story_groups.csv", settings.lake)
+    geonames.load_file(FIXTURES / "cities1000.txt", settings)
 
     tables = catalog.bronze_tables()
-    assert len(tables) == 6
+    assert len(tables) == 7
     for name, table in tables.items():
         assert _written_columns(settings, name) == table["columns"], name

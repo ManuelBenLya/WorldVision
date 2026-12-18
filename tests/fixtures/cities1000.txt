@@ -1,0 +1,13 @@
+2514256	Málaga	Malaga	Malaga,Malaka,Μάλαγα	36.72016	-4.42034	P	PPLA2	ES		51	MA	29067		592346		22	Europe/Madrid	2026-04-30
+2988507	Paris	Paris	Lutetia,Pariisi,Париж	48.85341	2.3488	P	PPLC	FR		11	75	751	75056	2138551		42	Europe/Paris	2026-02-23
+524901	Moscow	Moscow	Moscou,Moskau,Moskva,Москва	55.75204	37.61781	P	PPLC	RU		48				10381222		155	Europe/Moscow	2025-09-09
+703448	Kyiv	Kyiv	Kiev,Kiew,Kyjiw,Київ	50.45466	30.5238	P	PPLC	UA		12				2952301		187	Europe/Kyiv	2026-08-14
+4140963	Washington	Washington	Washington D.C.,Washington DC,Вашингтон	38.89511	-77.03637	P	PPLC	US		DC	001			689545	7	6	America/New_York	2026-06-12
+4460243	Charlotte	Charlotte		35.22709	-80.84313	P	PPLA2	US		NC	119			911311	229	272	America/New_York	2025-06-25
+4612828	Charlotte	Charlotte		36.17728	-87.33973	P	PPLA2	US		TN	043			1506	198	204	America/Chicago	2017-03-09
+4680560	Charlotte	Charlotte		28.86192	-98.70641	P	PPL	US		TX	013			1815	165	167	America/Chicago	2017-03-09
+4717560	Paris	Paris		33.66094	-95.55551	P	PPLA2	US		TX	277			24782	183	190	America/Chicago	2025-11-24
+4988584	Charlotte	Charlotte		42.56365	-84.83582	P	PPLA2	US		MI	045	14820		9054	277	279	America/Detroit	2017-05-23
+5234793	Charlotte	Charlotte		44.30977	-73.26096	P	PPL	US		VT	007	13300		3861	51	51	America/New_York	2017-05-23
+5295985	Glendale	Glendale		33.53865	-112.18599	P	PPL	US		AZ	013			240126	351	350	America/Phoenix	2019-09-05
+5352423	Glendale	Glendale		34.14251	-118.25508	P	PPL	US		CA	037			201020	159	161	America/Los_Angeles	2019-09-05

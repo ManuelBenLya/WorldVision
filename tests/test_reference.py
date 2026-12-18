@@ -2,6 +2,7 @@ from ingestion.reference import (
     parse_cameo_eventcodes,
     parse_geonames_countries,
     parse_natural_earth_label_points,
+    parse_natural_earth_regions,
 )
 
 GEONAMES_SAMPLE = (
@@ -69,3 +70,61 @@ def test_label_points_left_out_when_outside_the_country():
         ]
     }
     assert parse_natural_earth_label_points(geojson, {"NZL", "UGA"}) == []
+
+
+def _region(props: dict) -> dict:
+    return {"type": "Feature", "properties": props, "geometry": None}
+
+
+def test_regions_keep_the_names_a_headline_may_use_and_their_label_point():
+    geojson = {
+        "features": [
+            _region(
+                {
+                    "adm1_code": "IND-2444",
+                    "iso_a2": "IN",
+                    "name": "Odisha",
+                    "name_en": "Odisha",
+                    "gn_name": "State of Odisha",
+                    "woe_name": "Orissa",
+                    "name_alt": "Orissa|odisha",
+                    "latitude": 20.625,
+                    "longitude": 84.4341,
+                }
+            ),
+            _region(
+                {
+                    "adm1_code": "USA-3520",
+                    "iso_a2": "US",
+                    "name": "Arizona",
+                    "name_en": None,
+                    "gn_name": "Arizona",
+                    "woe_name": "Arizona",
+                    "name_alt": "AZ|Ariz.",
+                    "latitude": 34.3046,
+                    "longitude": -111.935,
+                }
+            ),
+            # Not a country of ref_countries, and a region without a label point.
+            _region({"adm1_code": "X-1", "iso_a2": "-1", "name": "Somaliland"}),
+            _region({"adm1_code": "X-2", "iso_a2": "US", "name": "Nowhere", "latitude": None}),
+        ]
+    }
+    assert parse_natural_earth_regions(geojson, {"IN": "IND", "US": "USA"}) == [
+        {
+            "region_id": "IND-2444",
+            "country_iso3": "IND",
+            "region_name": "Odisha",
+            "names": "Odisha|State of Odisha|Orissa",
+            "lat": "20.625",
+            "lon": "84.4341",
+        },
+        {
+            "region_id": "USA-3520",
+            "country_iso3": "USA",
+            "region_name": "Arizona",
+            "names": "Arizona|AZ|Ariz.",
+            "lat": "34.3046",
+            "lon": "-111.935",
+        },
+    ]

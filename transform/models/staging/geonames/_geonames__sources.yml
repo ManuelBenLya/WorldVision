@@ -1,0 +1,42 @@
+version: 2
+
+sources:
+  - name: geonames
+    description: >
+      GeoNames cities (CC BY 4.0) written by `ingestion/geonames.py`: the gazetteer that
+      finds the city a map headline names (int_map__headline_places). DuckDB reads the
+      files from external_location; Athena reads the Glue table of the `bronze` database.
+    schema: "{{ env_var('WORLDVISION_SCHEMA_PREFIX', '') }}bronze"
+    tables:
+      - name: cities
+        identifier: geonames_cities
+        description: >
+          `cities1000`: every place of at least 1,000 people, and the seats of
+          administrative divisions. One Parquet per month, every value as text.
+        config:
+          external_location: >-
+            {%- if target.type == 'duckdb' -%}
+            read_parquet('{{ env_var("WORLDVISION_DATA_DIR") }}/lake/bronze/geonames_cities/*/*.parquet',
+            hive_partitioning = false, union_by_name = true)
+            {%- endif -%}
+        columns:
+          - name: geonameid
+            description: GeoNames' id of the place.
+          - name: name
+            description: Its name (UTF-8), usually the English one for big cities.
+          - name: asciiname
+            description: The name in plain ASCII.
+          - name: alternatenames
+            description: Its other names, in any language and script, separated by commas.
+          - name: latitude
+          - name: longitude
+          - name: feature_code
+            description: PPLC (capital), PPLA (seat of a first-level division), PPL…
+          - name: country_code
+            description: ISO 3166-1 alpha-2 (Namibia's is the text "NA").
+          - name: admin1_code
+          - name: population
+          - name: _snapshot
+            description: The month (YYYY-MM) the file was downloaded.
+          - name: _source_file
+          - name: _ingested_at

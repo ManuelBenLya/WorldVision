@@ -48,9 +48,10 @@ latest:  ## Ingest the latest 15-min slot (events + GKG)
 	$(BIN)/worldvision gdelt latest --feed events
 	$(BIN)/worldvision gdelt latest --feed gkg
 
-sources:  ## Fetch World Bank indicators and UCDP releases (needed by dbt-build)
+sources:  ## Fetch World Bank indicators, UCDP releases and GeoNames cities (needed by dbt-build)
 	$(BIN)/worldvision worldbank fetch
 	$(BIN)/worldvision ucdp fetch
+	$(BIN)/worldvision geonames fetch
 
 seeds-refresh:  ## Regenerate reference seeds (GeoNames, CAMEO, Natural Earth)
 	$(BIN)/worldvision reference refresh
@@ -100,6 +101,7 @@ fixture-lake:  ## Minimal lake from the test fixtures (for CI)
 	$(BIN)/worldvision gdelt load-file --feed gkg tests/fixtures/20261201210000.gkg.csv
 	$(BIN)/worldvision worldbank load-file tests/fixtures/worldbank_indicators.json
 	$(BIN)/worldvision ucdp load-file tests/fixtures/GEDEvent_v26_0_10.csv
+	$(BIN)/worldvision geonames load-file tests/fixtures/cities1000.txt
 	$(BIN)/worldvision headlines load-file tests/fixtures/headline_labels.csv
 	$(BIN)/worldvision stories load-file tests/fixtures/story_groups.csv
 

@@ -16,7 +16,7 @@ event:
   (ADR-0012), so the map stories built in the second pass already use both. An
   optional ``"vars"`` object goes to dbt, e.g. ``{"bronze_lookback_days": 7}`` after a
   backfill;
-- ``slow_sources``: World Bank and UCDP into bronze, monthly;
+- ``slow_sources``: World Bank, UCDP and GeoNames cities into bronze, monthly;
 - ``ask``: the news chat (ADR-0014). Its function URL, behind CloudFront's ``/api/*``,
   answers the visitors' questions; once a day, ``{"mode": "examples"}`` answers the
   example questions.
@@ -104,13 +104,19 @@ def ask(event: dict, context: Any = None) -> dict:
 
 
 def slow_sources(event: dict, context: Any = None) -> dict:
+    from ingestion.geonames import fetch_cities
     from ingestion.ucdp import fetch_releases
     from ingestion.worldbank import fetch_indicators
 
     settings = Settings()
     results, failed = {}, []
-    # One source failing must not stop the other.
-    for name, fetch in (("worldbank", fetch_indicators), ("ucdp", fetch_releases)):
+    # One source failing must not stop the others.
+    sources = (
+        ("worldbank", fetch_indicators),
+        ("ucdp", fetch_releases),
+        ("geonames", fetch_cities),
+    )
+    for name, fetch in sources:
         try:
             results[name] = fetch(settings)
         except Exception:

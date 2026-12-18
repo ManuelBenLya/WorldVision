@@ -93,6 +93,14 @@ seeds:
         country_iso3: varchar
         lat: double
         lon: double
+    ref_region_label_points:
+      +column_types:
+        region_id: varchar
+        country_iso3: varchar
+        region_name: varchar
+        names: varchar
+        lat: double
+        lon: double
     ref_cameo_event_codes_extra:
       +column_types:
         event_code: varchar

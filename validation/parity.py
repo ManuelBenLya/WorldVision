@@ -204,7 +204,7 @@ def compare_tables(name: str, left: pa.Table, right: pa.Table) -> Comparison:
 def ingest_fixtures(data_dir: Path) -> Path:
     """The test fixtures as a local bronze lake, the one `make fixture-lake` builds."""
     from enrichment import headlines, story_groups
-    from ingestion import ucdp, worldbank
+    from ingestion import geonames, ucdp, worldbank
     from ingestion.gdelt import core
     from ingestion.gdelt.events import EVENTS
     from ingestion.gdelt.gkg import GKG
@@ -217,6 +217,7 @@ def ingest_fixtures(data_dir: Path) -> Path:
     core.ingest_file(GKG, FIXTURES / "20261201210000.gkg.csv", settings)
     worldbank.load_file(FIXTURES / "worldbank_indicators.json", settings)
     ucdp.load_file(FIXTURES / "GEDEvent_v26_0_10.csv", settings)
+    geonames.load_file(FIXTURES / "cities1000.txt", settings)
     headlines.load_file(FIXTURES / "headline_labels.csv", settings.lake)
     story_groups.load_file(FIXTURES / "story_groups.csv", settings.lake)
     return settings.lake_dir / "bronze"
