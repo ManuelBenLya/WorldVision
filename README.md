@@ -233,6 +233,7 @@ tests/              pytest + fixtures
 
 ## Sources and licences
 
+- The code is under the [MIT licence](LICENSE); the data keeps its sources' licences, below.
 - [GDELT Project](https://www.gdeltproject.org/): open data, free to use with attribution.
 - Map images are **not stored**: they load from the original outlet publishing the story.
 - Basemap: [CARTO](https://carto.com/attributions) styles with [OpenStreetMap](https://www.openstreetmap.org/copyright) data.
