@@ -1,0 +1,251 @@
+story_id,day,country,place,kind,lat,lon,radius_km,place2,lat2,lon2,radius2_km,labelled_by
+0120ee558c75920e,2026-12-17,none,none,none,,,,,,,,claude-blind
+014c35b08b52b774,2026-12-17,GBR,Coventry,city,52.4068,-1.5197,30,,,,,claude-blind
+01d1af61e4e073dd,2026-12-17,IND,Nagpur,city,21.1458,79.0882,30,,,,,claude-blind
+01dc935a757a0cc2,2026-12-17,none,none,none,,,,,,,,claude-blind
+0381b57e17521102,2026-12-17,USA,South Dakota,region,44.4,-100.3,350,"Washington, D.C.",38.9,-77.04,30,claude-blind
+03e86cddf343eaa6,2026-12-17,ZAF,none,none,,,,,,,,claude-blind
+04b9c3629bac37c6,2026-12-17,USA,Pinellas and Hillsborough counties,region,27.95,-82.55,60,,,,,claude-blind
+05003de161781b69,2026-12-17,IRQ,none,none,,,,,,,,claude-blind
+073a75cba121fa3f,2026-12-17,USA,West Fargo,city,46.8749,-96.9004,30,,,,,claude-blind
+0a5eea5fe905e943,2026-12-17,none,none,none,,,,,,,,claude-blind
+0a73de174c0084d3,2026-12-17,USA,Port Canaveral,city,28.41,-80.61,30,,,,,claude-blind
+0cd075532eb0cfb5,2026-12-17,VAT,none,none,,,,,,,,claude-blind
+0cf400abf3a591e5,2026-12-17,PHL,none,none,,,,,,,,claude-blind
+0d85e3f56805d1ca,2026-12-17,USA,"Sherman, Texas",city,33.6357,-96.6089,30,,,,,claude-blind
+0dd9e33d6d65c499,2026-12-17,ISR,Jaffa (Tel Aviv-Yafo),city,32.05,34.75,20,,,,,claude-blind
+0e0f881103231074,2026-12-17,USA,none,none,,,,,,,,claude-blind
+0e4aa81ee77f9c89,2026-12-17,AUS,"Bathurst, New South Wales",city,-33.4193,149.5775,30,,,,,claude-blind
+10ac7b7dfff8b47e,2026-12-17,USA,none,none,,,,,,,,claude-blind
+10b43356c1a72a75,2026-12-17,USA,Central Florida,region,28.5,-81.4,120,,,,,claude-blind
+135b4c7faea91fc1,2026-12-17,FRA|ARE,none,none,,,,,,,,claude-blind
+13b86a18b7f9f643,2026-12-17,USA,New York City,city,40.71,-73.9,30,,,,,claude-blind
+160d88d33d34c12a,2026-12-17,BHS,none,none,,,,,,,,claude-blind
+162a0490ffa43fdb,2026-12-17,USA,St. Louis,city,38.627,-90.1994,30,,,,,claude-blind
+172b1cb802e04fbc,2026-12-17,USA,none,none,,,,,,,,claude-blind
+1811988158819278,2026-12-17,PHL,none,none,,,,,,,,claude-blind
+184b2d6abbcea0d1,2026-12-17,none,none,none,,,,,,,,claude-blind
+196c0d19f19687a1,2026-12-17,USA,Des Moines,city,41.5868,-93.625,30,,,,,claude-blind
+1a55102c0b049873,2026-12-17,none,none,none,,,,,,,,claude-blind
+1a65f971f905de80,2026-12-17,none,none,none,,,,,,,,claude-blind
+1ac58b6e7ea16723,2026-12-17,none,none,none,,,,,,,,claude-blind
+1b4d56f06ea84629,2026-12-17,USA,"Lansing, New York",city,42.57,-76.53,30,,,,,claude-blind
+1b4edb4f6c861ae7,2026-12-17,SSD,none,none,,,,,,,,claude-blind
+1bc8a2eac11ffbbe,2026-12-17,USA,none,none,,,,,,,,claude-blind
+1d9b78275260a322,2026-12-17,CUB|USA,none,none,,,,,,,,claude-blind
+1f43b5ebd84b4f41,2026-12-17,DEU,Berlin,city,52.52,13.405,30,,,,,claude-blind
+1f64b2280f36419f,2026-12-17,IND,Telangana,region,17.9,79.1,250,,,,,claude-blind
+1fda8aacea12b450,2026-12-17,GBR,Cambridgeshire,region,52.3,0.05,60,,,,,claude-blind
+2244891e16ed3097,2026-12-17,LBN,none,none,,,,,,,,claude-blind
+232f6a44d5878807,2026-12-17,USA,none,none,,,,,,,,claude-blind
+238cd6b8f8e3e7b9,2026-12-17,CAN,none,none,,,,,,,,claude-blind
+247cc25985a3a52a,2026-12-17,USA,Iowa,region,42.0,-93.5,250,,,,,claude-blind
+260d25810adf8078,2026-12-17,none,none,none,,,,,,,,claude-blind
+28d0b2adc42ea39a,2026-12-17,IND,none,none,,,,,,,,claude-blind
+2a07716836df7031,2026-12-17,USA,none,none,,,,,,,,claude-blind
+2d76a006e2ad6494,2026-12-17,USA,Baltimore,city,39.2904,-76.6122,40,,,,,claude-blind
+2eecee2e2982f301,2026-12-17,none,none,none,,,,,,,,claude-blind
+338ae73363102e6a,2026-12-17,USA,none,none,,,,,,,,claude-blind
+3441ba7fcceefc6a,2026-12-17,USA,New Jersey,region,40.1,-74.6,150,,,,,claude-blind
+378d0b76f5df74f8,2026-12-17,none,none,none,,,,,,,,claude-blind
+37bcb8b0b8a6b60d,2026-12-17,none,none,none,,,,,,,,claude-blind
+38de5aa5447afd28,2026-12-17,USA,Southeast Louisiana,region,30.0,-90.1,120,,,,,claude-blind
+3b93a933590391e2,2026-12-17,FRA,South-west France,region,44.0,0.5,300,,,,,claude-blind
+3bb72d4f0c403eeb,2026-12-17,USA,Philadelphia,city,39.9526,-75.1652,30,,,,,claude-blind
+3bfdf90652710261,2026-12-17,CAN,Vancouver,city,49.2827,-123.1207,30,,,,,claude-blind
+3d1f590e17a9a303,2026-12-17,none,none,none,,,,,,,,claude-blind
+3e72d0c8e0c6811b,2026-12-17,USA,Evanston,city,42.0451,-87.6877,30,,,,,claude-blind
+3eb07f700e72093c,2026-12-17,USA,Los Angeles (Koreatown),city,34.0618,-118.3004,30,,,,,claude-blind
+427ac8bfd75e6c8c,2026-12-17,USA,none,none,,,,,,,,claude-blind
+43d8dbdc2314353a,2026-12-17,USA,"St. Helena Island, South Carolina",city,32.38,-80.57,30,,,,,claude-blind
+43da8303253989c5,2026-12-17,AUS,none,none,,,,,,,,claude-blind
+45cae361739a96ca,2026-12-17,IND,none,none,,,,,,,,claude-blind
+4839b69190499f3b,2026-12-17,PAK,Lahore,city,31.5204,74.3587,30,,,,,claude-blind
+4a462c0ce2127b78,2026-12-17,USA,"Urbana, Ohio",city,40.1084,-83.7524,30,,,,,claude-blind
+4b71388432dc6f5b,2026-12-17,USA,"Yellowstone County, Montana",region,45.78,-108.5,60,,,,,claude-blind
+4c89eb6b2868a062,2026-12-17,NGA,none,none,,,,,,,,claude-blind
+4c9538c8b9575359,2026-12-17,IND,Madhya Pradesh,region,23.5,78.0,400,,,,,claude-blind
+4ce4d8f513c8cd73,2026-12-17,GBR,London,city,51.5074,-0.1278,40,,,,,claude-blind
+4d985e39bfb0e5a4,2026-12-17,USA,none,none,,,,,,,,claude-blind
+4e30443d29f8b53b,2026-12-17,PAK|MDV,none,none,,,,,,,,claude-blind
+4e6d827858538d17,2026-12-17,JPN,Fukui,region,35.9,136.2,60,,,,,claude-blind
+4e78e417cad89e40,2026-12-17,IND,Jammu and Kashmir,region,33.7,75.0,200,,,,,claude-blind
+4edc7f365ff4ad32,2026-12-17,GBR,London (Royal Society),city,51.5074,-0.1278,40,,,,,claude-blind
+502bbfaa0453b04e,2026-12-17,USA,none,none,,,,,,,,claude-blind
+509c3c543e37242b,2026-12-17,none,none,none,,,,,,,,claude-blind
+539e6bb8469ff78e,2026-12-17,VAT|ISR|PSE,none,none,,,,,,,,claude-blind
+546192dd0c512aec,2026-12-17,USA,Omaha,city,41.2565,-95.9345,30,,,,,claude-blind
+547e625f9086da97,2026-12-17,IND|RUS,none,none,,,,,,,,claude-blind
+57cef3a6b2b73a97,2026-12-17,IRQ,none,none,,,,,,,,claude-blind
+57e346a7663d3601,2026-12-17,USA,Houston,city,29.7604,-95.3698,30,,,,,claude-blind
+58772fb08bc6f449,2026-12-17,GBR,Brighton,city,50.8225,-0.1372,30,,,,,claude-blind
+59522362143b7683,2026-12-17,GBR,none,none,,,,,,,,claude-blind
+599ff0f5de61035a,2026-12-17,none,none,none,,,,,,,,claude-blind
+59e3bb46abe7a2d6,2026-12-17,USA,none,none,,,,,,,,claude-blind
+5b425414d2ef2206,2026-12-17,UGA,Naalya,city,0.367,32.637,25,,,,,claude-blind
+5bddeac01ca071ea,2026-12-17,MDG,none,none,,,,,,,,claude-blind
+5be4f39550accf05,2026-12-17,GEO,none,none,,,,,,,,claude-blind
+5c00faf847e1056e,2026-12-17,MYS,none,none,,,,,,,,claude-blind
+5d086f5d73b48f35,2026-12-17,IND,Kolkata,city,22.5726,88.3639,30,,,,,claude-blind
+5e15742e236e87fe,2026-12-17,GBR,none,none,,,,,,,,claude-blind
+5e706bc266db47db,2026-12-17,GHA,Accra,city,5.6037,-0.187,30,,,,,claude-blind
+5e879fa42bbfb7c8,2026-12-17,SGP,none,none,,,,,,,,claude-blind
+5f9e52751677f144,2026-12-17,USA,none,none,,,,,,,,claude-blind
+5fc9872c4f3bbafe,2026-12-17,BHR,none,none,,,,,,,,claude-blind
+6002ddc7148c51c5,2026-12-17,USA,none,none,,,,,,,,claude-blind
+648612a22aa818ff,2026-12-17,USA,Indianapolis,city,39.7684,-86.1581,30,,,,,claude-blind
+66c38e2ce705080e,2026-12-17,IND,none,none,,,,,,,,claude-blind
+67cc2daa6239b336,2026-12-17,GHA,none,none,,,,,,,,claude-blind
+690c4c419f2dfef1,2026-12-17,IND,Punjab,region,30.9,75.4,200,,,,,claude-blind
+69ca36a94f27f0fb,2026-12-17,none,none,none,,,,,,,,claude-blind
+6a11db7d72fbec57,2026-12-17,global,none,none,,,,,,,,claude-blind
+6b9b0bd1c36d6fdb,2026-12-17,USA,none,none,,,,,,,,claude-blind
+6d0fca110ab69b77,2026-12-17,TTO,none,none,,,,,,,,claude-blind
+6e26c17cc487cc3c,2026-12-17,PSE|ISR,none,none,,,,,,,,claude-blind
+6fb212238620284d,2026-12-17,CAN,"Wellington County, Ontario",region,43.9,-80.5,50,,,,,claude-blind
+7131961b065197be,2026-12-17,none,none,none,,,,,,,,claude-blind
+71736786f35f8126,2026-12-17,none,none,none,,,,,,,,claude-blind
+71d686289ea691b3,2026-12-17,USA,"Taylor County, Texas",region,32.45,-99.73,50,,,,,claude-blind
+737546fc6ad0dadd,2026-12-17,OMN,none,none,,,,,,,,claude-blind
+73d2b4eaf1870f31,2026-12-17,USA,none,none,,,,,,,,claude-blind
+75224ed49ce38488,2026-12-17,LCA,none,none,,,,,,,,claude-blind
+752a5138b183b694,2026-12-17,none,none,none,,,,,,,,claude-blind
+755b5e85bd2fa474,2026-12-17,USA,Illinois,region,40.0,-89.2,350,,,,,claude-blind
+7563ab41102b0b25,2026-12-17,DEU,none,none,,,,,,,,claude-blind
+76f089bebf6796ad,2026-12-17,IDN|USA,none,none,,,,,,,,claude-blind
+7739d36fce413ecc,2026-12-17,GBR,none,none,,,,,,,,claude-blind
+775a0ca121473320,2026-12-17,TJK|OMN,none,none,,,,,,,,claude-blind
+77df71b5bbd70ac0,2026-12-17,NGA,Borno State,region,11.8,13.0,200,,,,,claude-blind
+78c7e08382309b19,2026-12-17,USA,"Bend, Oregon",city,44.0582,-121.3153,30,,,,,claude-blind
+7b700e5f206e1aaa,2026-12-17,CHN,Beijing,city,39.9042,116.4074,40,,,,,claude-blind
+7b7c27e9ad40180f,2026-12-17,none,none,none,,,,,,,,claude-blind
+7c6dcbde735d001e,2026-12-17,MAR,none,none,,,,,,,,claude-blind
+7cd7276ebbfed0a0,2026-12-17,USA,Ohio,region,40.4,-82.8,250,,,,,claude-blind
+7cdb5dd0d98e13fe,2026-12-17,USA,none,none,,,,,,,,claude-blind
+7ce48f7eb5967331,2026-12-17,none,none,none,,,,,,,,claude-blind
+7f4258b82bfbcb18,2026-12-17,IND,Noida,city,28.5355,77.391,30,,,,,claude-blind
+81f3e245a62079c1,2026-12-17,USA,Indiana,region,39.9,-86.3,250,,,,,claude-blind
+824a9965e99309ca,2026-12-17,NGA,none,none,,,,,,,,claude-blind
+826b4a31fee3a213,2026-12-17,KGZ,none,none,,,,,,,,claude-blind
+832863d8d490446c,2026-12-17,USA,none,none,,,,,,,,claude-blind
+855a2a2f419cc4c7,2026-12-17,USA,Chicago,city,41.8781,-87.6298,30,,,,,claude-blind
+85845dd027156f9b,2026-12-17,none,none,none,,,,,,,,claude-blind
+8618631226ca4362,2026-12-17,IND,Chennai (Madras High Court),city,13.0827,80.2707,70,,,,,claude-blind
+862f541657defa38,2026-12-17,GBR,London,city,51.57,-0.11,40,,,,,claude-blind
+87c621fb764b147f,2026-12-17,GBR,none,none,,,,,,,,claude-blind
+8c39c2a658ee33f5,2026-12-17,CHN,Beijing,city,40.0,116.33,30,,,,,claude-blind
+8e3b0a3aab6a036d,2026-12-17,TWN,none,none,,,,,,,,claude-blind
+911fd8bd036d0e21,2026-12-17,USA,none,none,,,,,,,,claude-blind
+916990350278580a,2026-12-17,IND|CAN,none,none,,,,,,,,claude-blind
+9171d81bb95af179,2026-12-17,CAN,"French Creek, British Columbia",city,49.35,-124.36,30,,,,,claude-blind
+91c816b96318252f,2026-12-17,GBR,London,city,51.5074,-0.1278,40,,,,,claude-blind
+933ca497995598e2,2026-12-17,SAU,none,none,,,,,,,,claude-blind
+9342344696c9b116,2026-12-17,KEN,none,none,,,,,,,,claude-blind
+93b853935c436733,2026-12-17,GBR,Lancashire,region,53.85,-2.6,60,,,,,claude-blind
+93e1368fd9467b2a,2026-12-17,USA,none,none,,,,,,,,claude-blind
+96401e84eaa00f96,2026-12-17,ISR,none,none,,,,,,,,claude-blind
+969d9f18b3302426,2026-12-17,IND,Kolkata,city,22.65,88.36,30,,,,,claude-blind
+975d4e20d157c7db,2026-12-17,GBR,Norwich,city,52.6309,1.2974,30,,,,,claude-blind
+9771a36fe449b4fd,2026-12-17,AUS,none,none,,,,,,,,claude-blind
+98f004f8a21828d4,2026-12-17,none,none,none,,,,,,,,claude-blind
+99097dfdec0a7320,2026-12-17,NZL,Kaikoura,city,-42.4,173.68,30,,,,,claude-blind
+99d7538586859e20,2026-12-17,CAN,none,none,,,,,,,,claude-blind
+9a1f3e3de5a7d78c,2026-12-17,USA,"East Lyme, Connecticut",city,41.36,-72.23,30,,,,,claude-blind
+9a7766853b96a9fa,2026-12-17,USA,"Broadview, Illinois",city,41.86,-87.85,30,,,,,claude-blind
+9ad6592744530bb1,2026-12-17,USA,New York City,city,40.7128,-74.006,30,,,,,claude-blind
+9bdfebf730e2b032,2026-12-17,ESP,Malaga,city,36.72,-4.42,30,Madrid,40.42,-3.7,30,claude-blind
+9c833d86f6650d37,2026-12-17,ISL,none,none,,,,,,,,claude-blind
+9e09ab3cb684476f,2026-12-17,GBR,Bristol,city,51.4545,-2.5879,30,,,,,claude-blind
+9ea29f7d1f0bd35f,2026-12-17,IND,Palakkad,city,10.7867,76.6548,30,,,,,claude-blind
+a057e1992401bbe7,2026-12-17,ETH,Tigray,region,14.0,38.5,250,,,,,claude-blind
+a0ae3ba76047bba5,2026-12-17,USA,"Portage, Indiana",city,41.5759,-87.1761,30,,,,,claude-blind
+a154c541b5b8a590,2026-12-17,EGY|PSE,none,none,,,,,,,,claude-blind
+a255f1bfe1be253d,2026-12-17,SDN,none,none,,,,,,,,claude-blind
+a56d997645ef3095,2026-12-17,USA,none,none,,,,,,,,claude-blind
+a720d3e2b6844635,2026-12-17,USA,"Kanawha County, West Virginia",region,38.35,-81.63,40,,,,,claude-blind
+a87ff7cf5515a9e5,2026-12-17,GBR,none,none,,,,,,,,claude-blind
+a8bb1f5f83e2fbfd,2026-12-17,TKM,none,none,,,,,,,,claude-blind
+aa582f76af55e060,2026-12-17,USA,North Carolina,region,35.5,-79.4,300,,,,,claude-blind
+aa64993ab6ef959f,2026-12-17,SAU,none,none,,,,,,,,claude-blind
+b032a5248afcbcb5,2026-12-17,IND,Delhi,city,28.6139,77.209,40,,,,,claude-blind
+b2eaaaef45b7e55b,2026-12-17,USA,Florida,region,28.0,-81.7,450,,,,,claude-blind
+b48e3183ed315237,2026-12-17,VNM,none,none,,,,,,,,claude-blind
+b63754ea5d696029,2026-12-17,CRI,San Jose (University of Costa Rica),city,9.9281,-84.0907,30,,,,,claude-blind
+b73fd10487825fa7,2026-12-17,GHA,Nerebehi,city,6.2,-0.65,80,,,,,claude-blind
+b7f3ed1f42cea0a8,2026-12-17,AUS,none,none,,,,,,,,claude-blind
+b813b741cf4e7fb4,2026-12-17,JPN,Osaka (Universal Studios Japan),city,34.6654,135.4323,30,,,,,claude-blind
+b8a46bd8823323d1,2026-12-17,KEN,none,none,,,,,,,,claude-blind
+b91e985a0be99a83,2026-12-17,USA,Ohio,region,40.4,-82.8,250,Cincinnati,39.1,-84.51,30,claude-blind
+b94f2dc5442332ce,2026-12-17,NGA,Ogun State,region,7.0,3.35,100,,,,,claude-blind
+b95b8e695b88078a,2026-12-17,USA,Texas,region,31.0,-99.0,700,,,,,claude-blind
+bb3d4b9ca1918903,2026-12-17,USA,Oklahoma,region,35.5,-97.5,350,,,,,claude-blind
+bda674a2f289501d,2026-12-17,GBR|USA,none,none,,,,,,,,claude-blind
+be2dfe212bda2de9,2026-12-17,none,none,none,,,,,,,,claude-blind
+bf9b6c81ceedcea5,2026-12-17,IND,Mumbai (Ghatkopar),city,19.08,72.91,30,,,,,claude-blind
+bfc52b7e00e63fd1,2026-12-17,none,none,none,,,,,,,,claude-blind
+c219a54c63202e12,2026-12-17,USA,Louisiana,region,31.0,-92.0,300,,,,,claude-blind
+c2e460a221d3f150,2026-12-17,COD,Kinshasa,city,-4.3217,15.3125,30,,,,,claude-blind
+c3a6f72c50280032,2026-12-17,NGA,none,none,,,,,,,,claude-blind
+c4593b223cf83309,2026-12-17,GBR,none,none,,,,,,,,claude-blind
+c53911f76d8155a1,2026-12-17,NGA,none,none,,,,,,,,claude-blind
+c6a924e4b3b8ef6b,2026-12-17,none,none,none,,,,,,,,claude-blind
+c6dd634836383a3b,2026-12-17,USA,none,none,,,,,,,,claude-blind
+c6f008c4cedffba9,2026-12-17,ZAF,none,none,,,,,,,,claude-blind
+c86b2d713312458e,2026-12-17,USA,Philadelphia (Germantown),city,40.04,-75.17,30,,,,,claude-blind
+ccd1ce8e6a61eafa,2026-12-17,NGA,Jigawa State,region,12.2,9.5,150,,,,,claude-blind
+cd2749b7a33ce134,2026-12-17,NGA,none,none,,,,,,,,claude-blind
+ce62def62e0811ec,2026-12-17,COL,none,none,,,,,,,,claude-blind
+ce8879bb0abc9d28,2026-12-17,USA,"Washington, D.C.",city,38.9072,-77.0369,30,,,,,claude-blind
+d0225bf3bd3036fd,2026-12-17,UKR,Zaporizhzhia region,region,47.5,35.5,150,,,,,claude-blind
+d02c653b660098ae,2026-12-17,BEL,none,none,,,,,,,,claude-blind
+d044391c8ea23801,2026-12-17,AUS,Perth,city,-31.9505,115.8605,40,,,,,claude-blind
+d0ea98c95c1649a8,2026-12-17,TWN,none,none,,,,,,,,claude-blind
+d17d289fc0b255ac,2026-12-17,none,none,none,,,,,,,,claude-blind
+d18d9a3cac545a01,2026-12-17,global,none,none,,,,,,,,claude-blind
+d37f7aefe600c445,2026-12-17,none,none,none,,,,,,,,claude-blind
+d53402f9eb8811f2,2026-12-17,none,none,none,,,,,,,,claude-blind
+d59f449434b6a770,2026-12-17,USA,none,none,,,,,,,,claude-blind
+d67452a1a2c815d4,2026-12-17,USA,none,none,,,,,,,,claude-blind
+d6ef9e748f92b1c3,2026-12-17,global,none,none,,,,,,,,claude-blind
+d7ee548675cfdf9b,2026-12-17,PSE,Jenin,city,32.46,35.3,30,,,,,claude-blind
+d9883035b15befc5,2026-12-17,USA,Pittsburgh (UPMC Montefiore),city,40.4406,-79.9959,30,,,,,claude-blind
+ddb534533f80e596,2026-12-17,IND,none,none,,,,,,,,claude-blind
+de18c59d4213a9a7,2026-12-17,PSE|ISR,West Bank,region,31.9,35.2,80,,,,,claude-blind
+def8fc7f5eaa651b,2026-12-17,USA,"Lewiston, Maine",city,44.1004,-70.2148,30,,,,,claude-blind
+df9999a9b02dc242,2026-12-17,JPN,none,none,,,,,,,,claude-blind
+e1ef29f2ecd76e95,2026-12-17,AUS,none,none,,,,,,,,claude-blind
+e2fd9bf2253415d3,2026-12-17,USA,none,none,,,,,,,,claude-blind
+e3374e783cc81f44,2026-12-17,IND,none,none,,,,,,,,claude-blind
+e3bc5e59e6a3a927,2026-12-17,USA,"Zanesville, Ohio",city,39.9403,-82.0132,30,,,,,claude-blind
+e51c2279fbe3b267,2026-12-17,RUS|LTU,Kaliningrad,city,54.71,20.51,60,,,,,claude-blind
+e5774a56b600d033,2026-12-17,IRN,Minab,city,27.1467,57.0801,40,,,,,claude-blind
+e7f7661dca5580d6,2026-12-17,GBR,none,none,,,,,,,,claude-blind
+e8c56c21b6a45bab,2026-12-17,RUS|UKR,none,none,,,,,,,,claude-blind
+e920907399e34471,2026-12-17,PRT,none,none,,,,,,,,claude-blind
+e9a139ac1318a056,2026-12-17,LSO,none,none,,,,,,,,claude-blind
+e9b1d6450a20214d,2026-12-17,GBR,none,none,,,,,,,,claude-blind
+e9d4abfbe803e691,2026-12-17,AGO,none,none,,,,,,,,claude-blind
+eb893f26f654b257,2026-12-17,CHE,none,none,,,,,,,,claude-blind
+ec569797523573f7,2026-12-17,PSE,Gaza Strip,region,31.4,34.4,30,,,,,claude-blind
+ed6faae31a2ecb1d,2026-12-17,USA,none,none,,,,,,,,claude-blind
+eddb9e27b7109910,2026-12-17,COL,none,none,,,,,,,,claude-blind
+eeb0d5de7ee36e57,2026-12-17,CHN,none,none,,,,,,,,claude-blind
+ef3aa2dc257a6bc9,2026-12-17,USA,none,none,,,,,,,,claude-blind
+ef8c4c96d6f8e4a2,2026-12-17,USA,"Hampton, Virginia",city,37.0299,-76.3452,30,,,,,claude-blind
+ef9b341769df6f31,2026-12-17,BGD,none,none,,,,,,,,claude-blind
+f076b4bb3016258e,2026-12-17,USA,"Imperial County, California",region,33.0,-115.5,70,,,,,claude-blind
+f0a2e6aff5ccf3b0,2026-12-17,VAT|USA,none,none,,,,,,,,claude-blind
+f2409913dab851df,2026-12-17,KOR,none,none,,,,,,,,claude-blind
+f2a2d326c305322d,2026-12-17,MOZ,none,none,,,,,,,,claude-blind
+f2c8f168898bdd7f,2026-12-17,none,none,none,,,,,,,,claude-blind
+f320b4f9079bf088,2026-12-17,IDN,none,none,,,,,,,,claude-blind
+f4105fb710901a8a,2026-12-17,PHL,none,none,,,,,,,,claude-blind
+f438f2eddaf13c01,2026-12-17,GBR,Nottinghamshire,region,53.1,-1.0,50,,,,,claude-blind
+f49fa7d1adc2f375,2026-12-17,SWE,none,none,,,,,,,,claude-blind
+f713c4927a008773,2026-12-17,USA,none,none,,,,,,,,claude-blind
+f7a9b10888e66862,2026-12-17,USA,New Orleans (Tulane),city,29.95,-90.07,30,,,,,claude-blind
+f95bae91d4011a65,2026-12-17,USA,"Bedford Springs, Pennsylvania",city,40.0187,-78.5039,40,,,,,claude-blind
+fa6ad60b0318bee6,2026-12-17,USA,none,none,,,,,,,,claude-blind
+fb968af48d2e6310,2026-12-17,PAK,none,none,,,,,,,,claude-blind
+fd35bdbb5223ee53,2026-12-17,IND,Mumbai,city,19.076,72.8777,30,,,,,claude-blind
+feef66b210ac8e9a,2026-12-17,USA,none,none,,,,,,,,claude-blind
