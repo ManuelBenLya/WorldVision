@@ -1,6 +1,15 @@
 # WorldVision 🌍
 
-> An observatory of world events (protests, conflicts, agreements, crises) built on open data. An end-to-end **Data Engineering** project: ingestion, lake, dbt modelling, orchestration, data quality and a serverless cloud deployment on AWS; AI comes next.
+> An observatory of world events built on open data: GDELT's news every 15 minutes, UCDP
+> and the World Bank. An end-to-end **Data Engineering** project: ingestion, a Parquet
+> lake, one dbt project on two engines (DuckDB locally, Athena in AWS), orchestration, data
+> quality, a serverless deployment on AWS, and an LLM layer on Amazon Bedrock that reads
+> every headline.
+
+**Live demo:** <https://d32z3g75q7i860.cloudfront.net>, updated every hour. It runs on
+AWS's free plan, which ends in April 2027; the screenshots below show it after that.
+
+![The news map's globe turning, with ripples where the pointer meets a story](docs/images/globe.gif)
 
 **Business question:** *which countries are destabilizing this week, and why?*
 
@@ -8,39 +17,102 @@
 compared with its own normal, and why*. Backtested against UCDP, it is **not** a reliable
 detector of rising violence ([results](#instability-index-experimental)).
 
-**Live demo:** <https://d32z3g75q7i860.cloudfront.net>, updated every hour from AWS.
-
 ---
 
-## Architecture (local batch)
+## What you can see
 
-**What you can see:** a **world news map**, near real time (≤ 15-30 min delay), drawn on
-a dark globe that turns slowly while idle. Each point is a story (syndicated articles are
-grouped). An LLM (gpt-oss-120b on Amazon Bedrock) reads every headline for its news type
-(conflict, protest, cooperation, politics, economy, sport…) and the country where it
-happens. The story sits on an event of the article in that country: on a fresh labelled
-day the point was in the headline's country for 92% of the stories, against 82% for
-GDELT's own geolocation. Conflict, protest and cooperation are coloured only when the
-actors of the story's events confirm them; the other types are grey and named
-([ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md),
-[ADR-0009](docs/adr/0009-map-story-classifier-comparison.md),
-[ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)). Hovering a point
-sends ripples across the surface, and clicking it shows its image, headline, actors,
-place and the extracted CAMEO events. Filters by time window, news type, country,
-importance and text; a top ten under the map follows them. A story's importance is how
-many different headlines tell it, with a bonus for countries with less news, so the
-country with the most English-language coverage does not fill the map
-([ADR-0004](docs/adr/0004-serving-layer-and-news-map.md), amendment). The **dashboard** counts
-those stories by news type and country, kept day by day: stories per type, a choropleth and
-a ranking of countries (by count, or by a type's share of each country's news) and daily
-trends per type. The **instability index** page ranks countries by how unusual
-their week is, with the pillars, trend and stories behind each score, and its history since
-February 2026: lines for the top countries of a continent or any continents and countries side
-by side, or a heatmap of every scored country by day. **Ask the news** opens a chat beside
-the map: a question in any language gets an answer from the week's headlines, written by
-an LLM (Kimi K3.1 on Bedrock) that cites one story per point, and a citation flies the
-globe to that story. Five example questions are answered every Monday; a visitor can ask 3
-questions a day ([ADR-0014](docs/adr/0014-news-chat.md)).
+- **A world news map**, near real time (15-30 minutes behind), on a dark globe that turns
+  slowly while idle. Each point is a story: the headlines about one event, grouped by
+  their embeddings ([ADR-0012](docs/adr/0012-group-same-event-stories.md)). An LLM
+  (gpt-oss-120b on Bedrock) reads every headline for its news type and where it happens,
+  down to the city it names ([ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)).
+  Conflict, protest and cooperation are coloured only when the actors of the story's
+  events confirm them ([ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md)).
+  Clicking a point shows its image, headlines, actors, place and the extracted CAMEO
+  events; filters, and a top ten under the map, follow the time window, news type,
+  country and text. A story's importance is how many different headlines tell it, with a
+  bonus for countries with less news, so the country with the most English-language
+  coverage does not fill the map ([ADR-0004](docs/adr/0004-serving-layer-and-news-map.md)).
+- **Ask the news**, a chat beside the map: a question in any language gets an answer from
+  the week's headlines, written by Kimi K3.1 on Bedrock, citing one story per point; a
+  citation flies the globe to its story. Five example questions are answered every Monday;
+  a visitor can ask 3 questions a day ([ADR-0014](docs/adr/0014-news-chat.md)).
+- **The dashboard** counts the stories by news type and country, kept day by day.
+- **The instability index** ranks countries by how unusual their week is, with the pillars
+  and stories behind each score, and its history since February 2026 as lines or as a
+  heatmap of every scored country by day.
+
+![Live news map: a story placed at the city its headline names, with its detail panel (outlet images blurred here)](docs/images/live-map.png)
+
+![Ask the news: an answer whose numbered citations are marked on the globe](docs/images/ask.png)
+
+![Dashboard: stories by news type and the top countries](docs/images/dashboard.png)
+
+![Instability index: the week's escalation ranking and world map](docs/images/instability.png)
+
+![Instability index history: a heatmap of every scored country by day](docs/images/instability-history.png)
+
+## What was measured
+
+Each step that changes what a visitor sees was measured before it shipped, against a
+criterion fixed before measuring, on headlines labelled blind. The labeller was Claude, a
+single annotator: the ADRs say where that falls short.
+
+| Question | Result | |
+|---|---|---|
+| Is a story's point in the country its headline names? | 92% with the LLM's reading, against 82% for GDELT's own geolocation (202 stories of a fresh day) | [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) |
+| ... and at the city it names? | 77% within the place, against 60% (103 headlines that name one) | [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) |
+| Is a coloured dot (conflict, protest, cooperation) right? | 59% with the LLM and the actor test, against 50% for a word list (fresh day) | [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) |
+| Are the headlines grouped into one point about the same event? | 87% of grouped pairs are, 3% are different events (blind pairs) | [ADR-0012](docs/adr/0012-group-same-event-stories.md) |
+| Does the chat say only what its cited headlines say? | 100% of 258 sentences with Kimi K3.1; the other 4 models failed | [ADR-0014](docs/adr/0014-news-chat.md) |
+| Can an LLM summarize a country's week faithfully? | No: 81% of sentences fully supported, against 95% required, so it was not shipped | [ADR-0013](docs/adr/0013-no-llm-country-summaries.md) |
+| Does the instability index track violence? | No: Spearman 0.08 against UCDP deaths, so it is presented as unusual news, not violence | [ADR-0005](docs/adr/0005-instability-index.md) |
+| Is streaming worth it? | No: more than ten times the running cost for a map at most an hour fresher, so it was dropped | [ADR-0010](docs/adr/0010-no-streaming-phase.md) |
+
+Data problems found along the way, and how they were solved, are logged in
+[docs/data-quality.md](docs/data-quality.md).
+
+## Architecture
+
+### In AWS (live)
+
+The same code runs serverless ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)), and
+the web app is a static site on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md)):
+no server and no credentials sit between a visitor and the data. The one exception is the
+news chat, a Lambda function behind CloudFront's `/api/*` with its limits in DynamoDB
+([ADR-0014](docs/adr/0014-news-chat.md)).
+
+```mermaid
+flowchart LR
+    EB{{EventBridge Scheduler}} --> LI[Lambda ingest<br/>every 15 min]
+    EB --> LT[Lambda transform<br/>hourly · daily build]
+    LI --> BR[(S3 lake<br/>bronze)]
+    BR --> AT[Athena + Glue<br/>dbt · Iceberg]
+    LT -.runs.-> AT
+    LT -.headline labels · groups.-> BD[Amazon Bedrock<br/>gpt-oss-120b · Titan · Kimi K3.1]
+    AT -->|UNLOAD| SR[(S3 lake<br/>serving runs + manifest)]
+    WB[(S3<br/>web build)] --> CF[CloudFront<br/>origin access control]
+    SR --> CF --> BW[Browser<br/>React · MapLibre · Plot]
+    SR -.ask/ stories.-> LA[Lambda ask<br/>news chat]
+    LA -.answers.-> BD
+    LA <--> DB[(DynamoDB<br/>limits)]
+    LA <-->|/api/*| CF
+```
+
+**Running cost**, paid from the free plan's credits:
+
+| | Cost |
+|---|---|
+| Measured, 1 to 17 December, experiments included | $15.90 of usage ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)) |
+| A day of the running system | about $0.80: S3 requests, Athena scans and Bedrock reading about 19,000 headlines; Lambda, CloudFront and the Glue catalog stay within the Always Free quotas |
+| The news chat | at most $5 a month of visitors' questions (and $1 a day), and about $1.40 a month of weekly examples ([ADR-0014](docs/adr/0014-news-chat.md)) |
+
+### Locally (DuckDB and Airflow)
+
+The same dbt project builds on DuckDB, with Airflow every 15 minutes
+([ADR-0001](docs/adr/0001-local-first-duckdb-dbt.md),
+[ADR-0003](docs/adr/0003-airflow-as-orchestrator.md)). The LLM steps call Bedrock from the
+laptop (`worldvision headlines classify`, `worldvision stories group`).
 
 ```mermaid
 flowchart LR
@@ -84,43 +156,6 @@ flowchart LR
 | Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events`; dashboard: `agg_country_daily_news`; index: `mart_country_instability` |
 | Serving | — | `data/serving/runs/<run>/` | Parquet runs behind a manifest that lists their files, read by the web app in the browser (DuckDB allows a single writer) |
 
-### In AWS (Phase 3)
-
-The same code runs serverless ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)), and
-the web app is a static site on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md)):
-no server and no credentials sit between a visitor and the data. The one exception is the
-news chat, a Lambda function behind CloudFront's `/api/*` with its limits in DynamoDB
-([ADR-0014](docs/adr/0014-news-chat.md)).
-
-```mermaid
-flowchart LR
-    EB{{EventBridge Scheduler}} --> LI[Lambda ingest<br/>every 15 min]
-    EB --> LT[Lambda transform<br/>hourly · daily build]
-    LI --> BR[(S3 lake<br/>bronze)]
-    BR --> AT[Athena + Glue<br/>dbt · Iceberg]
-    LT -.runs.-> AT
-    AT -->|UNLOAD| SR[(S3 lake<br/>serving runs + manifest)]
-    WB[(S3<br/>web build)] --> CF[CloudFront<br/>origin access control]
-    SR --> CF --> BW[Browser<br/>React · MapLibre · Plot]
-    SR -.ask/ stories.-> LA[Lambda ask<br/>news chat]
-    LA <--> DB[(DynamoDB<br/>limits)]
-    LA <-->|/api/*| CF
-```
-
-**Running cost:** about $15 a month, paid from the free plan's credits. It is mostly S3
-requests and Athena scans; Lambda, CloudFront and the Glue catalog stay within the Always Free
-quotas. Reading the map's headlines adds about $9 a month of Bedrock. Measured in Cost Explorer ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)).
-The news chat adds at most $5 a month of visitors' questions (and $1 a day), hard caps,
-and about $1.40 a month of weekly examples ([ADR-0014](docs/adr/0014-news-chat.md)).
-
-## Screenshots
-
-![Live news map on a dark globe, with the detail panel of a story](docs/images/live-map.png)
-
-![Dashboard: stories by news type, top countries, a choropleth and daily trends per type](docs/images/dashboard.png)
-
-![Instability index: escalation ranking, world map and the detail of one country](docs/images/instability.png)
-
 ## Instability index (experimental)
 
 Each country gets, every day, over the previous 7 days:
@@ -154,7 +189,7 @@ Requirements: Python ≥ 3.12, Node 26 (web app), Docker (Airflow only), `make`.
 cp .env.example .env
 make setup                 # venv + dependencies + dbt deps
 make backfill DAYS=90      # 90 days of GDELT events (≈ 800 MB, a few minutes)
-make sources               # World Bank and UCDP (required by dbt-build)
+make sources               # World Bank, UCDP (required by dbt-build) and GeoNames cities
 make backfill-gkg          # 7 days of GKG: headlines and images (≈ 4.7 GB download → 300 MB)
 make dbt-build             # seeds + models + tests in DuckDB + export to data/serving
 make web-setup             # web app dependencies (npm ci)
@@ -183,7 +218,7 @@ make down
 ## Layout
 
 ```
-ingestion/          Python connectors (GDELT, World Bank, UCDP, reference) + `worldvision` CLI
+ingestion/          Python connectors (GDELT, World Bank, UCDP, GeoNames, reference) + `worldvision` CLI
 enrichment/         LLM labels and story groups on Bedrock, between the two dbt passes
 ask/                the news chat: router, search, answer and its HTTP API (Lambda)
 serving/            exports the serving tables as runs behind a manifest (serving/contract.py)
@@ -226,10 +261,11 @@ tests/              pytest + fixtures
 - [x] **Phase 5** · NLP/AI on Bedrock, in batch inside the hourly pipeline: an LLM reads the map's headlines, embeddings group them, and a chat answers from them, each step measured on blind-labelled data before it shipped ([ADR-0009](docs/adr/0009-map-story-classifier-comparison.md))
   - each headline's news type and place, read by an LLM, down to the city it names, looked up in GeoNames and Natural Earth ([ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)); stories about the same event grouped by headline embeddings ([ADR-0012](docs/adr/0012-group-same-event-stories.md))
   - ~~LLM summaries of each top country's week~~ · rejected: 81% of their sentences were fully supported by the headlines they cite, against the 95% set before measuring ([ADR-0013](docs/adr/0013-no-llm-country-summaries.md))
-  - a public chat over the week's news: of 5 models, only Kimi K3.1 passed the test set before measuring (100% of 258 sentences supported by the headlines they cite), at $0.066 an answer, so it is bounded to 3 questions per visitor and $1 a day ([ADR-0014](docs/adr/0014-news-chat.md))
+  - a public chat over the week's news: of 5 models, only Kimi K3.1 passed the test set before measuring (100% of 258 sentences supported by the headlines they cite), at $0.066 an answer, so it is bounded to 3 questions per visitor, $1 a day and $5 a month ([ADR-0014](docs/adr/0014-news-chat.md))
   - ~~own NER, pgvector~~ · dropped: GDELT's GKG already names each article's people and organizations, and the vectors stay in the lake instead of a database (at least $13 a month in AWS)
   - measured cost: $15.90 of AWS usage from 1 to 17 December, experiments included, all within the free plan's credits; about $0.7 a day before the chat, which adds at most $5 a month of visitors' questions and about $1.40 a month of weekly examples
-- [ ] **Phase 6** · Polish and publication
+- [x] **Phase 6** · Polish and publication: this README with fresh screenshots, an [MIT licence](LICENSE), and the running cost held within the free plan's credits until the plan ends in April 2027 ([ADR-0014](docs/adr/0014-news-chat.md), amendment)
+  - ~~a custom domain~~ · dropped: the demo stays on its CloudFront address
 
 ## Sources and licences
 
