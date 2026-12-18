@@ -223,10 +223,12 @@ tests/              pytest + fixtures
   - v1.1: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
 - [x] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
 - ~~**Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map~~ · dropped: it would multiply the running cost by more than ten for a map at most an hour fresher ([ADR-0010](docs/adr/0010-no-streaming-phase.md))
-- [ ] **Phase 5** · NLP/AI (NER, embeddings, pgvector, RAG), starting with an LLM that reads map headlines ([ADR-0009](docs/adr/0009-map-story-classifier-comparison.md))
-  - each headline's news type and place, read by an LLM ([ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)); stories about the same event grouped by headline embeddings ([ADR-0012](docs/adr/0012-group-same-event-stories.md))
+- [x] **Phase 5** · NLP/AI on Bedrock, in batch inside the hourly pipeline: an LLM reads the map's headlines, embeddings group them, and a chat answers from them, each step measured on blind-labelled data before it shipped ([ADR-0009](docs/adr/0009-map-story-classifier-comparison.md))
+  - each headline's news type and place, read by an LLM, down to the city it names, looked up in GeoNames and Natural Earth ([ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)); stories about the same event grouped by headline embeddings ([ADR-0012](docs/adr/0012-group-same-event-stories.md))
   - ~~LLM summaries of each top country's week~~ · rejected: 81% of their sentences were fully supported by the headlines they cite, against the 95% set before measuring ([ADR-0013](docs/adr/0013-no-llm-country-summaries.md))
   - a public chat over the week's news: of 5 models, only Kimi K3.1 passed the test set before measuring (100% of 258 sentences supported by the headlines they cite), at $0.066 an answer, so it is bounded to 3 questions per visitor and $1 a day ([ADR-0014](docs/adr/0014-news-chat.md))
+  - ~~own NER, pgvector~~ · dropped: GDELT's GKG already names each article's people and organizations, and the vectors stay in the lake instead of a database (at least $13 a month in AWS)
+  - measured cost: $15.90 of AWS usage from 1 to 17 December, experiments included, all within the free plan's credits; about $0.7 a day before the chat, which adds at most $1 a day of visitors' questions and $0.33 of daily examples
 - [ ] **Phase 6** · Polish and publication
 
 ## Sources and licences
