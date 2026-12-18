@@ -1,4 +1,4 @@
-"""The chat's example questions, answered once a day (ADR-0014).
+"""The chat's example questions, answered once a week, on Mondays (ADR-0014 amendment).
 
 A visitor opens them without spending a question: the function answers them after the
 daily build and writes ``serving/ask/examples.json``, which CloudFront serves next to the

@@ -26,15 +26,15 @@ variable "alert_email" {
 }
 
 variable "bedrock_budget_usd" {
-  description = "Monthly Bedrock spend (before credits) that triggers its own budget alerts. The news chat may spend up to $1.33 a day of it (ADR-0014)."
+  description = "Monthly Bedrock spend (before credits) that triggers its own budget alerts. The news chat may spend up to $5 a month of questions and about $1.40 of examples (ADR-0014)."
   type        = number
-  default     = 50
+  default     = 20
 }
 
 variable "monthly_budget_usd" {
-  description = "Monthly spend (before credits) that triggers the budget alerts."
+  description = "Monthly spend (before credits) that triggers the budget alerts. A month costs about $31 at most (ADR-0014 amendment), and the free plan's credits must last until April 2027."
   type        = number
-  default     = 65
+  default     = 35
 }
 
 variable "athena_bytes_scanned_cutoff_gb" {

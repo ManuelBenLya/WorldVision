@@ -6,15 +6,16 @@ table keyed by ``pk``, whose items expire through the ``expires`` attribute (TTL
   the id itself is never stored, and a visitor's days cannot be linked. Not the IP
   address: behind carrier-grade NAT one visitor changes address from one connection to
   the next, and strangers share one;
-- ``budget#<day>``: the dollars the day's answers spent. Each question reserves a fixed
-  amount before it is answered and settles the actual cost after;
+- ``budget#<day>`` and ``budget#<month>``: the dollars the day's and the month's
+  answers spent. Each question reserves a fixed amount on both before it is answered (one
+  transaction: both caps pass, or neither is touched) and settles the actual cost after;
 - ``slot#<n>``: the answers in progress. A question takes a free slot or waits for none:
   the account's Lambda concurrency is shared with the pipeline;
 - ``conversation#<id>``: the turns of a conversation, so a follow-up is answered with
   what the visitor was told, not with what a browser claims.
 
-Every change is one conditional write, so concurrent requests cannot pass a limit
-together.
+Every change is one conditional write (or one transaction), so concurrent requests
+cannot pass a limit together.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from typing import Any
 DAY_SECONDS = 86_400
 VISITOR_KEEP_SECONDS = 2 * DAY_SECONDS
 BUDGET_KEEP_SECONDS = 8 * DAY_SECONDS
+MONTH_BUDGET_KEEP_SECONDS = 40 * DAY_SECONDS
 CONVERSATION_KEEP_SECONDS = DAY_SECONDS
 # A slot older than this was left by an answer that never finished (the function stops
 # after 90 seconds).
@@ -39,11 +41,17 @@ SLOT_SECONDS = 120
 
 
 class LimitReached(Exception):
-    """``reason`` is what the visitor is told: ``visitor``, ``budget`` or ``busy``."""
+    """``reason`` is what the visitor is told: ``visitor``, ``budget`` (the day's),
+    ``month`` (the month's budget) or ``busy``."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
+
+
+def _month(day: date) -> str:
+    """The month's budget key: "2026-12"."""
+    return day.strftime("%Y-%m")
 
 
 def visitor_hash(salt: str, visitor_id: str) -> str:
@@ -61,6 +69,7 @@ class Limits:
         *,
         questions_per_visitor: int,
         usd_per_day: float,
+        usd_per_month: float,
         slots: int,
         client: Any = None,
         clock: Any = time.time,
@@ -72,6 +81,7 @@ class Limits:
         self.table, self.client, self.clock = table, client, clock
         self.questions_per_visitor = questions_per_visitor
         self.usd_per_day = usd_per_day
+        self.usd_per_month = usd_per_month
         self.slots = slots
         self._salts: dict[date, str] = {}
 
@@ -145,43 +155,81 @@ class Limits:
             ExpressionAttributeValues={":minus_one": _n(-1), ":zero": _n(0)},
         )
 
-    # The day's budget.
+    # The day's and the month's budgets.
 
-    def spent_today(self) -> float:
+    def _spent(self, period: str) -> float:
         item = self.client.get_item(
             TableName=self.table,
-            Key={"pk": {"S": f"budget#{self.today()}"}},
+            Key={"pk": {"S": f"budget#{period}"}},
             ConsistentRead=True,
         ).get("Item")
         return float(item["usd"]["N"]) if item else 0.0
 
+    def spent_today(self) -> float:
+        return self._spent(str(self.today()))
+
+    def spent_this_month(self) -> float:
+        return self._spent(_month(self.today()))
+
+    def budget_spent(self, usd: float) -> str | None:
+        """Which budget has no room for ``usd`` more: ``budget`` (the day's), ``month``,
+        or None."""
+        if self.spent_this_month() + usd > self.usd_per_month:
+            return "month"
+        if self.spent_today() + usd > self.usd_per_day:
+            return "budget"
+        return None
+
+    def _reservation(self, period: str, usd: float, cap: float, keep: int) -> dict[str, Any]:
+        # The condition lets a period's first reservation through whatever its size.
+        return {
+            "Update": {
+                "TableName": self.table,
+                "Key": {"pk": {"S": f"budget#{period}"}},
+                "UpdateExpression": "ADD usd :usd SET expires = :expires",
+                "ConditionExpression": "attribute_not_exists(usd) OR usd <= :room",
+                "ExpressionAttributeValues": {
+                    ":usd": _n(usd),
+                    ":room": _n(cap - usd),
+                    ":expires": _n(int(self.clock()) + keep),
+                },
+            }
+        }
+
     def reserve(self, usd: float, day: date | None = None) -> date:
-        """Reserve ``usd`` of the day's budget; LimitReached("budget") when it would pass
-        the cap. Returns the day reserved on, which ``settle`` needs past midnight."""
+        """Reserve ``usd`` of the day's and the month's budgets; LimitReached("month") or
+        LimitReached("budget") when it would pass a cap. Returns the day reserved on,
+        which ``settle`` needs past midnight."""
         day = day or self.today()
-        # The condition below lets the day's first reservation through whatever its size.
-        if usd > self.usd_per_day or not self._conditional(
-            Key={"pk": {"S": f"budget#{day}"}},
-            UpdateExpression="ADD usd :usd SET expires = :expires",
-            ConditionExpression="attribute_not_exists(usd) OR usd <= :room",
-            ExpressionAttributeValues={
-                ":usd": _n(usd),
-                ":room": _n(self.usd_per_day - usd),
-                ":expires": _n(int(self.clock()) + BUDGET_KEEP_SECONDS),
-            },
-        ):
+        if usd > self.usd_per_month:
+            raise LimitReached("month")
+        if usd > self.usd_per_day:
             raise LimitReached("budget")
+        try:
+            self.client.transact_write_items(
+                TransactItems=[
+                    self._reservation(
+                        _month(day), usd, self.usd_per_month, MONTH_BUDGET_KEEP_SECONDS
+                    ),
+                    self._reservation(str(day), usd, self.usd_per_day, BUDGET_KEEP_SECONDS),
+                ]
+            )
+        except self.client.exceptions.TransactionCanceledException as exc:
+            reasons = exc.response.get("CancellationReasons") or []
+            month_failed = bool(reasons) and reasons[0].get("Code") == "ConditionalCheckFailed"
+            raise LimitReached("month" if month_failed else "budget") from None
         return day
 
     def settle(self, day: date, reserved: float, spent: float) -> None:
-        """Replace a reservation by what the answer cost."""
+        """Replace a reservation by what the answer cost, on both budgets."""
         if spent != reserved:
-            self.client.update_item(
-                TableName=self.table,
-                Key={"pk": {"S": f"budget#{day}"}},
-                UpdateExpression="ADD usd :delta",
-                ExpressionAttributeValues={":delta": _n(spent - reserved)},
-            )
+            for period in (str(day), _month(day)):
+                self.client.update_item(
+                    TableName=self.table,
+                    Key={"pk": {"S": f"budget#{period}"}},
+                    UpdateExpression="ADD usd :delta",
+                    ExpressionAttributeValues={":delta": _n(spent - reserved)},
+                )
 
     # Answers in progress.
 

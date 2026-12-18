@@ -170,8 +170,10 @@ It costs about 20 times the other candidates per answer, so the chat is bounded:
 
 - ✅ Answers cite what they say. In the test, every sentence of the chosen model was
   supported by the headlines it cited.
-- ✅ The cost has a ceiling: at most $1.33 a day, whatever the traffic.
-  - The Bedrock budget alerts at $50 a month and the account's budget at $65.
+- ✅ The cost has a ceiling: at most $1.33 a day, whatever the traffic (since 2026-12-18,
+  $5 a month of questions and about $1.40 of examples: amendment below).
+  - The Bedrock budget alerts at $50 a month and the account's budget at $65 (since
+    2026-12-18, $20 and $35: amendment below).
 - ✅ No IP address is used or stored, and the app reads the map's data as before: static
   files, no database behind the map.
 - ⚠️ **The 3 questions bind an honest visitor, not an abuser.** Clearing the browser's
@@ -180,12 +182,13 @@ It costs about 20 times the other candidates per answer, so the chat is bounded:
 - ⚠️ **The ceiling is more than the credits cover.** If every day reaches it, the chat
   costs about $40 a month, on top of about $20 for the rest. The free plan's credits do not
   cover that until the plan ends in April 2027. The examples alone cost about $10 a month.
+  **Resolved on 2026-12-18** by the amendment below.
 - ⚠️ **The function shared the account's Lambda concurrency (10) with the pipeline.**
   - The 2 answer slots bound Bedrock, not Lambda: a refused request still runs the
     function for a moment.
   - A burst of requests could throttle a pipeline run.
   - **Resolved on 2026-12-18:** the quota is now 1,000, and `ask` reserves 4 (the 2
-    answer slots, the daily examples, and one for the quota and refusals); beyond them
+    answer slots, the examples, and one for the quota and refusals); beyond them
     Lambda answers 429, which the panel shows as the chat being unavailable.
 - ⚠️ **15 seconds is a long wait for a chat.** The panel says so while it waits.
   - CloudFront gives up after 60 seconds. An answer that comes later is lost to the
@@ -200,3 +203,25 @@ It costs about 20 times the other candidates per answer, so the chat is bounded:
     `run --set test --models …`, then `label` and `score`. The prompts are pinned by a
     fingerprint test;
   - the cost or the abuse passes what the limits allow for.
+
+## Amendment (2026-12-18): a monthly cap and weekly examples, so the credits reach April
+
+The free plan closes the account when its credits run out, and the demo with it. On
+2026-12-18 about $120 of credits were left for the 110 days to 2027-04-07 (an estimate:
+the balance is shown only in the billing console). At the measured rates, the rest of the
+system costs about $0.80 a day (about $88) and the daily examples $0.33 a day (about $36):
+about $124 before any visitor asks anything.
+
+- **The examples are answered once a week,** on Mondays at 04:10 UTC: about $5 until
+  April. The panel says the day they were answered. Late in the week a cited story may
+  have left the 7-day map; its panel then says it is no longer on the map.
+- **Visitors' questions get a monthly cap of $5,** about 75 answers, besides $1 a day. A
+  question reserves its $0.15 on both budgets in one DynamoDB transaction, so neither cap
+  is passed and a refused question touches neither. `/api/quota` says which budget is
+  spent (`budget_spent`), and the panel says when questions open again.
+- **Worst case until April:** about $88 of the rest, $5 of examples and $25 of questions
+  (five calendar months, December's last two weeks to April's first): about $118, at the
+  edge of the estimated credits. It needs visitors to spend every month's cap.
+- **The budget alerts follow the new ceiling:** a month now costs about $31 at most, so
+  the account's budget alerts at $35 (was $65) and Bedrock's at $20 (was $50). Alerts at
+  $65 would never fire.

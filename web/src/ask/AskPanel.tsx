@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { decodeEntities } from '../format'
+import { decodeEntities, fmtDay } from '../format'
 import { MAX_QUESTION_CHARS } from './api'
 import type { AskStory, AskTurn } from './api'
 import type { Chat } from './useAsk'
@@ -29,6 +29,8 @@ export function AskPanel({
   const canAsk =
     chat.available === true && !budgetSpent && left !== 0 && !chat.full && chat.pending === null
   const examples = chat.examples?.examples ?? []
+  // Answered once a week (ADR-0014 amendment), from the stories of that day's export.
+  const answeredOn = chat.examples ? Date.parse(chat.examples.generated_at) : NaN
 
   return (
     <section className="story-panel ask-panel" aria-label="Ask the news">
@@ -40,7 +42,10 @@ export function AskPanel({
 
       {chat.turns.length === 0 && chat.pending === null && examples.length > 0 && (
         <div className="ask-examples">
-          <p className="caption">Answered today, free to open:</p>
+          <p className="caption">
+            {Number.isNaN(answeredOn) ? 'Answered' : `Answered on ${fmtDay(answeredOn)}`}, free to
+            open:
+          </p>
           <ul className="top-stories">
             {examples.map((example) => (
               <li key={example.id}>
@@ -88,8 +93,9 @@ export function AskPanel({
       )}
       {budgetSpent && (
         <p className="notice notice-warning">
-          The chat has spent today&apos;s budget. Questions open again at midnight UTC; the examples
-          stay open.
+          {chat.quota?.budget_spent === 'month'
+            ? 'The chat has spent this month’s budget. Questions open again on the 1st (UTC); the examples stay open.'
+            : 'The chat has spent today’s budget. Questions open again at midnight UTC; the examples stay open.'}
         </p>
       )}
 

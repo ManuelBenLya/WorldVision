@@ -21,9 +21,9 @@ locals {
   ]
 }
 
-# Bedrock on its own (ADR-0009): the headline classification costs about $8 a month and
-# the news chat at most $40 (ADR-0014: $1 a day of questions and $0.33 of examples), so
-# this fires if a bug or a backlog makes either call its models far more than planned.
+# Bedrock on its own (ADR-0009): the headline classification costs about $11 a month and
+# the news chat at most about $6.40 (ADR-0014: $5 a month of questions, weekly examples),
+# so this fires if a bug or a backlog makes either call its models far more than planned.
 resource "aws_budgets_budget" "bedrock" {
   name         = "worldvision-bedrock"
   budget_type  = "COST"

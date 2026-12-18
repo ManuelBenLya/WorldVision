@@ -47,6 +47,7 @@ EXAMPLE_ID = re.compile(r"^[a-z]{1,20}$")
 MESSAGES = {
     "visitor": "You have asked today's questions. Come back tomorrow (UTC).",
     "budget": "The chat has spent today's budget. Come back tomorrow (UTC).",
+    "month": "The chat has spent this month's budget. Come back next month (UTC).",
     "busy": "The chat is answering other visitors. Try again in a minute.",
 }
 
@@ -56,6 +57,8 @@ class Config:
     table: str
     questions_per_visitor: int = 3
     usd_per_day: float = 1.0
+    # Keeps the free plan's credits until it ends (ADR-0014 amendment): about 75 answers.
+    usd_per_month: float = 5.0
     # Reserved per question before it is answered. The most a test answer cost was $0.10.
     reserve_usd: float = 0.15
     # Bedrock's own stop for one question: two tries of the answering model at their
@@ -71,6 +74,7 @@ class Config:
             table=env["WORLDVISION_ASK_TABLE"],
             questions_per_visitor=int(env.get("WORLDVISION_ASK_QUESTIONS_PER_VISITOR", 3)),
             usd_per_day=float(env.get("WORLDVISION_ASK_USD_PER_DAY", 1.0)),
+            usd_per_month=float(env.get("WORLDVISION_ASK_USD_PER_MONTH", 5.0)),
             slots=int(env.get("WORLDVISION_ASK_SLOTS", 2)),
             examples_max_usd=float(env.get("WORLDVISION_ASK_EXAMPLES_MAX_USD", 0.75)),
         )
@@ -117,11 +121,13 @@ class Service:
         return self.limits.visitor(visitor_id)
 
     def _quota(self, visitor_id: str | None) -> tuple[int, dict[str, Any]]:
+        spent = self.limits.budget_spent(self.config.reserve_usd)
         return 200, {
             "questions_left": self.limits.questions_left(self._visitor(visitor_id)),
             "questions_per_day": self.config.questions_per_visitor,
-            "budget_left": self.limits.spent_today() + self.config.reserve_usd
-            <= self.config.usd_per_day,
+            "budget_left": spent is None,
+            # Which budget is spent, so the page says when questions open again.
+            "budget_spent": {"budget": "day", "month": "month"}.get(spent or ""),
         }
 
     def _request(self, body: bytes) -> tuple[str, str | None, str | None]:
@@ -276,6 +282,7 @@ def service() -> Service:
                 config.table,
                 questions_per_visitor=config.questions_per_visitor,
                 usd_per_day=config.usd_per_day,
+                usd_per_month=config.usd_per_month,
                 slots=config.slots,
             ),
             stories=IndexSource(lake),

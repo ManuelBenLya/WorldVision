@@ -18,12 +18,12 @@ event:
   backfill;
 - ``slow_sources``: World Bank, UCDP and GeoNames cities into bronze, monthly;
 - ``ask``: the news chat (ADR-0014). Its function URL, behind CloudFront's ``/api/*``,
-  answers the visitors' questions; once a day, ``{"mode": "examples"}`` answers the
+  answers the visitors' questions; once a week, ``{"mode": "examples"}`` answers the
   example questions.
 
-The account's concurrency quota is too low to reserve one execution for ``transform``,
-the equivalent of Airflow's ``max_active_runs=1``, so a lock object in S3 keeps two runs
-from writing the same tables at once.
+``transform`` reserves one execution, the equivalent of Airflow's ``max_active_runs=1``
+(pipeline.tf); a lock object in S3, from when the account's quota allowed no reservation,
+still keeps two runs from writing the same tables at once.
 """
 
 from __future__ import annotations

@@ -39,7 +39,7 @@ February 2026: lines for the top countries of a continent or any continents and 
 by side, or a heatmap of every scored country by day. **Ask the news** opens a chat beside
 the map: a question in any language gets an answer from the week's headlines, written by
 an LLM (Kimi K3.1 on Bedrock) that cites one story per point, and a citation flies the
-globe to that story. Five example questions are answered every day; a visitor can ask 3
+globe to that story. Five example questions are answered every Monday; a visitor can ask 3
 questions a day ([ADR-0014](docs/adr/0014-news-chat.md)).
 
 ```mermaid
@@ -110,8 +110,8 @@ flowchart LR
 **Running cost:** about $15 a month, paid from the free plan's credits. It is mostly S3
 requests and Athena scans; Lambda, CloudFront and the Glue catalog stay within the Always Free
 quotas. Reading the map's headlines adds about $9 a month of Bedrock. Measured in Cost Explorer ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)).
-The news chat adds at most $1.33 a day: $1 of visitors' questions, a hard cap, and about
-$0.33 of daily examples ([ADR-0014](docs/adr/0014-news-chat.md)).
+The news chat adds at most $5 a month of visitors' questions (and $1 a day), hard caps,
+and about $1.40 a month of weekly examples ([ADR-0014](docs/adr/0014-news-chat.md)).
 
 ## Screenshots
 
@@ -228,7 +228,7 @@ tests/              pytest + fixtures
   - ~~LLM summaries of each top country's week~~ · rejected: 81% of their sentences were fully supported by the headlines they cite, against the 95% set before measuring ([ADR-0013](docs/adr/0013-no-llm-country-summaries.md))
   - a public chat over the week's news: of 5 models, only Kimi K3.1 passed the test set before measuring (100% of 258 sentences supported by the headlines they cite), at $0.066 an answer, so it is bounded to 3 questions per visitor and $1 a day ([ADR-0014](docs/adr/0014-news-chat.md))
   - ~~own NER, pgvector~~ · dropped: GDELT's GKG already names each article's people and organizations, and the vectors stay in the lake instead of a database (at least $13 a month in AWS)
-  - measured cost: $15.90 of AWS usage from 1 to 17 December, experiments included, all within the free plan's credits; about $0.7 a day before the chat, which adds at most $1 a day of visitors' questions and $0.33 of daily examples
+  - measured cost: $15.90 of AWS usage from 1 to 17 December, experiments included, all within the free plan's credits; about $0.7 a day before the chat, which adds at most $5 a month of visitors' questions and about $1.40 a month of weekly examples
 - [ ] **Phase 6** · Polish and publication
 
 ## Sources and licences

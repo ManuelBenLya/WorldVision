@@ -52,8 +52,10 @@ export interface Answered {
 export interface Quota {
   questions_left: number
   questions_per_day: number
-  /** False once the day's budget is spent: nobody can ask until midnight UTC. */
+  /** False once the day's or the month's budget is spent: nobody can ask until it renews. */
   budget_left: boolean
+  /** Which budget is spent, when one is: the day's (until midnight UTC) or the month's. */
+  budget_spent?: 'day' | 'month' | null
 }
 
 export interface Example {

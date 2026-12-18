@@ -34,10 +34,11 @@ locals {
       input       = { mode = "daily" }
     }
     # The news chat's example questions (ADR-0014), answered with the stories of the
-    # daily build's export.
+    # daily build's export. Weekly, on Mondays: daily ones (about $10 a month) would leave
+    # the free plan's credits short of April 2027 (ADR-0014 amendment).
     ask-examples = {
       function    = "ask"
-      expression  = "cron(10 4 * * ? *)"
+      expression  = "cron(10 4 ? * MON *)"
       description = "Answer the news chat's example questions"
       input       = { mode = "examples" }
     }

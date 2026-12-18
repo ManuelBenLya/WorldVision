@@ -98,7 +98,9 @@ export function useAsk(enabled: boolean): Chat {
             q ? { ...q, questions_left: left } : q,
           )
         }
-        if (failure.code === 'budget') void client.invalidateQueries({ queryKey: ['ask', 'quota'] })
+        if (failure.code === 'budget' || failure.code === 'month') {
+          void client.invalidateQueries({ queryKey: ['ask', 'quota'] })
+        }
       })
       .finally(() => {
         if (run === generation.current) setPending(null)

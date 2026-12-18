@@ -51,7 +51,8 @@ def dynamodb():
 
 
 def limits(client, clock=None, **kw: Any) -> Limits:
-    options = {"questions_per_visitor": 3, "usd_per_day": 1.0, "slots": 2} | kw
+    options = {"questions_per_visitor": 3, "usd_per_day": 1.0, "usd_per_month": 5.0, "slots": 2}
+    options |= kw
     return Limits(TABLE, client=client, clock=clock or Clock(), **options)
 
 
@@ -92,6 +93,25 @@ def test_the_budget_reserves_then_settles(dynamodb) -> None:
     assert lim.spent_today() == pytest.approx(0.97)
     with pytest.raises(LimitReached, match="budget"):
         lim.reserve(0.15)
+
+
+def test_the_month_has_its_own_cap_and_a_refused_question_touches_neither(dynamodb) -> None:
+    clock = Clock()
+    lim = limits(dynamodb, clock, usd_per_month=0.5)
+    day = lim.reserve(0.15)
+    lim.settle(day, 0.15, 0.10)
+    lim.reserve(0.15)
+    clock.now += 86_400  # another day, the same month
+    lim.reserve(0.15)
+    assert lim.spent_this_month() == pytest.approx(0.40)
+    with pytest.raises(LimitReached, match="month"):
+        lim.reserve(0.15)
+    assert lim.spent_today() == pytest.approx(0.15)  # the day's budget was not touched
+    assert lim.budget_spent(0.15) == "month"
+    clock.now += 14 * 86_400  # 2027-01-02: a new month
+    assert lim.budget_spent(0.15) is None
+    lim.reserve(0.15)
+    assert lim.spent_this_month() == pytest.approx(0.15)
 
 
 def test_two_answers_at_a_time_and_stale_slots_are_taken_over(dynamodb) -> None:
@@ -184,7 +204,11 @@ def make_service(dynamodb, replies: list[str], *, index="default", examples=None
     client = FakeClient(replies)
     service = Service(
         config=Config(table=TABLE, **config),
-        limits=limits(dynamodb, usd_per_day=config.get("usd_per_day", 1.0)),
+        limits=limits(
+            dynamodb,
+            usd_per_day=config.get("usd_per_day", 1.0),
+            usd_per_month=config.get("usd_per_month", 5.0),
+        ),
         stories=FixedSource(_index() if index == "default" else index),
         examples=FixedExamples(examples),
         new_bedrock=lambda max_usd: Bedrock(max_usd=max_usd, client=client),
@@ -256,7 +280,21 @@ def test_a_spent_budget_refuses_and_gives_the_question_back(dynamodb) -> None:
     assert (status, body["error"], body["questions_left"]) == (429, "budget", 3)
     assert client.requests == []
     quota = service.handle("GET", "/api/quota", ME, b"", "r")[1]
-    assert quota == {"questions_left": 3, "questions_per_day": 3, "budget_left": False}
+    assert quota == {
+        "questions_left": 3,
+        "questions_per_day": 3,
+        "budget_left": False,
+        "budget_spent": "day",
+    }
+
+
+def test_a_spent_month_refuses_and_says_so(dynamodb) -> None:
+    service, client = make_service(dynamodb, [], usd_per_month=0.10)
+    status, body = post(service, {"question": "Spain?"})
+    assert (status, body["error"], body["questions_left"]) == (429, "month", 3)
+    assert "month" in body["message"] and client.requests == []
+    quota = service.handle("GET", "/api/quota", ME, b"", "r")[1]
+    assert (quota["budget_left"], quota["budget_spent"]) == (False, "month")
 
 
 def test_a_failed_answer_does_not_count(dynamodb) -> None:
