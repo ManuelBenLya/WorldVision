@@ -6,5 +6,3 @@ alert_email = "you@example.com"
 # monthly_budget_usd             = 5
 # athena_bytes_scanned_cutoff_gb = 5
 # pipeline_schedules_enabled     = true   # start the pipeline (ADR-0006)
-# web_domain                     = "worldvision.example.dev"   # see "A custom domain" in ../README.md
-# web_domain_enabled             = true   # only once web_domain_records are published

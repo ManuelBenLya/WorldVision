@@ -73,23 +73,6 @@ variable "pipeline_images_to_keep" {
   default     = 5
 }
 
-variable "web_domain" {
-  description = "Custom domain of the web app (e.g. worldvision.is-a.dev), served besides the *.cloudfront.net address. Setting it requests a certificate; the web_domain_records output lists the DNS records to publish."
-  type        = string
-  default     = null
-}
-
-variable "web_domain_enabled" {
-  description = "Serve the web app on web_domain. Set true only once the records of web_domain_records are published: CloudFront needs an issued certificate."
-  type        = bool
-  default     = false
-
-  validation {
-    condition     = !var.web_domain_enabled || var.web_domain != null
-    error_message = "web_domain_enabled needs web_domain."
-  }
-}
-
 variable "log_retention_days" {
   description = "Days CloudWatch keeps the pipeline logs."
   type        = number

@@ -45,19 +45,7 @@ output "pipeline_functions" {
 
 output "web_url" {
   description = "Public address of the web app (CloudFront)."
-  value       = "https://${var.web_domain_enabled ? var.web_domain : aws_cloudfront_distribution.web.domain_name}"
-}
-
-output "web_domain_records" {
-  description = "DNS records web_domain needs: a CNAME to CloudFront and the certificate's validation record."
-  value = var.web_domain == null ? null : concat(
-    [{ name = var.web_domain, type = "CNAME", value = aws_cloudfront_distribution.web.domain_name }],
-    [for option in aws_acm_certificate.web[0].domain_validation_options : {
-      name  = trimsuffix(option.resource_record_name, ".")
-      type  = option.resource_record_type
-      value = trimsuffix(option.resource_record_value, ".")
-    }],
-  )
+  value       = "https://${aws_cloudfront_distribution.web.domain_name}"
 }
 
 output "web_bucket" {

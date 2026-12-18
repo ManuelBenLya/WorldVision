@@ -105,23 +105,6 @@ Deploying uploads the hashed assets first, then `index.html`, then removes asset
 build refers to. A new serving run needs no deploy: the app polls the manifest. Changes to
 `web.tf` (headers, cache rules) take a few minutes to reach every edge after `tf-apply`.
 
-### A custom domain
-
-The app can also be served on a domain of your own, through a certificate from ACM (free,
-in us-east-1, where CloudFront takes them) and SNI. Whoever runs the domain's DNS has to
-publish two records, so it takes two applies:
-
-1. Set `web_domain` in `terraform.tfvars`, then `make tf-plan` and `make tf-apply`. This
-   requests the certificate. `terraform output web_domain_records` lists the records to
-   publish: a CNAME from the domain to the distribution and the certificate's validation
-   CNAME.
-2. Once both are published, set `web_domain_enabled = true`, then `tf-plan` and
-   `tf-apply`. The apply waits for the certificate to be issued, then adds the domain to
-   the distribution. `web_url` then shows the domain; the `*.cloudfront.net` address
-   keeps working.
-
-ACM renews the certificate on its own for as long as the validation record stays published.
-
 ## Cost guardrails
 
 - Budget of $18 a month, measured **before credits** (credits would hide all spend on the
