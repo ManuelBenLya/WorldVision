@@ -22,9 +22,10 @@ export interface MapPoint {
   location_name: string | null
   country_iso3: string | null
   geo_precision: GeoPrecision | null
-  /** Where the point comes from: an event in the country the LLM named, that country's
-   *  point, GDELT's primary event, or nowhere for a global story (ADR-0011). */
-  geo_source: 'event' | 'country' | 'gdelt' | 'global'
+  /** Where the point comes from: the city or region the headline names in the country
+   *  the LLM named, an event in that country, that country's point, GDELT's primary event,
+   *  or nowhere for a global story (ADR-0011). */
+  geo_source: 'headline' | 'event' | 'country' | 'gdelt' | 'global'
   /** Null for a global story (world markets, the climate): it is listed, not drawn. */
   lat: number | null
   lon: number | null

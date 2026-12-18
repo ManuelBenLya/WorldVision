@@ -151,7 +151,9 @@ export function StoryPanel({
         <dd>
           {story.geo_source === 'global'
             ? 'Global: it happens nowhere in particular'
-            : `${story.location_name ?? '—'} · precision: ${PRECISION[story.geo_precision ?? ''] ?? '—'}`}
+            : `${story.location_name ?? '—'} · precision: ${PRECISION[story.geo_precision ?? ''] ?? '—'}${
+                story.geo_source === 'headline' ? ', named in the headline' : ''
+              }`}
         </dd>
         <dt>First seen</dt>
         <dd>{fmtShortDateTime(story.first_seen)} UTC</dd>
