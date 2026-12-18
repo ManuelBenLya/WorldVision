@@ -180,12 +180,13 @@ It costs about 20 times the other candidates per answer, so the chat is bounded:
 - ⚠️ **The ceiling is more than the credits cover.** If every day reaches it, the chat
   costs about $40 a month, on top of about $20 for the rest. The free plan's credits do not
   cover that until the plan ends in April 2027. The examples alone cost about $10 a month.
-- ⚠️ **The function shares the account's Lambda concurrency (10) with the pipeline.**
+- ⚠️ **The function shared the account's Lambda concurrency (10) with the pipeline.**
   - The 2 answer slots bound Bedrock, not Lambda: a refused request still runs the
     function for a moment.
-  - Reserving concurrency for the pipeline needs a quota increase, which has not been
-    requested yet.
-  - Until then, a burst of requests can throttle a pipeline run. The next run catches up.
+  - A burst of requests could throttle a pipeline run.
+  - **Resolved on 2026-12-18:** the quota is now 1,000, and `ask` reserves 4 (the 2
+    answer slots, the daily examples, and one for the quota and refusals); beyond them
+    Lambda answers 429, which the panel shows as the chat being unavailable.
 - ⚠️ **15 seconds is a long wait for a chat.** The panel says so while it waits.
   - CloudFront gives up after 60 seconds. An answer that comes later is lost to the
     visitor but still counted.

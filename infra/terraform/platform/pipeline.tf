@@ -60,6 +60,8 @@ locals {
       timeout = 300
       # The next run's window overlaps this one, so a failed run heals itself.
       retries = 0
+      # Unreserved: the two feeds run side by side.
+      reserved = -1
       # Two invocations (events, GKG) every 15 minutes: alarm when most of an hour fails.
       alarm = { period = 900, evaluation_periods = 4, datapoints_to_alarm = 3 }
     }
@@ -69,13 +71,17 @@ locals {
       timeout     = 900
       # The next hourly run catches up; a retry could overlap it.
       retries = 0
-      alarm   = { period = 3600, evaluation_periods = 1, datapoints_to_alarm = 1 }
+      # One run at a time, as the S3 lock in handlers.py also ensures: a scheduled run
+      # that meets a running one is throttled and retried by Lambda within the hour.
+      reserved = 1
+      alarm    = { period = 3600, evaluation_periods = 1, datapoints_to_alarm = 1 }
     }
     slow_sources = {
       description = "Refresh World Bank and UCDP in bronze (monthly)"
       memory      = 2048
       timeout     = 900
       retries     = 1
+      reserved    = -1
       alarm       = { period = 3600, evaluation_periods = 1, datapoints_to_alarm = 1 }
     }
     ask = {
@@ -86,7 +92,11 @@ locals {
       timeout = 90
       # A retry of the daily examples would pay for them twice.
       retries = 0
-      alarm   = { period = 3600, evaluation_periods = 1, datapoints_to_alarm = 1 }
+      # The 2 answer slots (ask/limits.py), the daily examples (they take no slot) and
+      # one for the quota and refusals: a burst of requests runs no more than that, and
+      # cannot take the pipeline's concurrency. Beyond it, Lambda answers 429.
+      reserved = 4
+      alarm    = { period = 3600, evaluation_periods = 1, datapoints_to_alarm = 1 }
     }
   }
 
@@ -125,6 +135,8 @@ resource "aws_lambda_function" "pipeline" {
   architectures = ["x86_64"]
   memory_size   = each.value.memory
   timeout       = each.value.timeout
+  # -1: no reservation, the account's unreserved pool.
+  reserved_concurrent_executions = each.value.reserved
 
   image_config {
     command = ["handlers.${each.key}"]

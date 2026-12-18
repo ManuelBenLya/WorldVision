@@ -137,8 +137,9 @@ old run or the new one, never a mix. Old prefixes expire after two days.
 
 ### Amendment (2026-12-09): the serverless pipeline as built
 
-- **No reserved concurrency.** The account's Lambda quota is 10 concurrent executions,
-  and AWS refuses any reservation that leaves fewer than 10 unreserved. Instead,
+- **No reserved concurrency** (until 2026-12-18, below). The account's Lambda quota is
+  10 concurrent executions, and AWS refuses any reservation that leaves fewer than 10
+  unreserved. Instead,
   `transform` takes a lock object in S3 created with `If-None-Match`: a second run finds
   it and exits. A lock older than 16 minutes (longer than any run can last) was left by
   a killed run and is replaced with `If-Match`, so only one taker wins. The schedules
@@ -221,6 +222,14 @@ estimated by AWS and paid from credits.
 - **By mid-March 2027:** upgrade to a paid plan (about $6 a month) or `terraform destroy`.
   The lake can be rebuilt from GDELT's archive, World Bank and UCDP. The Terraform state
   bucket (bootstrap) goes last.
+
+### Amendment (2026-12-18): reserved concurrency
+
+The account's Lambda quota is now 1,000. `transform` reserves 1, as planned in section 3:
+a scheduled run that meets a running one is throttled, and Lambda retries it within the
+hour (`maximum_event_age_in_seconds`). The S3 lock stays, as a second guard. The news
+chat's `ask` (ADR-0014) reserves 4, so a burst of requests can neither run up more
+functions nor take the pipeline's concurrency.
 
 ## Consequences
 
