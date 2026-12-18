@@ -25,13 +25,15 @@
     where it happens. A coloured type colours the point (map_colour) only when the
     representative article has an event of that colour between political actors (the actor
     test of ADR-0008): the LLM also reads statements about a war as conflict and company
-    deals as cooperation. An unconfirmed story keeps its type, in grey. The point is the representative article's best event in that country
-    (int_map__article_places, an event of the story's colour first), or the country's point
-    when the article has none there (int_map__country_points). A global story (world
-    markets, the climate) has no place and no point. When the headline does not say where,
-    the point stays where GDELT put the article's primary event. A story not labelled yet
-    keeps the word list's colour (ADR-0008) and GDELT's place, and var story_classifier:
-    rule turns the labels off.
+    deals as cooperation. An unconfirmed story keeps its type, in grey. The point is the
+    city the headline names in that country (int_map__headline_places, geo_source =
+    headline); else the representative article's best event in that country
+    (int_map__article_places, an event of the story's colour first), unless it is less
+    precise than a city and the headline names a region; else the country's point
+    (int_map__country_points). A global story (world markets, the climate) has no
+    place and no point. When the headline does not say where, the point stays where GDELT
+    put the article's primary event. A story not labelled yet keeps the word list's colour
+    (ADR-0008) and GDELT's place, and var story_classifier: rule turns the labels off.
 -#}
 
 {%- set event_fields = [
@@ -100,6 +102,14 @@ places as (
 
 ),
 
+headline_places as (
+
+    select story_key, place_precision, place_name, lat, lon
+    from {{ ref('int_map__headline_places') }}
+    where {{ "true" if var('story_classifier') == 'model' else "false" }}
+
+),
+
 -- The colours each article has an event of between political actors.
 confirmed as (
 
@@ -125,6 +135,15 @@ placed as (
         case
             when l.is_global then 'global'
             when l.country_iso3 is null then 'gdelt'
+            -- The headline's city; its region only when the article has no event in a
+            -- city of the country (an event's city is more precise than a region).
+            when hp.place_precision = 'city' then 'headline'
+            when hp.story_key is not null
+                and coalesce(
+                    case when pc.event_id is not null then pc.action_geo_type
+                         else pa.action_geo_type end,
+                    1
+                ) not in (3, 4) then 'headline'
             when pc.event_id is not null or pa.event_id is not null then 'event'
             when cp.country_iso3 is not null then 'country'
             else 'gdelt'
@@ -133,6 +152,10 @@ placed as (
         cp.country_name                                                 as point_name,
         cp.lat                                                          as point_lat,
         cp.lon                                                          as point_lon,
+        hp.place_precision                                              as headline_precision,
+        hp.place_name                                                   as headline_place,
+        hp.lat                                                          as headline_lat,
+        hp.lon                                                          as headline_lon,
         -- The event in the label's country: of the story's colour if it has one there.
         coalesce(pc.event_id, pa.event_id)                              as place_event_id,
         {%- for field in event_fields + ['category_key', 'category_name', 'avg_tone'] %}
@@ -153,6 +176,8 @@ placed as (
         and pa.place = 'any'
     left join {{ ref('int_map__country_points') }} as cp
         on l.country_iso3 = cp.country_iso3
+    left join headline_places as hp
+        on r.story_key = hp.story_key
     left join confirmed as cf
         on r.source_url = cf.source_url
         and l.news_type = cf.colour
@@ -185,40 +210,49 @@ coloured as (
         p.is_corroborated,
         case when p.is_labelled then 'model' else 'rule' end            as colour_source,
         p.geo_source,
-        case when p.geo_source = 'event' then p.place_event_id else p.primary_event_id end
+        -- The event in the label's country when the article has one there (the point is
+        -- the headline's place or that event), else the primary event.
+        case when p.place_event_id is not null then p.place_event_id else p.primary_event_id end
                                                                         as primary_event_id,
-        case when p.geo_source = 'event' then p.place_category_key else p.event_category_key end
-                                                                        as category_key,
         case
-            when p.geo_source = 'event' then p.place_category_name else p.event_category_name
+            when p.place_event_id is not null then p.place_category_key else p.event_category_key
+        end                                                             as category_key,
+        case
+            when p.place_event_id is not null then p.place_category_name
+            else p.event_category_name
         end                                                             as category_name,
         {%- for field in event_fields if not field.startswith('action_') %}
-        case when p.geo_source = 'event' then p.place_{{ field }} else p.{{ field }} end
+        case when p.place_event_id is not null then p.place_{{ field }} else p.{{ field }} end
                                                                         as {{ field }},
         {%- endfor %}
-        case when p.geo_source = 'event' then p.place_avg_tone else p.event_avg_tone end
+        case when p.place_event_id is not null then p.place_avg_tone else p.event_avg_tone end
                                                                         as event_avg_tone,
         case p.geo_source
+            when 'headline' then case p.headline_precision when 'city' then 4 else 5 end
             when 'event' then p.place_action_geo_type
             when 'country' then 1
             when 'gdelt' then p.action_geo_type
         end                                                             as action_geo_type,
         case p.geo_source
+            when 'headline' then p.headline_place || coalesce(', ' || c.country_name, '')
             when 'event' then p.place_action_geo_full_name
             when 'country' then p.point_name
             when 'gdelt' then p.action_geo_full_name
         end                                                             as action_geo_full_name,
         case p.geo_source
+            when 'headline' then p.label_country
             when 'event' then p.label_country
             when 'country' then p.label_country
             when 'gdelt' then p.action_country_iso3
         end                                                             as action_country_iso3,
         case p.geo_source
+            when 'headline' then p.headline_lat
             when 'event' then p.place_action_geo_lat
             when 'country' then p.point_lat
             when 'gdelt' then p.action_geo_lat
         end                                                             as action_geo_lat,
         case p.geo_source
+            when 'headline' then p.headline_lon
             when 'event' then p.place_action_geo_long
             when 'country' then p.point_lon
             when 'gdelt' then p.action_geo_long
@@ -226,6 +260,8 @@ coloured as (
     from placed as p
     join {{ ref('ref_news_types') }} as t
         on p.news_type = t.news_type
+    left join {{ ref('stg_reference__countries') }} as c
+        on p.label_country = c.country_iso3
 
 ),
 

@@ -76,6 +76,72 @@ models:
       - name: event_id
         data_tests: [not_null]
 
+  - name: int_places__city_names
+    description: >
+      Every name of every GeoNames city (stg_geonames__cities) as a lookup key
+      (place_key): its name, ASCII name and other names in Latin letters. One row per key,
+      country and city.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [name_key, country_iso3, geonameid]
+    columns:
+      - name: name_key
+        data_tests: [not_null]
+      - name: country_iso3
+        data_tests: [not_null]
+      - name: geonameid
+        data_tests: [not_null]
+      - name: place_name
+        description: GeoNames' name of the city, which the map shows.
+
+  - name: int_places__region_names
+    description: >
+      Every name of every first-level region of Natural Earth (ref_region_label_points) as
+      a lookup key, with the region's label point. A key that names two regions of one
+      country goes to the region whose own name it is (Lancashire, also listed among
+      Blackpool's names); when neither or both, it is left out.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [name_key, country_iso3]
+    columns:
+      - name: name_key
+        data_tests: [not_null]
+      - name: region_id
+        data_tests: [not_null]
+
+  - name: int_map__headline_places
+    description: >
+      Where in its country a map story happens, from the city and the region an LLM read
+      in its headline (ADR-0011): the GeoNames city of that name in the country (the
+      nearest to the region the LLM gave when several share it, else the most populous),
+      else the region's label point. A "city" that is the name of a region of the country
+      is that region unless a city of 100,000 people or more has the name (Louisiana is
+      the state, New York the city). One row per labelled story whose city or region was
+      found.
+    columns:
+      - name: story_key
+        data_tests: [unique, not_null]
+      - name: place_precision
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [city, region]
+      - name: place_name
+        data_tests: [not_null]
+      - name: lat
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: -90, max_value: 90}
+      - name: lon
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: -180, max_value: 180}
+
   - name: int_map__country_points
     description: >
       The point of each country on the map: Natural Earth's label point
@@ -245,3 +311,74 @@ unit_tests:
         - {story_key: blast at serbian factory, map_key: blast at serbian factory}
         - {story_key: latest headlines, map_key: latest headlines}
         - {story_key: markets close higher, map_key: markets close higher}
+
+  - name: a_headline_city_is_found_in_its_country_and_told_apart_by_its_region
+    model: int_map__headline_places
+    given:
+      - input: ref('stg_enrichment__headline_labels')
+        rows:
+          # Accents and case do not matter.
+          - {story_key: malaga, country_iso3: ESP, city: "MALAGA", region: Andalusia}
+          # Two Glendales: the region picks the one nearest it.
+          - {story_key: glendale az, country_iso3: USA, city: Glendale, region: Arizona}
+          - {story_key: glendale ca, country_iso3: USA, city: Glendale, region: California}
+          # No region: the most populous.
+          - {story_key: glendale, country_iso3: USA, city: Glendale, region: null}
+          # A city the gazetteer lacks: the region's label point.
+          - {story_key: village, country_iso3: USA, city: Smallville, region: Arizona}
+          # A city of another country is not looked up there.
+          - {story_key: wrong country, country_iso3: FRA, city: Malaga, region: null}
+          # A "city" named like a region is the region, unless the city is a big one.
+          - {story_key: louisiana, country_iso3: USA, city: Louisiana, region: null}
+          - {story_key: new york, country_iso3: USA, city: New York, region: New York}
+          # A region given as the city, and no city of that name.
+          - {story_key: as city, country_iso3: USA, city: Arizona, region: null}
+          # Neither found, or nothing to find: no row.
+          - {story_key: nowhere, country_iso3: USA, city: Atlantis, region: Lemuria}
+          - {story_key: country only, country_iso3: ESP, city: null, region: null}
+      - input: ref('int_places__city_names')
+        rows:
+          - {name_key: malaga, country_iso3: ESP, geonameid: 2514256, place_name: Málaga, lat: 36.72, lon: -4.42, population: 592346}
+          - {name_key: glendale, country_iso3: USA, geonameid: 5295985, place_name: Glendale, lat: 33.54, lon: -112.19, population: 240126}
+          - {name_key: glendale, country_iso3: USA, geonameid: 5352423, place_name: Glendale, lat: 34.14, lon: -118.26, population: 201020}
+          - {name_key: louisiana, country_iso3: USA, geonameid: 4399561, place_name: Louisiana, lat: 39.44, lon: -91.06, population: 3294}
+          - {name_key: new york, country_iso3: USA, geonameid: 5128581, place_name: New York City, lat: 40.71, lon: -74.01, population: 8804190}
+      - input: ref('int_places__region_names')
+        rows:
+          - {name_key: andalusia, country_iso3: ESP, region_id: ESP-1, region_name: Andalusia, lat: 37.5, lon: -4.7}
+          - {name_key: arizona, country_iso3: USA, region_id: USA-3520, region_name: Arizona, lat: 34.3, lon: -111.94}
+          - {name_key: california, country_iso3: USA, region_id: USA-3521, region_name: California, lat: 37.2, lon: -119.4}
+          - {name_key: louisiana, country_iso3: USA, region_id: USA-3543, region_name: Louisiana, lat: 31.07, lon: -92.0}
+          - {name_key: new york, country_iso3: USA, region_id: USA-3559, region_name: New York, lat: 42.92, lon: -75.6}
+    expect:
+      rows:
+        - {story_key: malaga, place_precision: city, geonameid: 2514256, place_name: Málaga, lat: 36.72, lon: -4.42}
+        - {story_key: glendale az, place_precision: city, geonameid: 5295985, place_name: Glendale, lat: 33.54, lon: -112.19}
+        - {story_key: glendale ca, place_precision: city, geonameid: 5352423, place_name: Glendale, lat: 34.14, lon: -118.26}
+        - {story_key: glendale, place_precision: city, geonameid: 5295985, place_name: Glendale, lat: 33.54, lon: -112.19}
+        - {story_key: village, place_precision: region, geonameid: null, place_name: Arizona, lat: 34.3, lon: -111.94}
+        - {story_key: louisiana, place_precision: region, geonameid: null, place_name: Louisiana, lat: 31.07, lon: -92.0}
+        - {story_key: new york, place_precision: city, geonameid: 5128581, place_name: New York City, lat: 40.71, lon: -74.01}
+        - {story_key: as city, place_precision: region, geonameid: null, place_name: Arizona, lat: 34.3, lon: -111.94}
+
+  - name: a_region_name_shared_by_two_regions_goes_to_the_one_it_names
+    model: int_places__region_names
+    given:
+      - input: ref('ref_region_label_points')
+        rows:
+          # Natural Earth lists Lancashire among Blackpool's names: it is Lancashire's own.
+          - {region_id: GBR-2123, country_iso3: GBR, region_name: Lancashire, names: "Lancashire", lat: 53.86, lon: -2.54}
+          - {region_id: GBR-5670, country_iso3: GBR, region_name: Blackpool, names: "Blackpool|Borough of Blackpool|Lancashire", lat: 53.84, lon: -3.0}
+          # A name that is neither region's own cannot say which: left out.
+          - {region_id: XXA-1, country_iso3: XXA, region_name: North, names: "North|Upland", lat: 1.0, lon: 1.0}
+          - {region_id: XXA-2, country_iso3: XXA, region_name: South, names: "South|Upland", lat: -1.0, lon: 1.0}
+          # The same name in another country is another key.
+          - {region_id: XXB-1, country_iso3: XXB, region_name: Upland, names: "Upland", lat: 5.0, lon: 5.0}
+    expect:
+      rows:
+        - {name_key: lancashire, country_iso3: GBR, region_id: GBR-2123, region_name: Lancashire, lat: 53.86, lon: -2.54}
+        - {name_key: blackpool, country_iso3: GBR, region_id: GBR-5670, region_name: Blackpool, lat: 53.84, lon: -3.0}
+        - {name_key: borough of blackpool, country_iso3: GBR, region_id: GBR-5670, region_name: Blackpool, lat: 53.84, lon: -3.0}
+        - {name_key: north, country_iso3: XXA, region_id: XXA-1, region_name: North, lat: 1.0, lon: 1.0}
+        - {name_key: south, country_iso3: XXA, region_id: XXA-2, region_name: South, lat: -1.0, lon: 1.0}
+        - {name_key: upland, country_iso3: XXB, region_id: XXB-1, region_name: Upland, lat: 5.0, lon: 5.0}

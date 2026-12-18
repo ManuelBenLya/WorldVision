@@ -190,16 +190,17 @@ models:
                 values: [model, rule]
       - name: geo_source
         description: >
-          Where the point comes from: `event` (an event of the story's article in the
-          country the LLM named), `country` (that country's point: the article has no
-          event there), `gdelt` (the article's primary event: the headline does not say
-          where, or not labelled yet) or `global` (the story happens nowhere in particular:
-          no place and no point).
+          Where the point comes from: `headline` (the city or region the headline names in
+          the country the LLM named, int_map__headline_places), `event` (an event of the
+          story's article in that country), `country` (that country's point: the article
+          has no event there), `gdelt` (the article's primary event: the headline does not
+          say where, or not labelled yet) or `global` (the story happens nowhere in
+          particular: no place and no point).
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [event, country, gdelt, global]
+                values: [headline, event, country, gdelt, global]
       - name: category_key
         description: The CAMEO category of the story's primary event (shown with its events).
       - name: title
@@ -314,6 +315,9 @@ unit_tests:
             -- without one (a company deal), it keeps its type in grey
             ('firms sign deal', 'https://a.example/deal', 'Firms sign deal', 'other_news', 'Other news',
              null, null, '057', 9, 'Milan, Italy', 'ITA', 4, 45.46, 9.19),
+            -- GDELT put its only event in Venezuela; the headline names Malaga, in Spain
+            ('malaga taxis are free', 'https://a.example/malaga', 'Malaga taxis are free', 'other_news',
+             'Other news', null, null, '051', 11, 'Los Pobres, Anzoategui, Venezuela', 'VEN', 4, 8.01, -65.23),
             -- the same event under another headline: one point with the Kyiv story, which
             -- names it (its article comes first in the representative's order)
             ('kyiv blast kills four', 'https://a.example/kyiv2', 'Kyiv blast kills four', 'armed_violence',
@@ -332,6 +336,7 @@ unit_tests:
           - {story_key: council meets, map_key: council meets}
           - {story_key: ministers sign pact, map_key: ministers sign pact}
           - {story_key: firms sign deal, map_key: firms sign deal}
+          - {story_key: malaga taxis are free, map_key: malaga taxis are free}
       - input: ref('stg_enrichment__headline_labels')
         rows:
           - {story_key: sweden voted left, news_type: politics, country_iso3: SWE, is_global: false}
@@ -341,6 +346,14 @@ unit_tests:
           - {story_key: man held after shooting, news_type: crime_justice, country_iso3: null, is_global: false}
           - {story_key: ministers sign pact, news_type: cooperation, country_iso3: ITA, is_global: false}
           - {story_key: firms sign deal, news_type: cooperation, country_iso3: ITA, is_global: false}
+          - {story_key: malaga taxis are free, news_type: society, country_iso3: ESP, is_global: false}
+      - input: ref('int_map__headline_places')
+        rows:
+          # The headline's city wins over the article's events, which are elsewhere here.
+          - {story_key: malaga taxis are free, place_precision: city, place_name: Málaga, lat: 36.72, lon: -4.42}
+      - input: ref('stg_reference__countries')
+        rows:
+          - {country_iso3: ESP, country_name: Spain}
       - input: ref('int_map__article_places')
         rows:
           - {source_url: "https://a.example/sweden", action_country_iso3: ESP, place: any, event_id: 21, event_code: "190", category_key: armed_violence, category_name: Armed violence, action_geo_type: 2, action_geo_full_name: "Andalusia, Spain", action_geo_lat: 37.4, action_geo_long: -4.6}
@@ -364,6 +377,7 @@ unit_tests:
           - {news_type: economy, news_type_name: Economy, colour_group: null, sort_order: 5}
           - {news_type: crime_justice, news_type_name: Crime and justice, colour_group: null, sort_order: 6}
           - {news_type: sport, news_type_name: Sport, colour_group: null, sort_order: 11}
+          - {news_type: society, news_type_name: Society, colour_group: null, sort_order: 13}
           - {news_type: unclassified, news_type_name: Not classified yet, colour_group: null, sort_order: 15}
       - input: ref('dim_country')
         rows: []
@@ -378,3 +392,4 @@ unit_tests:
         - {title: Council meets, news_type: unclassified, map_colour: null, colour_source: rule, geo_source: gdelt, country_iso3: GBR, location_name: "Leeds, United Kingdom", lat: 53.8, event_code: "010", topic_name: null, n_stories: 1}
         - {title: Ministers sign pact, news_type: cooperation, map_colour: cooperation, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Rome, Italy", lat: 41.9, event_code: "057", topic_name: null, n_stories: 1}
         - {title: Firms sign deal, news_type: cooperation, map_colour: null, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Milan, Italy", lat: 45.46, event_code: "057", topic_name: null, n_stories: 1}
+        - {title: Malaga taxis are free, news_type: society, map_colour: null, colour_source: model, geo_source: headline, country_iso3: ESP, location_name: "Málaga, Spain", lat: 36.72, event_code: "051", topic_name: null, n_stories: 1}
