@@ -318,6 +318,12 @@ unit_tests:
             -- GDELT put its only event in Venezuela; the headline names Malaga, in Spain
             ('malaga taxis are free', 'https://a.example/malaga', 'Malaga taxis are free', 'other_news',
              'Other news', null, null, '051', 11, 'Los Pobres, Anzoategui, Venezuela', 'VEN', 4, 8.01, -65.23),
+            -- a city named as its country: the name is not repeated
+            ('singapore rail line opens', 'https://a.example/sg', 'Singapore rail line opens', 'other_news',
+             'Other news', null, null, '010', 12, 'Johor, Malaysia', 'MYS', 2, 1.5, 103.7),
+            -- the headline names only a region; the article's event in a city of it wins
+            ('texas floods', 'https://a.example/texas', 'Texas floods', 'other_news', 'Other news',
+             null, null, '010', 13, 'Houston, Texas, United States', 'USA', 3, 29.76, -95.37),
             -- the same event under another headline: one point with the Kyiv story, which
             -- names it (its article comes first in the representative's order)
             ('kyiv blast kills four', 'https://a.example/kyiv2', 'Kyiv blast kills four', 'armed_violence',
@@ -337,6 +343,8 @@ unit_tests:
           - {story_key: ministers sign pact, map_key: ministers sign pact}
           - {story_key: firms sign deal, map_key: firms sign deal}
           - {story_key: malaga taxis are free, map_key: malaga taxis are free}
+          - {story_key: singapore rail line opens, map_key: singapore rail line opens}
+          - {story_key: texas floods, map_key: texas floods}
       - input: ref('stg_enrichment__headline_labels')
         rows:
           - {story_key: sweden voted left, news_type: politics, country_iso3: SWE, is_global: false}
@@ -347,13 +355,19 @@ unit_tests:
           - {story_key: ministers sign pact, news_type: cooperation, country_iso3: ITA, is_global: false}
           - {story_key: firms sign deal, news_type: cooperation, country_iso3: ITA, is_global: false}
           - {story_key: malaga taxis are free, news_type: society, country_iso3: ESP, is_global: false}
+          - {story_key: singapore rail line opens, news_type: economy, country_iso3: SGP, is_global: false}
+          - {story_key: texas floods, news_type: society, country_iso3: USA, is_global: false}
       - input: ref('int_map__headline_places')
         rows:
           # The headline's city wins over the article's events, which are elsewhere here.
           - {story_key: malaga taxis are free, place_precision: city, place_name: Málaga, lat: 36.72, lon: -4.42}
+          - {story_key: singapore rail line opens, place_precision: city, place_name: Singapore, lat: 1.29, lon: 103.85}
+          - {story_key: texas floods, place_precision: region, place_name: Texas, lat: 31.25, lon: -99.25}
       - input: ref('stg_reference__countries')
         rows:
           - {country_iso3: ESP, country_name: Spain}
+          - {country_iso3: SGP, country_name: Singapore}
+          - {country_iso3: USA, country_name: United States}
       - input: ref('int_map__article_places')
         rows:
           - {source_url: "https://a.example/sweden", action_country_iso3: ESP, place: any, event_id: 21, event_code: "190", category_key: armed_violence, category_name: Armed violence, action_geo_type: 2, action_geo_full_name: "Andalusia, Spain", action_geo_lat: 37.4, action_geo_long: -4.6}
@@ -364,6 +378,7 @@ unit_tests:
           - {source_url: "https://a.example/pact", action_country_iso3: ITA, place: cooperation, event_id: 81, event_code: "057", category_key: agreements, category_name: Agreements, action_geo_type: 4, action_geo_full_name: "Rome, Italy", action_geo_lat: 41.9, action_geo_long: 12.5}
           - {source_url: "https://a.example/pact", action_country_iso3: ITA, place: any, event_id: 81, event_code: "057", category_key: agreements, category_name: Agreements, action_geo_type: 4, action_geo_full_name: "Rome, Italy", action_geo_lat: 41.9, action_geo_long: 12.5}
           - {source_url: "https://a.example/deal", action_country_iso3: ITA, place: any, event_id: 91, event_code: "057", category_key: agreements, category_name: Agreements, action_geo_type: 4, action_geo_full_name: "Milan, Italy", action_geo_lat: 45.46, action_geo_long: 9.19}
+          - {source_url: "https://a.example/texas", action_country_iso3: USA, place: any, event_id: 13, event_code: "010", category_key: statements, category_name: Public statements, action_geo_type: 3, action_geo_full_name: "Houston, Texas, United States", action_geo_lat: 29.76, action_geo_long: -95.37}
           - {source_url: "https://a.example/cup", action_country_iso3: GBR, place: any, event_id: 41, event_code: "010", category_key: statements, category_name: Public statements, action_geo_type: 4, action_geo_full_name: "London, United Kingdom", action_geo_lat: 51.5, action_geo_long: -0.12}
       - input: ref('int_map__country_points')
         rows:
@@ -393,3 +408,5 @@ unit_tests:
         - {title: Ministers sign pact, news_type: cooperation, map_colour: cooperation, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Rome, Italy", lat: 41.9, event_code: "057", topic_name: null, n_stories: 1}
         - {title: Firms sign deal, news_type: cooperation, map_colour: null, colour_source: model, geo_source: event, country_iso3: ITA, location_name: "Milan, Italy", lat: 45.46, event_code: "057", topic_name: null, n_stories: 1}
         - {title: Malaga taxis are free, news_type: society, map_colour: null, colour_source: model, geo_source: headline, country_iso3: ESP, location_name: "Málaga, Spain", lat: 36.72, event_code: "051", topic_name: null, n_stories: 1}
+        - {title: Singapore rail line opens, news_type: economy, map_colour: null, colour_source: model, geo_source: headline, country_iso3: SGP, location_name: Singapore, lat: 1.29, event_code: "010", topic_name: null, n_stories: 1}
+        - {title: Texas floods, news_type: society, map_colour: null, colour_source: model, geo_source: event, country_iso3: USA, location_name: "Houston, Texas, United States", lat: 29.76, event_code: "010", topic_name: null, n_stories: 1}

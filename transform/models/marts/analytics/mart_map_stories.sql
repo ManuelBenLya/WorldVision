@@ -234,7 +234,12 @@ coloured as (
             when 'gdelt' then p.action_geo_type
         end                                                             as action_geo_type,
         case p.geo_source
-            when 'headline' then p.headline_place || coalesce(', ' || c.country_name, '')
+            -- A city named as its country (Singapore, Hong Kong) is not repeated.
+            when 'headline' then case
+                when {{ place_key('p.headline_place') }} = {{ place_key('c.country_name') }}
+                    then p.headline_place
+                else p.headline_place || coalesce(', ' || c.country_name, '')
+            end
             when 'event' then p.place_action_geo_full_name
             when 'country' then p.point_name
             when 'gdelt' then p.action_geo_full_name
