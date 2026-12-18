@@ -88,9 +88,11 @@ Bedrock in eu-west-1. The run cost $3.11.
 - **The language check deviates from the protocol.** A script flagged the answers whose
   language differed from the question's, and Claude reviewed the flagged ones, knowing the
   model. The language of an answer is hard to mislabel, but it was not blind.
-- **The user's blind sample** of 50 sentences (`points_user.csv`) is not labelled yet. The
-  agreement will be added here when it is. To overturn the result, the sample would need
-  partial or unsupported sentences of Kimi K3.1 that Claude labelled `supported`.
+- **The user's blind sample** of 50 sentences (`points_user.csv`) was not labelled: on
+  2026-12-18 the user chose not to. The protocol's second look is missing, and the result
+  rests on Claude's blind labels alone. The sample stays in the repository for anyone to
+  label; it would overturn the result only with partial or unsupported sentences of Kimi
+  K3.1 that Claude labelled `supported`.
 - All labels are in `validation/ask/labels/`. `key.csv` names the model of each row.
 
 **Changes after the run**, none of which changes its results:
@@ -193,12 +195,12 @@ It costs about 20 times the other candidates per answer, so the chat is bounded:
 - ⚠️ **15 seconds is a long wait for a chat.** The panel says so while it waits.
   - CloudFront gives up after 60 seconds. An answer that comes later is lost to the
     visitor but still counted.
-- ⚠️ **One test.** 40 questions on one snapshot, with one labeller and a sample for the
-  user still to label. The answers of a public chat will be more varied than these.
+- ⚠️ **One test.** 40 questions on one snapshot, with one labeller: the user's sample was
+  not labelled. The answers of a public chat will be more varied than these.
 - ⚠️ The chat inherits the map's places: a story whose headline names no country keeps
   GDELT's place (ADR-0013), so "news from Nepal" may include one that is not.
 - **Revisit when:**
-  - the user's sample disagrees with Claude's labels;
+  - someone labels the user's sample and disagrees with Claude's labels;
   - a cheaper model passes the same test: run `python -m validation.ask` with
     `run --set test --models …`, then `label` and `score`. The prompts are pinned by a
     fingerprint test;
