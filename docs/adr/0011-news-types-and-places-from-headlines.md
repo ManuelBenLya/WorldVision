@@ -189,3 +189,83 @@ it. The point is now Natural Earth's label point, which sits inside the country'
 landmass (`ref_country_label_points`); GDELT's remains for the few countries without one
 or whose label point falls between their islands (New Zealand, Trinidad and Tobago).
 Details in [data-quality.md](../data-quality.md), item 28.
+
+## Amendment: the city the headline names (2026-12-18)
+
+A story about Malaga's free taxis was drawn on Spain's country point. GDELT had placed the
+article's only event in Los Pobres, Venezuela (the words "los pobres" in its text), and
+its GKG locations did not include Malaga. The model then answered Spain, which has no
+event of the article. About 28% of the map's points stood at a country's point.
+
+**Decision.** The model also answers where in the country the story happens, in the same
+call (prompt v5: `type | place | city | region`, a "Where in the country" section after
+the place). dbt looks the names up (`int_map__headline_places`):
+
+- **Gazetteer.** GeoNames' `cities1000` (about 172,000 places of 1,000 people or more,
+  CC BY 4.0) is a monthly slow source in bronze (`geonames_cities`). Natural Earth's
+  first-level regions (1:10m, v5.1.2) give each state or province a label point, in the
+  generated seed `ref_region_label_points` (4,577 regions). Names are compared by a key
+  without case, accents or punctuation (`place_key`), the same on both engines.
+- **Lookup.** Only in the country the model named. Several cities with the name: the one
+  nearest the region the model gave, else the most populous. No city found: the region's
+  label point. A "city" that is the name of a region is that region, unless a city of
+  100,000 people or more has the name (Louisiana is the state, New York the city).
+- **Precedence** (`geo_source`): the headline's city (`headline`), then the article's best
+  event in the country, unless that event is less precise than a city and the headline
+  names a region (`headline` again), then the country's point. The panel says the place
+  was named in the headline.
+
+**Measured places.** 250 stories drawn at random from the 14,959 titled stories of the
+map window of 2026-12-17 (`validation/headline_places.py`). Claude labelled each headline
+blind, from the headline alone: the place it names below the country, a radius around it
+(a city's size, a region's), or none (`validation/headline_places_gold.csv`). As in the
+rest of this ADR, Claude never labelled for a model. 103 headlines name a place below
+the country (67 a city, 36 a region); 147 name only a country or nothing.
+
+| Point within the gold radius | Today | With the headline's place |
+|---|---|---|
+| Headline names a place (103) | 60% | **77%** (+16.5 points, 95% CI +8.7 to +25.2) |
+| ... a city (67) | 49% | 73% |
+| ... a region (36) | 81% | 83% |
+
+- 74 of the 250 stories get a headline point; 81% of those points are within the radius.
+  Only 2 are stories whose headline names no place.
+- Two rules were added after reading this sample's errors, so the result is optimistic:
+  a region name Natural Earth also lists under another region (Lancashire, among
+  Blackpool's names) goes to the region it names, and the region-named "city" rule above.
+- The misses are mostly what a headline cannot settle or the gazetteer lacks: towns that
+  share a name across states (Lansing, Urbana; the model gives no state), counties
+  (Kanawha County, Polk County; not in `cities1000`, so the state's point), districts and
+  institutions (Ghatkopar in Mumbai, Tsinghua in Beijing), and places missing from the
+  list (Kaikoura).
+
+**Types and countries did not hold by themselves.** A first version of the prompt, which
+added the city and region to the answer without separating them from the place, lowered
+the country right from 91% to 88% on 2026-12-11: the model answered "none" for more
+countries. v5 asks for the city and region last and says they never change the type or
+the place. Against v4, on the stories whose headline names a country (199 and 202) and
+the random 250 for type:
+
+| | 2026-12-11 (dev) | 2026-12-08 (fresh day) |
+|---|---|---|
+| Type right | 70% → 67% (−2.4, CI −6.0 to +1.2) | 64% → 64% (−0.8, CI −4.8 to +3.2) |
+| Country right | 91% → 90% | 92% → 93% |
+| Coloured dots right (actor test) | 83% → 83% | 59% → 67% |
+| $ per 1,000 headlines | 0.0157 → 0.0196 | 0.0161 → 0.0199 |
+
+The types that changed are mostly between neighbours (society, politics, culture, other);
+the one pattern is economy read as cooperation (6 stories over both days), which the
+actor test keeps grey. The 2.4-point drop on 2026-12-11 is within the model's own
+variation: v4 run again on that day scored 66% on type (−3.2 against its first run,
+CI −6.8 to +0.4) and 90% on country. 2026-12-11 is also the day v4 was revised on.
+
+**Consequences.**
+- Cost: about 25% more per headline, about $2 a month. Labelling took 47-55 s per 1,000
+  headlines, but so did v4 run again the same day (52 s): the time follows Bedrock's
+  load more than the prompt.
+- Labels already written keep no city or region (they are never recomputed), so stories
+  labelled before this change keep their place until they leave the map window.
+- The prompt's fingerprint changes: this table is the measurement it stands on.
+- Experiment cost: $1.4 of Bedrock.
+- Not done: the outlet's own place as a hint (a local paper settles which Urbana),
+  counties in the gazetteer. Each changes the prompt or the lookup and needs measuring.

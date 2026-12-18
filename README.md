@@ -235,8 +235,10 @@ tests/              pytest + fixtures
 - Map images are **not stored**: they load from the original outlet publishing the story.
 - Basemap: [CARTO](https://carto.com/attributions) styles with [OpenStreetMap](https://www.openstreetmap.org/copyright) data.
 - Country shapes: [Natural Earth](https://www.naturalearthdata.com/) 1:110m (public domain), via `world-atlas`;
-  the map's point for each country is Natural Earth's 1:10m label point.
-- [GeoNames](https://www.geonames.org/) (CC BY 4.0): ISO / FIPS country codes.
+  the map's point for each country, and for each state or province a headline names, is
+  Natural Earth's 1:10m label point.
+- [GeoNames](https://www.geonames.org/) (CC BY 4.0): ISO / FIPS country codes, and the
+  cities of 1,000 people or more where the map places a story whose headline names one.
 - CAMEO codes published by GDELT.
 - [UCDP](https://ucdp.uu.se/) Georeferenced Event Dataset, final and candidate (CC BY 4.0).
 - [World Bank](https://data.worldbank.org/) indicators (CC BY 4.0).
