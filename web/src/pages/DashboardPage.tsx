@@ -85,8 +85,10 @@ export default function DashboardPage() {
   )
   const until = manifest.data ? dataUntil(manifest.data) : null
 
+  const loaded = manifest.data !== undefined
   const view = useMemo(() => {
-    if (!daily.data) return null
+    // Without the manifest there are no files to ask for, and no files read as no rows.
+    if (!loaded || !daily.data) return null
     const span = dataSpan(daily.data, until)
     const period = effectivePeriod(chosenPeriod, span.availableDays)
     const window = periodWindow(span, period)
@@ -122,7 +124,7 @@ export default function DashboardPage() {
       totals,
       plotted,
     }
-  }, [daily.data, until, chosenPeriod, continentParam, type, measure, countries])
+  }, [loaded, daily.data, until, chosenPeriod, continentParam, type, measure, countries])
 
   const error = manifest.error ?? daily.error ?? countryRows.error
   if (error || !view) {

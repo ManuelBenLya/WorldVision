@@ -55,9 +55,14 @@ export function useFiles<T>(files: ManifestFile[], selection = ''): Rows<T> {
     combine: combine<T>,
   })
   // The last complete rows, kept across renders ("storing information from previous
-  // renders"). Only rows of the same selection stand in: another story shard would be wrong.
+  // renders"). Only rows of the same selection stand in: another story shard would be wrong,
+  // and so would the "no rows" of no files, which is what a page has before the manifest.
   const [kept, setKept] = useState<{ selection: string; data: T[] } | null>(null)
-  if (result.data && (kept?.data !== result.data || kept.selection !== selection)) {
+  if (
+    files.length > 0 &&
+    result.data &&
+    (kept?.data !== result.data || kept.selection !== selection)
+  ) {
     setKept({ selection, data: result.data })
   }
   const fallback = kept?.selection === selection ? kept.data : undefined

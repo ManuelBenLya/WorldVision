@@ -78,7 +78,8 @@ export default function InstabilityPage() {
   }, [index.data, countryRows.data])
 
   const error = manifest.error ?? index.error ?? countryRows.error
-  if (error || !view) {
+  // Without the manifest there are no files to ask for, and no files read as no rows.
+  if (error || !manifest.data || !view) {
     return (
       <>
         <h1>Instability index</h1>

@@ -161,6 +161,30 @@ test('the dashboard and the index page render', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+// On a slow network a cached page renders before the manifest arrives.
+for (const [path, heading, ready] of [
+  ['/dashboard', 'Dashboard', 'Stories by type'],
+  ['/instability', 'Instability index', 'No country has a score yet'],
+] as const) {
+  test(`${path} waits for a slow manifest`, async ({ page }) => {
+    const errors = collectErrors(page)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/_manifest.json', async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible()
+    await expect(page.locator('.app-main .loading')).toBeVisible()
+    release()
+    await expect(page.getByText(ready).first()).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}
+
 test('an unknown path shows the not-found page', async ({ page }) => {
   await page.goto('/no/such/page')
   await expect(page.getByRole('link', { name: /back to the map/i })).toBeVisible()
