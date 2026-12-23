@@ -90,6 +90,12 @@ export function filtersToParams(filters: MapFilters, params: URLSearchParams): U
   return next
 }
 
+/** How many filters are not at their default, the time window aside: it is always in view. */
+export function activeFilters(filters: MapFilters): number {
+  const { window } = DEFAULT_FILTERS
+  return [...filtersToParams({ ...filters, window }, new URLSearchParams()).keys()].length
+}
+
 export function windowMs(key: WindowKey): number {
   return WINDOWS.find((w) => w.key === key)?.ms ?? DAY
 }

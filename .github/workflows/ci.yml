@@ -70,11 +70,12 @@ jobs:
         working-directory: web
         run: npm run build
 
-      # The three pages on a production build, reading the fixture export above.
+      # The three pages on a production build, reading the fixture export above: a desktop
+      # and an Android phone in Chromium, an iPhone in WebKit.
       - name: Web smoke tests (Playwright)
         working-directory: web
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
           npm run e2e
 
       - uses: actions/upload-artifact@v7

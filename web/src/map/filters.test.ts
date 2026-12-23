@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { MapPoint, PlacedPoint } from '../data/types'
 import { DEFAULT_COLOURED } from '../theme'
 import {
+  activeFilters,
   colouringOf,
   daysInWindow,
   DEFAULT_FILTERS,
@@ -212,5 +213,15 @@ describe('radiusScale', () => {
     expect(scale(10)).toBe(11)
     expect(scale(6)).toBe(7)
     expect(radiusScale([point({ importance: 4 })])(4)).toBe(3)
+  })
+})
+
+describe('activeFilters', () => {
+  it('counts what differs from the defaults, the window aside', () => {
+    expect(activeFilters(DEFAULT_FILTERS)).toBe(0)
+    expect(activeFilters({ ...DEFAULT_FILTERS, window: '7d' })).toBe(0)
+    expect(
+      activeFilters({ ...DEFAULT_FILTERS, types: ['politics'], query: 'vote', blurImages: true }),
+    ).toBe(3)
   })
 })

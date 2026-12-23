@@ -1325,3 +1325,485 @@ tr[aria-selected='true'] td {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* ---------------------------------------------------------------- phones */
+
+/* The same queries as COMPACT in components/useCompact.ts: change them together. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  :root {
+    --bar: 48px;
+    --nav: 56px;
+  }
+
+  /* -------------------------------- header, and the pages' bar at the bottom */
+
+  .app {
+    padding-bottom: var(--nav);
+  }
+
+  .app-header {
+    height: var(--bar);
+    padding: 0 0.5rem 0 1rem;
+    justify-content: space-between;
+  }
+
+  .app-header nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    height: var(--nav);
+    gap: 0;
+    flex-wrap: nowrap;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+
+  .nav-link {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+    border-radius: 0;
+    font-size: 0.8rem;
+  }
+
+  .nav-link:hover,
+  .nav-link.active {
+    background: none;
+  }
+
+  .nav-link.active {
+    color: var(--accent);
+  }
+
+  .nav-link svg,
+  .sheet-button svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .theme-toggle {
+    width: 44px;
+    height: 44px;
+    border: 0;
+  }
+
+  .app-main {
+    padding: 1rem 1rem 1.5rem;
+  }
+
+  .app-footer {
+    padding: 0.75rem 1rem;
+  }
+
+  /* -------------------------------- the map fills the screen between the bars */
+
+  .app-map {
+    position: fixed;
+    inset: 0;
+    min-height: 0;
+    height: 100vh;
+    height: 100dvh;
+    overscroll-behavior: none;
+  }
+
+  .app-map .app-main {
+    position: relative;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .sheet-body > .notice {
+    margin-top: 0;
+  }
+
+  .app-map .app-main > .loading,
+  .app-map .app-main > .notice {
+    margin: 1rem;
+  }
+
+  .app-map h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .map-page,
+  .map-layout,
+  .map-column,
+  .map-frame,
+  .story-map {
+    height: 100%;
+  }
+
+  .map-layout {
+    display: block;
+  }
+
+  .story-map {
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* Over the globe: the time window and the filters, then the chat and the global stories. */
+  .map-bar,
+  .map-buttons {
+    position: absolute;
+    left: 0.5rem;
+    right: 0.5rem;
+    z-index: 1;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .map-bar {
+    top: 0.5rem;
+  }
+
+  .map-buttons {
+    top: calc(0.5rem + 44px + 0.5rem);
+    right: auto;
+  }
+
+  .map-bar .segmented {
+    flex: 1;
+    min-width: 0;
+    border-color: rgba(125, 160, 215, 0.35);
+    border-radius: var(--radius);
+    background: rgba(7, 12, 24, 0.78);
+  }
+
+  .map-bar .segmented button {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    color: #c9d4e5;
+    font-size: 0.9rem;
+  }
+
+  .map-bar .segmented button[aria-pressed='true'] {
+    background: rgba(125, 160, 215, 0.3);
+    color: #ffffff;
+  }
+
+  .map-bar .segmented,
+  .map-global-button {
+    height: 44px;
+  }
+
+  .map-global-button {
+    white-space: nowrap;
+  }
+
+  .story-map .maplibregl-ctrl-top-right {
+    top: calc(1rem + 88px);
+  }
+
+  .story-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Just above the lowered sheet (PEEK in map/sheet.ts), which hides both when it rises. */
+  .story-map .maplibregl-ctrl-bottom-right {
+    bottom: 124px;
+  }
+
+  .map-legend {
+    left: 0.5rem;
+    bottom: calc(124px + 2.9rem);
+    max-width: calc(100% - 4rem);
+    padding: 0.35rem 0.6rem;
+    font-size: 0.75rem;
+  }
+
+  /* -------------------------------- the panel: a sheet over the map */
+
+  .sheet {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px 14px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.35);
+    transition: height 0.25s cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+
+  .sheet[data-dragging] {
+    transition: none;
+  }
+
+  .sheet-handle {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 52px;
+    padding: 6px 0.25rem 0 1rem;
+    cursor: grab;
+    /* The handle takes the whole gesture: the browser neither scrolls nor refreshes. */
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .sheet-handle::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 2px;
+    background: var(--border-strong);
+  }
+
+  .sheet-handle h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .sheet-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 1rem 1rem;
+  }
+
+  .sheet[data-snap='peek'] .sheet-body {
+    overflow: hidden;
+  }
+
+  .sheet .story-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+  }
+
+  /* The sheet's handle has the title. */
+  .sheet .panel-heading {
+    display: none;
+  }
+
+  /* The headline first: it is what a half or lowered sheet has room for. */
+  .sheet .story-title {
+    order: -2;
+  }
+
+  .sheet .story-meta {
+    order: -1;
+  }
+
+  .sheet .top-ten {
+    margin-top: 0;
+  }
+
+  .sheet .top-ten-list {
+    margin-top: 0;
+  }
+
+  .sheet .app-footer {
+    margin: 1.5rem -1rem 0;
+  }
+
+  /* -------------------------------- the filters, full screen */
+
+  .filters-dialog {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--text-primary);
+    background: var(--page);
+    overscroll-behavior: contain;
+  }
+
+  .filters-dialog header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 56px;
+    padding: 0 0.25rem 0 1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .filters-dialog h2 {
+    flex: 1;
+    margin: 0;
+  }
+
+  .filters-dialog .filter-bar {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 1rem;
+    min-height: calc(100% - 56px);
+    margin: 0;
+    padding: 1rem 1rem 0;
+  }
+
+  .filters-dialog .segmented {
+    display: flex;
+  }
+
+  .filters-dialog .segmented button {
+    flex: 1;
+    min-height: 40px;
+  }
+
+  .filters-dialog input[type='search'],
+  .filters-dialog select,
+  .filters-dialog .multiselect summary {
+    min-height: 44px;
+  }
+
+  .filters-dialog .multiselect summary {
+    display: flex;
+    align-items: center;
+  }
+
+  /* The options open in the page: a floating list would scroll inside a scrolling form. */
+  .filters-dialog .multiselect-panel {
+    position: static;
+    max-height: none;
+    box-shadow: none;
+  }
+
+  .filters-dialog .multiselect-panel input[type='search'] {
+    width: 100%;
+  }
+
+  .filters-dialog .multiselect-actions button {
+    min-height: 40px;
+    padding: 0 1rem;
+    font-size: 0.9rem;
+  }
+
+  .filters-dialog .multiselect-panel label,
+  .filters-dialog .toggle {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .filters-dialog input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+
+  .filters-done {
+    position: sticky;
+    bottom: 0;
+    margin: auto -1rem 0;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .filters-done .button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* A phone on its side (SIDEWAYS in useCompact.ts): too low for bars and a sheet at the
+   bottom. The pages go in the header and the panel on the right (SIDE_SHARE in sheet.ts). */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 767px),
+  (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  :root {
+    --bar: 44px;
+    --nav: 0px;
+  }
+
+  .app-header nav {
+    position: static;
+    height: 100%;
+    border: 0;
+    max-width: 24rem;
+  }
+
+  .nav-link {
+    flex-direction: row;
+    gap: 0.35rem;
+  }
+
+  .sheet {
+    inset: 0 0 0 auto;
+    width: 44%;
+    border-radius: 0;
+    transition: none;
+  }
+
+  .sheet[data-snap='peek'] .sheet-body {
+    overflow-y: auto;
+  }
+
+  .sheet-handle {
+    height: 44px;
+    padding-top: 0;
+    cursor: default;
+    touch-action: auto;
+  }
+
+  .sheet-handle::before {
+    display: none;
+  }
+
+  .map-bar,
+  .map-buttons {
+    right: calc(44% + 0.5rem);
+  }
+
+  .story-map .maplibregl-ctrl-top-right,
+  .story-map .maplibregl-ctrl-bottom-right {
+    right: 44%;
+  }
+
+  .story-map .maplibregl-ctrl-bottom-right,
+  .map-legend {
+    bottom: 0;
+  }
+
+  .map-legend {
+    max-width: 50%;
+  }
+}

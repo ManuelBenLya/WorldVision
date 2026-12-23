@@ -21,6 +21,7 @@ import { basemapStyle, spaceStyle } from './basemap'
 import type { MapView } from './filters'
 import { radiusScale, spiralPositions } from './filters'
 import { FOCUS_MIN_RADIUS, Ripples } from './ripple'
+import type { Cover } from './sheet'
 import { idleSpin } from './spin'
 
 // MapLibre finds its worker next to its own module, which a bundler moves: point at it.
@@ -31,6 +32,8 @@ const GLOW = 'stories-glow'
 const DENSITY = 'density'
 /** Pixels around the pointer that still count as a hit: targets larger than the dots. */
 const HIT_SLOP = 5
+/** The same for a finger, which covers the dot it aims at. */
+const TOUCH_SLOP = 16
 /** Opening a story from the chat's answer zooms in at least this far. */
 const FOCUS_ZOOM = 3.2
 /** Pixels between a cited story's point and the bottom of its number. */
@@ -47,6 +50,9 @@ interface Props {
   /** The stories the chat's answer cites, numbered as in the answer. Drawn whatever the
    *  filters, at their own position; selecting one flies to it with a wider pulse. */
   cited?: Cited[]
+  /** The part of the map under a phone's sheet and buttons, for the map's size: the camera
+   *  centres the globe, and the open story, in the rest. */
+  cover?: ((width: number, height: number) => Cover) | undefined
 }
 
 const NO_CITATIONS: Cited[] = []
@@ -150,6 +156,12 @@ function tooltip(story: MapPoint): HTMLElement {
   return box
 }
 
+/** The whole globe on a phone, a bit closer where there is room. */
+function startZoom(width: number): number {
+  const GLOBE_AT_ZOOM_0 = 512 / Math.PI
+  return Math.min(1.9, Math.log2((width * 1.02) / GLOBE_AT_ZOOM_0))
+}
+
 /** Degrees of arc between two points on the sphere. */
 function arcDegrees([lng1, lat1]: Position, [lng2, lat2]: Position): number {
   const rad = Math.PI / 180
@@ -183,13 +195,14 @@ export function StoryMap({
   selected,
   onSelect,
   cited = NO_CITATIONS,
+  cover,
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const drawn = useMemo(() => layout(shown, colouring), [shown, colouring])
-  const latest = useRef({ shown, drawn, matching, view, selected, onSelect, cited })
+  const latest = useRef({ shown, drawn, matching, view, selected, onSelect, cited, cover })
   useLayoutEffect(() => {
-    latest.current = { shown, drawn, matching, view, selected, onSelect, cited }
+    latest.current = { shown, drawn, matching, view, selected, onSelect, cited, cover }
   })
   const updaters = useRef<{
     applyStories: () => void
@@ -197,6 +210,7 @@ export function StoryMap({
     applySelection: () => void
     applyDensity: () => void
     applyCited: () => void
+    applyCover: () => void
   } | null>(null)
 
   // Create the map once.
@@ -207,7 +221,7 @@ export function StoryMap({
       style: basemapStyle(),
       transformStyle: spaceStyle,
       center: [12, 22],
-      zoom: 1.9,
+      zoom: startZoom(container.current.clientWidth),
       minZoom: 0.8,
       maxZoom: 14,
       // Sharp on high-density screens without drawing 9x the pixels on a 3x phone.
@@ -235,6 +249,15 @@ export function StoryMap({
     let hovered: number | null = null
     let selectedFeature: number | null = null
     let densityStale = true
+    // The open story a phone's camera last centred: a data refresh does not do it again.
+    let centred: string | null = null
+    /** What the sheet covers now, or null on a wide screen, where nothing covers the map. */
+    const covered = (): Cover | null => {
+      const { clientWidth, clientHeight } = map.getContainer()
+      return latest.current.cover?.(clientWidth, clientHeight) ?? null
+    }
+    let padding = covered()
+    if (padding) map.setPadding(padding)
 
     const install = () => {
       const { shown: s, drawn } = latest.current
@@ -370,15 +393,30 @@ export function StoryMap({
         )
         if (flownTo !== cite.story_id) {
           flownTo = cite.story_id
+          centred = cite.story_id
           spin.interrupt()
-          map.flyTo({ center: at, zoom: Math.max(map.getZoom(), FOCUS_ZOOM), duration: 1400 })
+          map.flyTo({
+            center: at,
+            zoom: Math.max(map.getZoom(), FOCUS_ZOOM),
+            duration: 1400,
+            ...(padding && { padding }),
+          })
         }
         return
       }
       flownTo = null
       ripples.select(target ?? null)
-      if (!target) return
+      if (!target) {
+        centred = null
+        return
+      }
       spin.interrupt()
+      if (padding) {
+        if (centred === storyId) return
+        centred = storyId
+        map.easeTo({ center: target.at, padding, duration: 700 })
+        return
+      }
       // Chosen from the list on the far side of the globe: turn it into view.
       const center = map.getCenter()
       const point = map.project(target.at)
@@ -388,6 +426,27 @@ export function StoryMap({
       if (offscreen || far || !onNearSide(map, target.at)) {
         map.easeTo({ center: target.at, duration: 900 })
       }
+    }
+
+    // The sheet moved: the globe follows into the part it leaves free, with the open story
+    // in the middle when that part shrinks.
+    const applyCover = () => {
+      const next = covered()
+      const shrinks = (next?.bottom ?? 0) > (padding?.bottom ?? 0)
+      const { drawn, shown: s, selected: storyId } = latest.current
+      const target = drawn[storyId === null ? -1 : s.findIndex((p) => p.story_id === storyId)]
+      const same =
+        next?.top === padding?.top &&
+        next?.bottom === padding?.bottom &&
+        next?.right === padding?.right
+      padding = next
+      if (same) return
+      spin.interrupt()
+      map.easeTo({
+        padding: next ?? { top: 0, bottom: 0, left: 0, right: 0 },
+        ...(target && shrinks && { center: target.at }),
+        duration: 300,
+      })
     }
 
     /** Where a cited story is drawn: its dot's spiral position, or its own point when the
@@ -429,12 +488,19 @@ export function StoryMap({
       map.getCanvas().style.cursor = ''
     }
 
-    /** The index of the story drawn nearest the pointer, within HIT_SLOP of its dot. */
+    // A finger has no hover: the browser still sends a mouse move with each tap.
+    let touching = false
+    const onPointer = (event: PointerEvent) => {
+      touching = event.pointerType === 'touch'
+    }
+
+    /** The index of the story drawn nearest the pointer, within reach of its dot. */
     const storyAt = (point: { x: number; y: number }): number | null => {
       if (latest.current.view === 'density' || !map.getLayer(STORIES)) return null
+      const slop = touching ? TOUCH_SLOP : HIT_SLOP
       const box: [PointLike, PointLike] = [
-        [point.x - HIT_SLOP, point.y - HIT_SLOP],
-        [point.x + HIT_SLOP, point.y + HIT_SLOP],
+        [point.x - slop, point.y - slop],
+        [point.x + slop, point.y + slop],
       ]
       let best: number | null = null
       let bestDistance = Infinity
@@ -443,7 +509,7 @@ export function StoryMap({
         if (!d) continue
         const p = map.project(d.at)
         const distance = Math.hypot(p.x - point.x, p.y - point.y)
-        if (distance > d.radius + HIT_SLOP || !onNearSide(map, d.at)) continue
+        if (distance > d.radius + slop || !onNearSide(map, d.at)) continue
         if (distance < bestDistance) {
           best = d.id
           bestDistance = distance
@@ -481,10 +547,15 @@ export function StoryMap({
       clearHover()
     }
     map.on('mousemove', (event) => {
+      if (touching) return
       pointer = event.point
       if (!frame) frame = requestAnimationFrame(onFrame)
     })
     map.getCanvas().addEventListener('mouseleave', onLeave)
+    for (const type of ['pointerdown', 'pointermove'] as const) {
+      map.getContainer().addEventListener(type, onPointer, { capture: true })
+    }
+    map.on('resize', applyCover)
     map.on('click', (event) => {
       // A numbered marker handles its own clicks.
       const target = event.originalEvent.target
@@ -498,11 +569,21 @@ export function StoryMap({
     })
     map.on('style.load', install)
 
-    updaters.current = { applyStories, applyView, applySelection, applyDensity, applyCited }
+    updaters.current = {
+      applyStories,
+      applyView,
+      applySelection,
+      applyDensity,
+      applyCited,
+      applyCover,
+    }
     return () => {
       cancelAnimationFrame(frame)
       for (const { marker } of citeMarkers) marker.remove()
       map.getCanvas().removeEventListener('mouseleave', onLeave)
+      for (const type of ['pointerdown', 'pointermove'] as const) {
+        map.getContainer().removeEventListener(type, onPointer, { capture: true })
+      }
       spin.dispose()
       ripples.remove()
       popup.remove()
@@ -521,6 +602,10 @@ export function StoryMap({
   useEffect(() => {
     if (mapRef.current?.getLayer(STORIES)) updaters.current?.applyView()
   }, [view])
+  // Before the selection, whose camera move goes to the part the sheet leaves free.
+  useEffect(() => {
+    updaters.current?.applyCover()
+  }, [cover])
   useEffect(() => {
     if (mapRef.current?.getLayer(STORIES)) updaters.current?.applySelection()
   }, [selected])
