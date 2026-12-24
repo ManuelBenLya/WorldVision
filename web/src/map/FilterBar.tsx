@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MultiSelect } from '../components/MultiSelect'
+import { Segmented } from '../components/Segmented'
 import { fmtInt } from '../format'
 import { TOP_N, WINDOWS } from './filters'
 import type { MapFilters } from './filters'
@@ -26,21 +27,103 @@ export function WindowPicker({
   short = false,
 }: Pick<FilterBarProps, 'filters' | 'update'> & { short?: boolean }) {
   return (
-    <fieldset className="segmented" aria-label="Time window">
-      {WINDOWS.map((w) => (
-        <button
-          key={w.key}
-          type="button"
-          aria-pressed={filters.window === w.key}
-          aria-label={short ? w.label : undefined}
-          onClick={() => {
-            update({ window: w.key })
+    <Segmented
+      label="Time window"
+      hideLabel={short}
+      options={WINDOWS.map((w) =>
+        short
+          ? { value: w.key, label: w.key, fullName: w.label }
+          : { value: w.key, label: w.label },
+      )}
+      value={filters.window}
+      onChange={(window) => {
+        update({ window })
+      }}
+    />
+  )
+}
+
+/**
+ * How the stories are drawn, not which ones: under the map on a wide screen, with the
+ * filters in the phone's dialog.
+ */
+export function DisplayControls({
+  filters,
+  update,
+  colourOptions,
+  selectedColoured,
+  onPhone = false,
+}: Pick<FilterBarProps, 'filters' | 'update' | 'colourOptions' | 'selectedColoured' | 'onPhone'>) {
+  return (
+    <>
+      <Segmented
+        label="Colour by"
+        options={[
+          {
+            value: 'topics',
+            label: 'Topics',
+            title: 'Colour politics, economy and culture',
+          },
+          {
+            value: 'events',
+            label: 'Events',
+            title: 'Colour conflict, protests and cooperation confirmed by their events',
+          },
+        ]}
+        value={filters.colourBy}
+        onChange={(colourBy) => {
+          update({ colourBy })
+        }}
+      />
+      {filters.colourBy === 'topics' && (
+        <MultiSelect
+          label="Coloured types"
+          options={colourOptions}
+          selected={selectedColoured}
+          onChange={(coloured) => {
+            update({ coloured })
+          }}
+          placeholder="None"
+          inline={onPhone}
+        />
+      )}
+      <Segmented
+        label="Draw as"
+        options={[
+          { value: 'stories', label: 'Stories' },
+          { value: 'density', label: 'Density' },
+        ]}
+        value={filters.view}
+        onChange={(view) => {
+          update({ view })
+        }}
+      />
+      <label className="field">
+        <span className="field-label">Maximum stories</span>
+        <select
+          value={filters.topN}
+          onChange={(e) => {
+            update({ topN: Number(e.target.value) })
           }}
         >
-          {short ? w.key : w.label}
-        </button>
-      ))}
-    </fieldset>
+          {[250, 500, TOP_N.default, 1000, 2000, 3000, TOP_N.max].map((n) => (
+            <option key={n} value={n}>
+              {fmtInt(n)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="toggle" title="Useful with violent content.">
+        <input
+          type="checkbox"
+          checked={filters.blurImages}
+          onChange={(e) => {
+            update({ blurImages: e.target.checked })
+          }}
+        />
+        Blur images
+      </label>
+    </>
   )
 }
 
@@ -98,6 +181,7 @@ export function FilterBar({
           update({ types })
         }}
         placeholder="None"
+        inline={onPhone}
       />
       <MultiSelect
         label="Countries"
@@ -106,6 +190,7 @@ export function FilterBar({
         onChange={(countries) => {
           update({ countries })
         }}
+        inline={onPhone}
       />
       <label className="field">
         <span className="field-label">Search headlines</span>
@@ -118,65 +203,6 @@ export function FilterBar({
           }}
         />
       </label>
-      <label className="field">
-        <span className="field-label">Maximum stories</span>
-        <select
-          value={filters.topN}
-          onChange={(e) => {
-            update({ topN: Number(e.target.value) })
-          }}
-        >
-          {[250, 500, TOP_N.default, 1000, 2000, 3000, TOP_N.max].map((n) => (
-            <option key={n} value={n}>
-              {fmtInt(n)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <fieldset className="segmented" aria-label="Colour by">
-        {(['topics', 'events'] as const).map((colourBy) => (
-          <button
-            key={colourBy}
-            type="button"
-            aria-pressed={filters.colourBy === colourBy}
-            title={
-              colourBy === 'topics'
-                ? 'Colour politics, economy and culture'
-                : 'Colour conflict, protests and cooperation confirmed by their events'
-            }
-            onClick={() => {
-              update({ colourBy })
-            }}
-          >
-            {colourBy === 'topics' ? 'Topics' : 'Events'}
-          </button>
-        ))}
-      </fieldset>
-      {filters.colourBy === 'topics' && (
-        <MultiSelect
-          label="Coloured types"
-          options={colourOptions}
-          selected={selectedColoured}
-          onChange={(coloured) => {
-            update({ coloured })
-          }}
-          placeholder="None"
-        />
-      )}
-      <fieldset className="segmented" aria-label="View">
-        {(['stories', 'density'] as const).map((view) => (
-          <button
-            key={view}
-            type="button"
-            aria-pressed={filters.view === view}
-            onClick={() => {
-              update({ view })
-            }}
-          >
-            {view === 'stories' ? 'Stories' : 'Density'}
-          </button>
-        ))}
-      </fieldset>
       <label
         className="toggle"
         title="23% of events only name the country: they would all be drawn at its centre."
@@ -190,16 +216,15 @@ export function FilterBar({
         />
         Country-level stories
       </label>
-      <label className="toggle" title="Useful with violent content.">
-        <input
-          type="checkbox"
-          checked={filters.blurImages}
-          onChange={(e) => {
-            update({ blurImages: e.target.checked })
-          }}
+      {onPhone && (
+        <DisplayControls
+          filters={filters}
+          update={update}
+          colourOptions={colourOptions}
+          selectedColoured={selectedColoured}
+          onPhone
         />
-        Blur images
-      </label>
+      )}
       {children}
     </form>
   )

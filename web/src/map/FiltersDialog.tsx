@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Icon } from '../components/Icon'
 import { fmtInt } from '../format'
 import { FilterBar } from './FilterBar'
 import type { FilterBarProps } from './FilterBar'
@@ -39,9 +40,7 @@ export function FiltersDialog({
           </button>
         )}
         <button type="button" className="sheet-button" aria-label="Close" onClick={onClose}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
+          <Icon name="close" />
         </button>
       </header>
       <FilterBar {...filterBar} onPhone onDone={onClose}>

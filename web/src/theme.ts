@@ -166,9 +166,11 @@ export const SPACE = {
   ink: '#e6edf7',
 } as const
 
-export const SURFACE: Record<Mode, string> = { light: '#ffffff', dark: '#191919' }
-export const INK: Record<Mode, string> = { light: '#191919', dark: '#efefef' }
-export const NO_DATA: Record<Mode, string> = { light: '#efefef', dark: '#383838' }
+/** The cards the charts sit on (--surface in styles.css): the dark one is the globe's navy,
+ *  and the eight hues pass validate_palette.js --mode dark on it. */
+export const SURFACE: Record<Mode, string> = { light: '#ffffff', dark: '#101a2b' }
+/** Neutral, unlike the blue ramp's low end. */
+export const NO_DATA: Record<Mode, string> = { light: '#e4e4e4', dark: '#3b3b3b' }
 
 /** Sequential blue ramp, 100 → 700. */
 export const SEQUENTIAL_BLUE = [

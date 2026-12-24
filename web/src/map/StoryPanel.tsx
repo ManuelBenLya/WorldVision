@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { Icon } from '../components/Icon'
+import { TableScroll } from '../components/TableScroll'
 import type { MapPoint, StoryDetails, StoryEvent, StoryHeadline } from '../data/types'
 import {
   decodeEntities,
@@ -80,39 +83,32 @@ export function StoryPanel({
   const organizations = splitNames(story.organizations_raw)
   return (
     <section className="story-panel" aria-label="Story details">
-      {image ? (
-        <figure className={blurImages ? 'story-image blurred' : 'story-image'}>
-          <img src={image} alt="" referrerPolicy="no-referrer" loading="lazy" />
-          <figcaption>
-            {blurImages ? 'Hover to see the image · ' : ''}Image loaded from the original outlet.
-          </figcaption>
-        </figure>
-      ) : (
-        <div
-          className="story-image-placeholder"
-          style={{ background: `${color}22` }}
-          aria-hidden="true"
-        >
-          📰
-        </div>
-      )}
-      <h2 className="story-title">
-        {url ? (
-          <a href={url} target="_blank" rel="noreferrer">
-            {decodeEntities(story.title)}
-          </a>
-        ) : (
-          decodeEntities(story.title)
-        )}
-      </h2>
+      <div className="panel-top">
+        <span className="type-chip">
+          <Swatch color={color} hollow={isHollow(group)} />
+          {storyTypeLabel(story)}
+        </span>
+        <button type="button" className="button button-close" onClick={onClose}>
+          <Icon name="close" />
+          {closeLabel}
+        </button>
+      </div>
+      <h2 className="story-title">{decodeEntities(story.title)}</h2>
       <p className="story-meta">
-        <Swatch color={color} hollow={isHollow(group)} />
-        {[storyTypeLabel(story), story.topic_name].filter(Boolean).join(' · ')} ·{' '}
         <strong>{story.source_name}</strong>
         {others > 0 && ` and ${fmtInt(others)} more outlets`}
+        {story.topic_name && ` · ${story.topic_name}`}
       </p>
+      {image && <StoryImage key={image} src={image} blurred={blurImages} />}
+      {url && (
+        <a className="button primary story-read" href={url} target="_blank" rel="noreferrer">
+          Read the story at the source
+          <Icon name="external" />
+          <span className="visually-hidden">(opens in a new tab)</span>
+        </a>
+      )}
       <dl className="story-metrics">
-        <div title="How widely the story was covered: the number of different headlines that tell it (copies of one headline across outlets count once), with GDELT's counts breaking ties, plus a bonus for countries with less news so that one country does not fill the map. On a log scale. The rank is among the stories that match the filters.">
+        <div>
           <dt>Importance</dt>
           <dd>
             {fmtDecimal(story.importance)}
@@ -123,11 +119,11 @@ export function StoryPanel({
             )}
           </dd>
         </div>
-        <div title="Outlets that published the story, across all its headlines.">
+        <div>
           <dt>Outlets</dt>
           <dd>{fmtInt(story.n_outlets)}</dd>
         </div>
-        <div title="GDELT's tone of the article's wording: the share of positive words minus the share of negative ones, in percent. Most stories fall between -8 and +5. It describes the language, not how serious the event is.">
+        <div>
           <dt>Tone</dt>
           <dd>
             {fmtSigned(story.tone)}
@@ -135,6 +131,23 @@ export function StoryPanel({
           </dd>
         </div>
       </dl>
+      <details className="story-help">
+        <summary>What these numbers mean</summary>
+        <p>
+          <strong>Importance</strong> is how widely the story was covered: the number of different
+          headlines that tell it (copies of one headline across outlets count once), with GDELT's
+          counts breaking ties, plus a bonus for countries with less news so that one country does
+          not fill the map. On a log scale. The rank is among the stories that match the filters.
+        </p>
+        <p>
+          <strong>Outlets</strong> are those that published the story, across all its headlines.
+        </p>
+        <p>
+          <strong>Tone</strong> is GDELT's reading of the article's wording: the share of positive
+          words minus the share of negative ones, in percent. Most stories fall between -8 and +5.
+          It describes the language, not how serious the event is.
+        </p>
+      </details>
       <dl className="story-facts">
         <dt>What</dt>
         <dd>
@@ -173,42 +186,71 @@ export function StoryPanel({
       {headlines.length > 0 && <RelatedHeadlines headlines={headlines} />}
       <details className="story-events">
         <summary>Extracted CAMEO events ({fmtInt(events.length)})</summary>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Event</th>
-                <th>Actor 1</th>
-                <th>Actor 2</th>
-                <th>Location</th>
-                <th className="num">Sources</th>
+        <TableScroll label="Extracted CAMEO events">
+          <thead>
+            <tr>
+              <th scope="col">Event</th>
+              <th scope="col">Actor 1</th>
+              <th scope="col">Actor 2</th>
+              <th scope="col">Location</th>
+              <th scope="col" className="num">
+                Sources
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {events.map((e) => (
+              <tr key={e.event_id}>
+                <td>{e.event_description ?? e.event_code}</td>
+                <td>{e.actor1_name ? titleCase(e.actor1_name) : ''}</td>
+                <td>{e.actor2_name ? titleCase(e.actor2_name) : ''}</td>
+                <td>{e.location_name}</td>
+                <td className="num">{fmtInt(e.num_sources)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {events.map((e) => (
-                <tr key={e.event_id}>
-                  <td>{e.event_description ?? e.event_code}</td>
-                  <td>{e.actor1_name ? titleCase(e.actor1_name) : ''}</td>
-                  <td>{e.actor2_name ? titleCase(e.actor2_name) : ''}</td>
-                  <td>{e.location_name}</td>
-                  <td className="num">{fmtInt(e.num_sources)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </TableScroll>
       </details>
-      <div className="story-actions">
-        {url && (
-          <a className="button primary" href={url} target="_blank" rel="noreferrer">
-            Read the story at the source ↗
-          </a>
-        )}
-        <button type="button" className="button" onClick={onClose}>
-          {closeLabel}
-        </button>
-      </div>
     </section>
+  )
+}
+
+/**
+ * The outlet's own picture, or nothing when it does not load: many outlets refuse to
+ * serve theirs to other pages. A blurred one is shown by a button, not on hover: a finger
+ * and a keyboard have none.
+ */
+function StoryImage({ src, blurred }: { src: string; blurred: boolean }) {
+  const [failed, setFailed] = useState(false)
+  const [revealed, setRevealed] = useState(false)
+  if (failed) return null
+  const hidden = blurred && !revealed
+  return (
+    <figure className={hidden ? 'story-image blurred' : 'story-image'}>
+      <div className="story-image-frame">
+        <img
+          src={src}
+          alt=""
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          onError={() => {
+            setFailed(true)
+          }}
+        />
+        {blurred && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              setRevealed(hidden)
+            }}
+          >
+            {hidden ? 'Show the image' : 'Blur the image'}
+          </button>
+        )}
+      </div>
+      <figcaption>Image loaded from the original outlet.</figcaption>
+    </figure>
   )
 }
 
@@ -249,7 +291,8 @@ function RelatedHeadlines({ headlines }: { headlines: StoryHeadline[] }) {
   )
 }
 
-/** Story titles as buttons (keyboard friendly), each with its mark on the map. */
+/** Story titles as buttons (keyboard friendly), each with its mark on the map and, since a
+ *  colour alone does not say it, its type in words. */
 function StoryButtons({
   stories,
   mode,
@@ -265,6 +308,7 @@ function StoryButtons({
     <ol className="top-stories">
       {stories.map((story) => {
         const group = storyGroup(story, colouring)
+        const place = story.geo_source === 'global' ? null : story.location_name
         return (
           <li key={story.story_id}>
             <button
@@ -274,11 +318,13 @@ function StoryButtons({
               }}
             >
               <Swatch color={groupColor(group, mode)} hollow={isHollow(group)} />
-              <span>
-                {decodeEntities(story.title)}
-                {story.n_stories > 1 && (
-                  <small className="related-count">{relatedHeadlines(story.n_stories)}</small>
-                )}
+              <span className="story-line">
+                <span className="story-line-title">{decodeEntities(story.title)}</span>
+                <small>
+                  {[storyTypeLabel(story), place, relatedHeadlines(story.n_stories)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
               </span>
             </button>
           </li>
@@ -301,9 +347,9 @@ export function TopStories({
   onSelect: (storyId: string) => void
 }) {
   return (
-    <section className="story-panel" aria-label="Top stories">
-      <h2 className="panel-heading">Click a point on the map</h2>
-      <p className="caption">Or start with the top stories of the window:</p>
+    <section className="story-panel" aria-label="Most covered now">
+      <h2 className="panel-heading">Most covered now</h2>
+      <p className="caption">Open a story here, or click a point on the globe.</p>
       <StoryButtons
         stories={shown.slice(0, 6)}
         mode={mode}

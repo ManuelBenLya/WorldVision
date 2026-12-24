@@ -32,8 +32,8 @@ export function TopTen({
   const note = (
     <p className="caption">
       The most important stories that match the filters{inSheet ? '' : ' above'}: those told by the
-      most different headlines, with a bonus for countries with less news.{' '}
-      {inSheet ? 'Tap' : 'Click'} one to open it on the map.
+      most different headlines, with a bonus for countries with less news. Select one to open it on
+      the map.
     </p>
   )
   return (

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Notice } from '../components/Notice'
 import { decodeEntities, fmtDay } from '../format'
 import { MAX_QUESTION_CHARS } from './api'
 import type { AskStory, AskTurn } from './api'
@@ -85,18 +86,18 @@ export function AskPanel({
         )}
       </ol>
 
-      {chat.error && <p className="notice notice-error">{chat.error.message}</p>}
+      {chat.error && <Notice tone="error">{chat.error.message}</Notice>}
       {chat.available === false && !chat.error && (
-        <p className="notice notice-warning">
+        <Notice tone="warning">
           The chat is not available right now{examples.length ? ': the examples still are.' : '.'}
-        </p>
+        </Notice>
       )}
       {budgetSpent && (
-        <p className="notice notice-warning">
+        <Notice tone="warning">
           {chat.quota?.budget_spent === 'month'
             ? 'The chat has spent this month’s budget. Questions open again on the 1st (UTC); the examples stay open.'
             : 'The chat has spent today’s budget. Questions open again at midnight UTC; the examples stay open.'}
-        </p>
+        </Notice>
       )}
 
       {chat.full ? (

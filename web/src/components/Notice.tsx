@@ -1,3 +1,5 @@
+import { Icon } from './Icon'
+
 export function Notice({
   tone = 'info',
   children,
@@ -7,7 +9,8 @@ export function Notice({
 }) {
   return (
     <div className={`notice notice-${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
-      {children}
+      <Icon name={tone === 'info' ? 'info' : 'warning'} />
+      <div>{children}</div>
     </div>
   )
 }
@@ -29,5 +32,9 @@ export function DataState({ error, loading }: { error: Error | null; loading: bo
       </Notice>
     )
   }
-  return loading ? <p className="loading">Loading data…</p> : null
+  return loading ? (
+    <p className="loading" role="status">
+      Loading data…
+    </p>
+  ) : null
 }

@@ -15,18 +15,19 @@ export function spinStep(zoom: number): number {
   return (DEGREES_PER_SECOND * (MAX_SPIN_ZOOM - zoom)) / (MAX_SPIN_ZOOM - FULL_SPEED_ZOOM)
 }
 
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * Turns the globe slowly while nobody touches it, as MapLibre's "animate a globe" example
  * does: one linear one-second `easeTo` after another. Any pointer, wheel, touch or key
  * on the map stops it; it starts again after IDLE_MS. `canSpin` vetoes it (a story is open).
- * Returns `interrupt` (stop now, restart the idle wait) and `dispose`.
+ * Returns `interrupt` (stop now, restart the idle wait), `start` (turn now, without the
+ * wait) and `dispose`.
  */
 export function idleSpin(
   map: MapLibreMap,
   canSpin: () => boolean,
-): { interrupt: () => void; dispose: () => void } {
+): { interrupt: () => void; start: () => void; dispose: () => void } {
   let spinning = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -41,13 +42,16 @@ export function idleSpin(
     map.easeTo({ center, duration: 1000, easing: (t) => t })
   }
 
+  const start = () => {
+    clearTimeout(timer)
+    if (spinning || reducedMotion() || !canSpin() || document.hidden) return
+    spinning = true
+    step()
+  }
+
   const wait = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => {
-      if (reducedMotion() || !canSpin() || document.hidden) return
-      spinning = true
-      step()
-    }, IDLE_MS)
+    timer = setTimeout(start, IDLE_MS)
   }
 
   const interrupt = () => {
@@ -77,6 +81,7 @@ export function idleSpin(
 
   return {
     interrupt,
+    start,
     dispose: () => {
       clearTimeout(timer)
       spinning = false

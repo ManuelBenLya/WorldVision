@@ -6,7 +6,8 @@ import world from 'world-atlas/countries-110m.json'
 import type { Mode } from '../theme'
 import { BAR, NO_DATA, SURFACE } from '../theme'
 
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
+/** The page's (--font in styles.css). */
+const FONT = 'var(--font)'
 
 const compactNumber = new Intl.NumberFormat('en-US', { notation: 'compact' })
 
@@ -27,7 +28,7 @@ export function baseStyle(): PlotOptions['style'] {
     background: 'transparent',
     color: 'var(--text-secondary)',
     fontFamily: FONT,
-    fontSize: '12px',
+    fontSize: '13px',
   }
 }
 

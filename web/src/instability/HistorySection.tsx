@@ -17,6 +17,8 @@ import {
 } from '../charts/series'
 import type { Line, Range } from '../charts/series'
 import { MultiSelect } from '../components/MultiSelect'
+import { Segmented } from '../components/Segmented'
+import { TableScroll } from '../components/TableScroll'
 import type { Country, CountryIndex } from '../data/types'
 import { fmtDay, fmtInt, fmtMonth } from '../format'
 import type { Mode } from '../theme'
@@ -33,7 +35,12 @@ const SCORES = {
 } as const
 type Score = keyof typeof SCORES
 
-const RANGE_LABELS: Record<Range, string> = { '1m': '1 m', '3m': '3 m', '6m': '6 m', all: 'All' }
+const RANGE_LABELS: Record<Range, string> = {
+  '1m': '1 month',
+  '3m': '3 months',
+  '6m': '6 months',
+  all: 'All',
+}
 const DEFAULT_RANGE: Range = '3m'
 
 function fmtScore(value: number | null | undefined): string {
@@ -81,7 +88,7 @@ export function HistorySection({
 
   if (!layout) return null
   return (
-    <section className="history-section">
+    <section className="card history-section">
       <div className="section-heading">
         <h2>History by country</h2>
         <label className="field inline">
@@ -100,20 +107,18 @@ export function HistorySection({
           </select>
         </label>
       </div>
-      <fieldset className="segmented" aria-label="View">
-        {(['lines', 'heatmap'] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={v === view}
-            onClick={() => {
-              set('view', v === 'lines' ? null : v)
-            }}
-          >
-            {v === 'lines' ? 'Time series' : 'Heatmap'}
-          </button>
-        ))}
-      </fieldset>
+      <Segmented
+        label="View"
+        hideLabel
+        options={[
+          { value: 'lines', label: 'Time series' },
+          { value: 'heatmap', label: 'Heatmap' },
+        ]}
+        value={view}
+        onChange={(v) => {
+          set('view', v === 'lines' ? null : v)
+        }}
+      />
       {view === 'lines' ? (
         <LinesView
           layout={layout}
@@ -259,20 +264,17 @@ function LinesView({
   return (
     <>
       <div className="filter-bar">
-        <fieldset className="segmented" aria-label="Lines">
-          {([false, true] as const).map((c) => (
-            <button
-              key={String(c)}
-              type="button"
-              aria-pressed={c === compare}
-              onClick={() => {
-                set('lines', c ? 'compare' : null)
-              }}
-            >
-              {c ? 'Compare' : 'Top of a continent'}
-            </button>
-          ))}
-        </fieldset>
+        <Segmented
+          label="Lines"
+          options={[
+            { value: 'top', label: 'Top of a continent' },
+            { value: 'compare', label: 'Compare' },
+          ]}
+          value={compare ? 'compare' : 'top'}
+          onChange={(v) => {
+            set('lines', v === 'compare' ? v : null)
+          }}
+        />
         {compare ? (
           <MultiSelect
             label="Continents and countries"
@@ -301,20 +303,17 @@ function LinesView({
             </select>
           </label>
         )}
-        <fieldset className="segmented" aria-label="Range">
-          {(Object.keys(RANGES) as Range[]).map((r) => (
-            <button
-              key={r}
-              type="button"
-              aria-pressed={r === range}
-              onClick={() => {
-                set('range', r === DEFAULT_RANGE ? null : r)
-              }}
-            >
-              {RANGE_LABELS[r]}
-            </button>
-          ))}
-        </fieldset>
+        <Segmented
+          label="Range"
+          options={(Object.keys(RANGES) as Range[]).map((r) => ({
+            value: r,
+            label: RANGE_LABELS[r],
+          }))}
+          value={range}
+          onChange={(r) => {
+            set('range', r === DEFAULT_RANGE ? null : r)
+          }}
+        />
       </div>
       <p className="caption">
         {compare
@@ -388,35 +387,33 @@ function LineLegend({
 function LinesTable({ lines }: { lines: Line[] }) {
   const days = (lines[0]?.points ?? []).map((p, i) => ({ day: p.day, i })).reverse()
   return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Day</th>
-            {lines.map((line) => (
-              <th key={line.key} className="num">
-                {line.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {days.map(({ day, i }) => (
-            <tr key={day}>
-              <td>{fmtDay(day)}</td>
-              {lines.map((line) => {
-                const value = line.points[i]?.value
-                return (
-                  <td key={line.key} className="num">
-                    {fmtScore(value === undefined || Number.isNaN(value) ? null : value)}
-                  </td>
-                )
-              })}
-            </tr>
+    <TableScroll label="Scores of the lines by day">
+      <thead>
+        <tr>
+          <th scope="col">Day</th>
+          {lines.map((line) => (
+            <th key={line.key} scope="col" className="num">
+              {line.label}
+            </th>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </tr>
+      </thead>
+      <tbody>
+        {days.map(({ day, i }) => (
+          <tr key={day}>
+            <td>{fmtDay(day)}</td>
+            {lines.map((line) => {
+              const value = line.points[i]?.value
+              return (
+                <td key={line.key} className="num">
+                  {fmtScore(value === undefined || Number.isNaN(value) ? null : value)}
+                </td>
+              )
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </TableScroll>
   )
 }
 
@@ -459,40 +456,38 @@ function HistoryHeatmap({
 function MonthlyTable({ layout }: { layout: HeatmapLayout }) {
   const { months, means } = useMemo(() => monthlyMeans(layout), [layout])
   return (
-    <div className="table-scroll">
-      <table>
-        <thead>
+    <TableScroll label="Monthly averages by country">
+      <thead>
+        <tr>
+          <th scope="col">Country</th>
+          {months.map((month) => (
+            <th key={month} scope="col" className="num">
+              {fmtMonth(month)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      {layout.groups.map((group) => (
+        <tbody key={group.continent}>
           <tr>
-            <th>Country</th>
-            {months.map((month) => (
-              <th key={month} className="num">
-                {fmtMonth(month)}
-              </th>
-            ))}
+            <th colSpan={months.length + 1} scope="colgroup">
+              {group.continent}
+            </th>
           </tr>
-        </thead>
-        {layout.groups.map((group) => (
-          <tbody key={group.continent}>
-            <tr>
-              <th colSpan={months.length + 1} scope="colgroup">
-                {group.continent}
-              </th>
-            </tr>
-            {layout.rows
-              .filter((r) => r.continent === group.continent)
-              .map((r) => (
-                <tr key={r.iso3}>
-                  <td>{r.name}</td>
-                  {(means.get(r.iso3) ?? []).map((mean, i) => (
-                    <td key={months[i]} className="num">
-                      {fmtScore(mean)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-          </tbody>
-        ))}
-      </table>
-    </div>
+          {layout.rows
+            .filter((r) => r.continent === group.continent)
+            .map((r) => (
+              <tr key={r.iso3}>
+                <td>{r.name}</td>
+                {(means.get(r.iso3) ?? []).map((mean, i) => (
+                  <td key={months[i]} className="num">
+                    {fmtScore(mean)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+        </tbody>
+      ))}
+    </TableScroll>
   )
 }

@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { settle, SNAP_CSS } from '../map/sheet'
 import type { Snap } from '../map/sheet'
+import { Icon } from './Icon'
 import { useSideways } from './useCompact'
+import { usePanel } from './usePanel'
 
 /** Pixels a finger moves before a press on the handle is a drag, not a tap. */
 const DRAG_SLOP = 6
@@ -42,15 +44,10 @@ export function BottomSheet({
 }) {
   const fixed = useSideways()
   const sheet = useRef<HTMLElement>(null)
-  const body = useRef<HTMLDivElement>(null)
+  const { box, onScroll } = usePanel(contentKey)
   const drag = useRef<Drag | null>(null)
   /** The click that ends a drag is not a tap. */
   const dragged = useRef(false)
-  const scrolls = useRef(new Map<string, number>())
-
-  useLayoutEffect(() => {
-    if (body.current) body.current.scrollTop = scrolls.current.get(contentKey) ?? 0
-  }, [contentKey])
 
   const toggle = () => {
     onSnap(snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'peek')
@@ -111,7 +108,7 @@ export function BottomSheet({
       className="sheet"
       data-snap={snap}
       style={{ height: fixed ? '100%' : SNAP_CSS[snap] }}
-      aria-label={title}
+      aria-label="Stories panel"
     >
       <div
         className="sheet-handle"
@@ -132,9 +129,7 @@ export function BottomSheet({
             aria-label={snap === 'full' ? 'Lower the panel' : 'Raise the panel'}
             onClick={toggle}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={snap === 'full' ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'} />
-            </svg>
+            <Icon name={snap === 'full' ? 'down' : 'up'} />
           </button>
         )}
         {close && (
@@ -144,19 +139,11 @@ export function BottomSheet({
             aria-label={close.label}
             onClick={close.onClose}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <Icon name="close" />
           </button>
         )}
       </div>
-      <div
-        ref={body}
-        className="sheet-body"
-        onScroll={(event) => {
-          scrolls.current.set(contentKey, event.currentTarget.scrollTop)
-        }}
-      >
+      <div ref={box} className="sheet-body" tabIndex={0} onScroll={onScroll}>
         {children}
       </div>
     </section>

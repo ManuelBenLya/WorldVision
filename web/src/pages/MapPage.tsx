@@ -3,10 +3,13 @@ import { AskPanel } from '../ask/AskPanel'
 import { citedStories, useAsk } from '../ask/useAsk'
 import { BottomSheet } from '../components/BottomSheet'
 import { Footer } from '../components/Footer'
-import { Kpi } from '../components/Kpi'
-import { DataState } from '../components/Notice'
+import { Icon } from '../components/Icon'
+import { Kpi, Kpis } from '../components/Kpi'
+import { DataState, Notice } from '../components/Notice'
+import { TableScroll } from '../components/TableScroll'
 import { useTheme } from '../components/ThemeProvider'
 import { useCompact, useSideways } from '../components/useCompact'
+import { usePanel } from '../components/usePanel'
 import { useFiles, useManifest } from '../data/hooks'
 import { dataUntil, tableFiles } from '../data/manifest'
 import { storyShard } from '../data/shard'
@@ -14,7 +17,7 @@ import type { Country, MapPoint, StoryDetails, StoryEvent, StoryHeadline } from 
 import { hasPoint } from '../data/types'
 import { decodeEntities, fmtDecimal, fmtInt, fmtPercent, fmtShortDateTime } from '../format'
 import { scrollBelowHeader } from '../scroll'
-import { FilterBar, WindowPicker } from '../map/FilterBar'
+import { DisplayControls, FilterBar, WindowPicker } from '../map/FilterBar'
 import {
   activeFilters,
   colouringOf,
@@ -71,6 +74,8 @@ export default function MapPage() {
   const view: SheetView = selected ? 'story' : (side ?? 'top')
   const [sheet, setSheet] = useState(() => initialSheet(view))
   if (sheet.view !== view) setSheet(showing(sheet, view))
+  const panelKey = selected ?? view
+  const { box: panelBox, onScroll: onPanelScroll } = usePanel(panelKey)
   const setSnap = (snap: Snap) => {
     setSheet((current) => ({ ...current, snap }))
   }
@@ -189,29 +194,27 @@ export default function MapPage() {
   }
 
   const kpis = (
-    <div className="kpis">
+    <Kpis inline={!compact}>
       <Kpi
         label="Stories on the map"
         value={fmtInt(shown.length)}
-        note={`of ${fmtInt(matching.length)} filtered`}
+        note={`of ${fmtInt(matching.length)}`}
       />
       <Kpi
         label="Countries"
         value={fmtInt(new Set(shown.map((p) => p.country_iso3).filter(Boolean)).size)}
       />
-      <Kpi label="Distinct outlets" value={fmtInt(new Set(shown.map((p) => p.source_name)).size)} />
+      <Kpi label="Outlets" value={fmtInt(new Set(shown.map((p) => p.source_name)).size)} />
       <Kpi label="Conflict stories" value={fmtPercent(conflictShare)} />
-    </div>
+    </Kpis>
   )
   const noMatch = shown.length === 0 && (
-    <p className="notice notice-info">
-      No story matches the filters. Widen the time window or the news types.
-    </p>
+    <Notice>No story matches the filters. Widen the time window or the news types.</Notice>
   )
   const mapCaption = (
     <p className="caption">
       {filters.view === 'density'
-        ? 'Importance-weighted density. Switch to “Stories” to click.'
+        ? 'Importance-weighted density. Draw as “Stories” to open them.'
         : 'Size = importance. Stories in the same city are spread in a spiral: positions are approximate (GDELT geolocates to the city centre).'}{' '}
       Window: {windowLabel.toLowerCase()} up to {fmtShortDateTime(anchor ?? 0)} UTC.
     </p>
@@ -291,9 +294,14 @@ export default function MapPage() {
 
   return (
     <div className="map-page">
-      <h1>World events map</h1>
+      <div className="page-head">
+        <h1>World events map</h1>
+        {!compact && kpis}
+      </div>
       {!compact && <FilterBar {...filterBar} />}
-      {!compact && kpis}
+      <p className="visually-hidden" role="status">
+        {fmtInt(shown.length)} {shown.length === 1 ? 'story' : 'stories'} on the map
+      </p>
       <div className="map-layout">
         <div className="map-column">
           <div className="map-frame">
@@ -323,7 +331,8 @@ export default function MapPage() {
                   else open('ask')
                 }}
               >
-                💬 Ask the news
+                <Icon name="chat" />
+                Ask the news
               </button>
               {globalStories.length > 0 && (
                 <button
@@ -336,7 +345,8 @@ export default function MapPage() {
                     else open('global')
                   }}
                 >
-                  🌐 Global stories ({fmtInt(globalStories.length)})
+                  <Icon name="map" />
+                  Global stories ({fmtInt(globalStories.length)})
                 </button>
               )}
             </div>
@@ -364,20 +374,25 @@ export default function MapPage() {
                 ))}
                 {colouring.by === 'topics' && colouredCount > MAX_DISTINCT_COLOURS && (
                   <li className="legend-note">
-                    With more than {MAX_DISTINCT_COLOURS} colours some look alike:{' '}
-                    {compact ? 'tap' : 'hover'} a dot to read its type.
+                    With more than {MAX_DISTINCT_COLOURS} colours some look alike: open a dot to
+                    read its type.
                   </li>
                 )}
               </ul>
             )}
           </div>
+          {!compact && (
+            <div className="map-tools" role="group" aria-label="How the map is drawn">
+              <DisplayControls {...filterBar} />
+            </div>
+          )}
           {!compact && mapCaption}
           {!compact && noMatch}
         </div>
         {compact ? (
           <BottomSheet
             title={sheetTitle}
-            contentKey={selected ?? view}
+            contentKey={panelKey}
             snap={sheet.snap}
             onSnap={setSnap}
             close={
@@ -396,8 +411,17 @@ export default function MapPage() {
             {panelContent}
           </BottomSheet>
         ) : (
-          <aside className="panel-column" ref={panel}>
-            {panelContent}
+          <aside
+            className="panel-column"
+            ref={panel}
+            aria-label="Stories"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && selected) closeStory.onClose()
+            }}
+          >
+            <div className="panel-scroll" ref={panelBox} tabIndex={0} onScroll={onPanelScroll}>
+              {panelContent}
+            </div>
           </aside>
         )}
       </div>
@@ -413,6 +437,7 @@ export default function MapPage() {
               // The side panel starts level with the map on a wide screen and below it on a
               // narrow one.
               scrollBelowHeader(panel.current)
+              panelBox.current?.focus({ preventScroll: true })
             }}
           />
           <StoryTable shown={shown} selected={selected} onSelect={select} />
@@ -450,44 +475,46 @@ function StoryTable({
   return (
     <details className="table-section">
       <summary>Table of the {fmtInt(shown.length)} stories on the map</summary>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Headline</th>
-              <th>Type</th>
-              <th>Topic</th>
-              <th>Location</th>
-              <th>Outlet</th>
-              <th className="num">Outlets</th>
-              <th className="num">Importance</th>
+      <TableScroll label="Stories on the map">
+        <thead>
+          <tr>
+            <th scope="col">Headline</th>
+            <th scope="col">Type</th>
+            <th scope="col">Topic</th>
+            <th scope="col">Location</th>
+            <th scope="col">Outlet</th>
+            <th scope="col" className="num">
+              Outlets
+            </th>
+            <th scope="col" className="num">
+              Importance
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.slice(0, TABLE_LIMIT).map((p) => (
+            <tr key={p.story_id} aria-selected={p.story_id === selected}>
+              <td>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    onSelect(p.story_id)
+                  }}
+                >
+                  {decodeEntities(p.title)}
+                </button>
+              </td>
+              <td>{storyTypeLabel(p)}</td>
+              <td>{p.topic_name}</td>
+              <td>{p.geo_source === 'global' ? 'Global' : p.location_name}</td>
+              <td>{p.source_name}</td>
+              <td className="num">{fmtInt(p.n_outlets)}</td>
+              <td className="num">{fmtDecimal(p.importance)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {shown.slice(0, TABLE_LIMIT).map((p) => (
-              <tr key={p.story_id} aria-selected={p.story_id === selected}>
-                <td>
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() => {
-                      onSelect(p.story_id)
-                    }}
-                  >
-                    {decodeEntities(p.title)}
-                  </button>
-                </td>
-                <td>{storyTypeLabel(p)}</td>
-                <td>{p.topic_name}</td>
-                <td>{p.geo_source === 'global' ? 'Global' : p.location_name}</td>
-                <td>{p.source_name}</td>
-                <td className="num">{fmtInt(p.n_outlets)}</td>
-                <td className="num">{fmtDecimal(p.importance)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </TableScroll>
       {shown.length > TABLE_LIMIT && (
         <p className="caption">The {fmtInt(TABLE_LIMIT)} most important are listed.</p>
       )}

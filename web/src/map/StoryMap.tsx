@@ -22,7 +22,8 @@ import type { MapView } from './filters'
 import { radiusScale, spiralPositions } from './filters'
 import { FOCUS_MIN_RADIUS, Ripples } from './ripple'
 import type { Cover } from './sheet'
-import { idleSpin } from './spin'
+import { idleSpin, reducedMotion } from './spin'
+import { SpinControl } from './spinControl'
 
 // MapLibre finds its worker next to its own module, which a bundler moves: point at it.
 setWorkerUrl(workerUrl)
@@ -242,7 +243,13 @@ export function StoryMap({
       className: 'story-popup',
     })
     const ripples = new Ripples(map)
-    const spin = idleSpin(map, () => latest.current.selected === null)
+    const spinControl = new SpinControl((paused) => {
+      if (paused) spin.interrupt()
+      else spin.start()
+    })
+    // Whoever asks the system for less motion never sees it turn: nothing to stop.
+    if (!reducedMotion()) map.addControl(spinControl, 'top-right')
+    const spin = idleSpin(map, () => latest.current.selected === null && !spinControl.paused)
     let citeMarkers: { cite: Cited; marker: Marker }[] = []
     // The cited story the camera last flew to: a data refresh does not fly there again.
     let flownTo: string | null = null
@@ -614,6 +621,12 @@ export function StoryMap({
   }, [cited])
 
   return (
-    <div ref={container} className="story-map" aria-label="Map of news stories" role="region" />
+    <div
+      ref={container}
+      className="story-map"
+      role="region"
+      aria-label="Map of news stories"
+      aria-description="A globe with a point per story. The same stories are in the list and the table of this page."
+    />
   )
 }

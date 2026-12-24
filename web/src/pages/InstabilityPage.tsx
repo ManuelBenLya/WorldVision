@@ -5,8 +5,9 @@ import { Link, useSearchParams } from 'react-router'
 import { baseStyle, choropleth, COUNTRY_SHAPES, horizontalBars, tipStyle } from '../charts/common'
 import type { ChoroplethDatum } from '../charts/common'
 import { PlotFigure } from '../charts/PlotFigure'
-import { Kpi } from '../components/Kpi'
+import { Kpi, Kpis } from '../components/Kpi'
 import { DataState, Notice } from '../components/Notice'
+import { TableScroll } from '../components/TableScroll'
 import { useTheme } from '../components/ThemeProvider'
 import { useFiles, useManifest } from '../data/hooks'
 import { tableFiles } from '../data/manifest'
@@ -93,6 +94,9 @@ export default function InstabilityPage() {
   // score this week.
   const row = view.latest.find((r) => r.country_iso3 === chosen) ?? view.ranked[0]
   const choices = !row || view.ranked.includes(row) ? view.ranked : [...view.ranked, row]
+  const stories = (topStories.data ?? [])
+    .filter((s) => s.country_iso3 === row?.country_iso3)
+    .sort((a, b) => a.story_rank - b.story_rank)
   const set = (key: string, value: string | null) => {
     setParams(
       (current) => {
@@ -124,11 +128,13 @@ export default function InstabilityPage() {
         <>
           <p className="caption">Scores for the 7 days to {fmtDay(view.latestDay)}.</p>
           <div className="two-columns">
-            <section>
-              <h2>Unusual this week · escalation (0–100)</h2>
+            <section className="card">
+              <div className="section-heading">
+                <h2>Unusual this week · escalation (0–100)</h2>
+              </div>
               <Ranking rows={view.ranked.slice(0, 15)} mode={mode} />
             </section>
-            <section>
+            <section className="card">
               <div className="section-heading">
                 <h2>World map</h2>
                 <label className="field inline">
@@ -139,7 +145,7 @@ export default function InstabilityPage() {
                       set('score', e.target.value === 'escalation_score' ? null : e.target.value)
                     }}
                   >
-                    {Object.entries(SCORES).map(([key, label]) => (
+                    {Object.entries(SCORE_LABELS).map(([key, label]) => (
                       <option key={key} value={key}>
                         {label}
                       </option>
@@ -156,7 +162,7 @@ export default function InstabilityPage() {
             </section>
           </div>
 
-          <section className="country-detail" ref={why}>
+          <section className="card country-detail" ref={why}>
             <div className="section-heading">
               <h2>Why? {row.country_name}</h2>
               <label className="field inline">
@@ -177,7 +183,7 @@ export default function InstabilityPage() {
                 </select>
               </label>
             </div>
-            <div className="kpis">
+            <Kpis>
               <Kpi label="Escalation" value={fmtScore(row.escalation_score)} />
               <Kpi label="Baseline risk" value={fmtScore(row.baseline_risk)} />
               <Kpi
@@ -189,7 +195,7 @@ export default function InstabilityPage() {
                     : `${fmtSigned(row.score_delta, 0)} vs 7 days earlier`
                 }
               />
-            </div>
+            </Kpis>
             {row.fatalities_365d !== null && (
               <p className="caption">
                 UCDP fatalities in the past 12 months: {fmtInt(row.fatalities_365d)}
@@ -221,11 +227,9 @@ export default function InstabilityPage() {
                 ? `Main driver: ${DRIVERS[row.top_driver]}. Stories of that kind, most covered first.`
                 : 'Most covered stories of any kind.'}
             </p>
-            <ul className="country-stories">
-              {(topStories.data ?? [])
-                .filter((s) => s.country_iso3 === row.country_iso3)
-                .sort((a, b) => a.story_rank - b.story_rank)
-                .map((story) => {
+            {stories.length > 0 ? (
+              <ul className="country-stories">
+                {stories.map((story) => {
                   const url = safeUrl(story.source_url)
                   return (
                     <li key={story.story_id}>
@@ -243,7 +247,10 @@ export default function InstabilityPage() {
                     </li>
                   )
                 })}
-            </ul>
+              </ul>
+            ) : (
+              topStories.data && <p>No story of the week to show for {row.country_name}.</p>
+            )}
           </section>
 
           <HistorySection
@@ -282,7 +289,12 @@ function Ranking({ rows, mode }: { rows: Scored[]; mode: Mode }) {
       }),
     [rows, mode],
   )
-  return <PlotFigure build={build} label="Top 15 countries by escalation this week" />
+  return (
+    <PlotFigure
+      build={build}
+      label={`Top ${fmtInt(rows.length)} countries by escalation this week: ${rows.map((r) => `${r.country_name} ${fmtScore(r.escalation_score)}`).join(', ')}`}
+    />
+  )
 }
 
 function ScoreMap({ rows, score, mode }: { rows: Scored[]; score: Score; mode: Mode }) {
@@ -376,35 +388,47 @@ function EscalationHistory({ rows, mode }: { rows: CountryIndex[]; mode: Mode })
 
 function ScoredTable({ rows }: { rows: Scored[] }) {
   return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Country</th>
-            <th className="num">Escalation</th>
-            <th className="num">Instability</th>
-            <th className="num">Baseline risk</th>
-            <th className="num">Conflict</th>
-            <th className="num">Protests</th>
-            <th className="num">Sentiment</th>
-            <th className="num">Incidents (7 days)</th>
+    <TableScroll label="Scored countries">
+      <thead>
+        <tr>
+          <th scope="col">Country</th>
+          <th scope="col" className="num">
+            Escalation
+          </th>
+          <th scope="col" className="num">
+            Instability
+          </th>
+          <th scope="col" className="num">
+            Baseline risk
+          </th>
+          <th scope="col" className="num">
+            Conflict
+          </th>
+          <th scope="col" className="num">
+            Protests
+          </th>
+          <th scope="col" className="num">
+            Sentiment
+          </th>
+          <th scope="col" className="num">
+            Incidents (7 days)
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.country_iso3}>
+            <td>{r.country_name}</td>
+            <td className="num">{fmtScore(r.escalation_score)}</td>
+            <td className="num">{fmtScore(r.instability_score)}</td>
+            <td className="num">{fmtScore(r.baseline_risk)}</td>
+            <td className="num">{fmtScore(r.conflict_pillar)}</td>
+            <td className="num">{fmtScore(r.protest_pillar)}</td>
+            <td className="num">{fmtScore(r.sentiment_pillar)}</td>
+            <td className="num">{fmtInt(r.incidents_7d)}</td>
           </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.country_iso3}>
-              <td>{r.country_name}</td>
-              <td className="num">{fmtScore(r.escalation_score)}</td>
-              <td className="num">{fmtScore(r.instability_score)}</td>
-              <td className="num">{fmtScore(r.baseline_risk)}</td>
-              <td className="num">{fmtScore(r.conflict_pillar)}</td>
-              <td className="num">{fmtScore(r.protest_pillar)}</td>
-              <td className="num">{fmtScore(r.sentiment_pillar)}</td>
-              <td className="num">{fmtInt(r.incidents_7d)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </TableScroll>
   )
 }

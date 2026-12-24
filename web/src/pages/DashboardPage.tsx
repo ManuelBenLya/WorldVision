@@ -12,9 +12,11 @@ import {
 } from '../charts/common'
 import type { ChoroplethDatum } from '../charts/common'
 import { PlotFigure } from '../charts/PlotFigure'
-import { Kpi } from '../components/Kpi'
+import { Kpi, Kpis } from '../components/Kpi'
 import { MultiSelect } from '../components/MultiSelect'
 import { DataState, Notice } from '../components/Notice'
+import { Segmented } from '../components/Segmented'
+import { TableScroll } from '../components/TableScroll'
 import { useTheme } from '../components/ThemeProvider'
 import { useFiles, useManifest } from '../data/hooks'
 import { dataUntil, tableFiles } from '../data/manifest'
@@ -165,31 +167,26 @@ export default function DashboardPage() {
   return (
     <div className="dashboard-page">
       <h1>Dashboard</h1>
-      <p className="caption">
+      <p className="lede">
         What the world’s news is about: the stories on the news map, by type and country, kept day
         by day.
       </p>
       <form className="filter-bar" aria-label="Dashboard filters">
-        <fieldset className="segmented" aria-label="Period">
-          {PERIODS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              aria-pressed={p === period}
-              disabled={lockedPeriods.includes(p)}
-              title={
-                lockedPeriods.includes(p)
-                  ? `Opens when the history, which starts on ${fmtDay(view.window.first)}, is longer than ${days(PERIODS[PERIODS.indexOf(p) - 1] ?? 0)}`
-                  : undefined
-              }
-              onClick={() => {
-                set('period', p === DEFAULT_PERIOD ? null : String(p))
-              }}
-            >
-              {days(p)}
-            </button>
-          ))}
-        </fieldset>
+        <Segmented
+          label="Period"
+          options={PERIODS.map((p) => ({
+            value: String(p),
+            label: days(p),
+            disabled: lockedPeriods.includes(p),
+            title: lockedPeriods.includes(p)
+              ? `Opens when the history, which starts on ${fmtDay(view.window.first)}, is longer than ${days(PERIODS[PERIODS.indexOf(p) - 1] ?? 0)}`
+              : undefined,
+          }))}
+          value={String(period)}
+          onChange={(value) => {
+            set('period', value === String(DEFAULT_PERIOD) ? null : value)
+          }}
+        />
         <MultiSelect
           label="Continents"
           options={continentOptions}
@@ -238,7 +235,7 @@ export default function DashboardPage() {
             `, so this view covers ${days(view.window.availableDays)}, not ${days(period)}`}
           .
           {lockedPeriods.length > 0 &&
-            ` The ${lockedPeriods.join(' and ')} day periods open as it grows.`}
+            ` The ${lockedPeriods.join(' and ')} day ${lockedPeriods.length > 1 ? 'periods open' : 'period opens'} as it grows.`}
         </Notice>
       )}
       <p className="caption">
@@ -251,7 +248,7 @@ export default function DashboardPage() {
         . A story is the headlines about one event grouped together, counted on the day it first
         appeared; the current, incomplete day is left out.
       </p>
-      <div className="kpis">
+      <Kpis>
         <Kpi
           label={type === null ? 'Stories' : `${typeName(type)} stories`}
           value={fmtInt(stories)}
@@ -275,10 +272,10 @@ export default function DashboardPage() {
             value={fmtPercent(allStories ? stories / allStories : null)}
           />
         )}
-      </div>
+      </Kpis>
 
       <div className="two-columns">
-        <section>
+        <section className="card">
           <h2>Stories by type</h2>
           <TypeBars
             rows={view.types}
@@ -289,13 +286,13 @@ export default function DashboardPage() {
           />
           <p className="caption">Click a type to filter the page by it; click it again to clear.</p>
         </section>
-        <section>
+        <section className="card">
           <h2>Top 15 countries · {measure === 'share' ? `share of ${selection}` : selection}</h2>
           <TopCountries rows={view.plotted} measure={measure} mode={mode} />
         </section>
       </div>
 
-      <section>
+      <section className="card">
         <h2>
           {measure === 'share'
             ? `Share of ${selection} in each country`
@@ -311,7 +308,7 @@ export default function DashboardPage() {
         </p>
       </section>
 
-      <section>
+      <section className="card">
         <div className="section-heading">
           <h2>Stories per day by type{period < 7 && ' · last 7 days'}</h2>
           <label className="field inline">
@@ -388,7 +385,11 @@ function TypeBars({
   )
   return (
     <div className="clickable-chart">
-      <PlotFigure build={build} label="Stories by news type" onPick={pick} />
+      <PlotFigure
+        build={build}
+        label={`Stories by news type: ${rows.map((r) => `${r.news_type_name} ${fmtInt(r.stories)}`).join(', ') || 'none in the period'}`}
+        onPick={pick}
+      />
     </div>
   )
 }
@@ -555,9 +556,12 @@ function TrendPanel({
   return (
     <figure className={selected ? 'panel selected' : 'panel'}>
       <figcaption>
-        {trend.news_type_name} · {fmtInt(trend.total)}
+        {trend.news_type_name} <span>{fmtInt(trend.total)}</span>
       </figcaption>
-      <PlotFigure build={build} label={`Daily ${trend.news_type_name.toLowerCase()} stories`} />
+      <PlotFigure
+        build={build}
+        label={`${trend.news_type_name} stories per day: ${trend.points.map((p) => `${fmtDay(p.day)} ${fmtInt(p.stories)}`).join(', ')}`}
+      />
     </figure>
   )
 }
@@ -565,31 +569,41 @@ function TrendPanel({
 function CountryTable({ rows, type }: { rows: CountryTotals[]; type: string | null }) {
   const sorted = [...rows].sort((a, b) => b.all_stories - a.all_stories)
   return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Country</th>
-            <th className="num">Stories</th>
-            {type !== null && <th className="num">{type}</th>}
-            {type !== null && <th className="num">Share</th>}
-            <th className="num">Headlines{type !== null ? ` (${type.toLowerCase()})` : ''}</th>
-            <th>Most frequent type</th>
+    <TableScroll label="Stories by country">
+      <thead>
+        <tr>
+          <th scope="col">Country</th>
+          <th scope="col" className="num">
+            Stories
+          </th>
+          {type !== null && (
+            <th scope="col" className="num">
+              {type}
+            </th>
+          )}
+          {type !== null && (
+            <th scope="col" className="num">
+              Share
+            </th>
+          )}
+          <th scope="col" className="num">
+            Headlines{type !== null ? ` (${type.toLowerCase()})` : ''}
+          </th>
+          <th scope="col">Most frequent type</th>
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map((r) => (
+          <tr key={r.country_iso3}>
+            <td>{r.country_name}</td>
+            <td className="num">{fmtInt(r.all_stories)}</td>
+            {type !== null && <td className="num">{fmtInt(r.stories)}</td>}
+            {type !== null && <td className="num">{fmtPercent(r.share)}</td>}
+            <td className="num">{fmtInt(r.headlines)}</td>
+            <td>{r.top_type ?? '—'}</td>
           </tr>
-        </thead>
-        <tbody>
-          {sorted.map((r) => (
-            <tr key={r.country_iso3}>
-              <td>{r.country_name}</td>
-              <td className="num">{fmtInt(r.all_stories)}</td>
-              {type !== null && <td className="num">{fmtInt(r.stories)}</td>}
-              {type !== null && <td className="num">{fmtPercent(r.share)}</td>}
-              <td className="num">{fmtInt(r.headlines)}</td>
-              <td>{r.top_type ?? '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </TableScroll>
   )
 }
