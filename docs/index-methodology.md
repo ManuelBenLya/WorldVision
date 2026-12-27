@@ -244,6 +244,10 @@ Mean escalation score and its percentile among scored countries.
 Both lists can be narrowed to a continent, and the map moves there. The first one leaves out the
 countries below 1% and says how many they are.
 
+The history follows the same choice. For the violence risk it goes by month and draws the countries
+whose risk changed the most, because the highest ones stay flat near 100%; its heatmap keeps the
+countries that reached 10% in some month. For escalation it goes by day, as before.
+
 The scores do not change: the map and the table still show every country. The dots on the map are
 the most covered conflict and protest stories of the last 24 hours, 3 days or 7 days; they do not
 take part in the violence risk. The rule exists because

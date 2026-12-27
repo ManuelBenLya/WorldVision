@@ -1,21 +1,21 @@
 import { axisX, pointer, raster, rect, ruleY, text, tip } from '@observablehq/plot'
 import type { PlotOptions } from '@observablehq/plot'
-import { fmtDay, fmtInt } from '../format'
 import type { Mode } from '../theme'
 import { NO_DATA, sequentialRamp } from '../theme'
 import { baseStyle, tipStyle } from './common'
-
-const DAY = 86_400_000
+import { addSteps, countSteps } from './steps'
+import type { Step } from './steps'
 
 /** A continent's heading takes the height of two country rows. */
 export const HEADER_UNITS = 2
 
-/** One day of one country: the score of the 7 days to that day. */
+/** One day, or one month, of one country. */
 export interface HeatmapCell {
-  /** Middle of the day (epoch ms): the raster places a sample in the pixel it falls in. */
+  /** Middle of the day or month (epoch ms): the raster places a sample in the pixel it falls in. */
   t: number
   /** Middle of the country's row, in row units from the top. */
   row: number
+  /** Its first day. */
   day: number
   value: number
   iso3: string
@@ -34,8 +34,11 @@ export interface HeatmapRow {
 
 export interface HeatmapLayout {
   firstDay: number
+  /** The last day, or the first of the last month. */
   lastDay: number
-  days: number
+  step: Step
+  /** How many days or months. */
+  steps: number
   /** Height of the grid in row units: country rows and continent headings. */
   units: number
   rows: HeatmapRow[]
@@ -49,7 +52,7 @@ interface Scored {
 }
 
 /**
- * Countries × days. Every country with a score on at least one day is a row; the rows are
+ * Countries × days, or × months, each at its first day. Every country with a score on at least one day is a row; the rows are
  * grouped by continent (alphabetical, unknown last) and, within one, sorted by their mean
  * score, highest first. The days run from the first day any country has a score to the
  * last. Null when nothing has a score.
@@ -58,6 +61,7 @@ export function heatmapLayout<T extends Scored>(
   index: readonly T[],
   value: (row: T) => number | null,
   countries: ReadonlyMap<string, { name: string; continent: string | null }>,
+  step: Step = 'day',
 ): HeatmapLayout | null {
   const scored = index.flatMap((row) => {
     const v = value(row)
@@ -109,7 +113,7 @@ export function heatmapLayout<T extends Scored>(
   const cells = scored.map(({ row, v }): HeatmapCell => {
     const r = slots.get(row.country_iso3)
     return {
-      t: row.date_day + DAY / 2,
+      t: (row.date_day + addSteps(row.date_day, 1, step)) / 2,
       row: (r?.slot ?? 0) + 0.5,
       day: row.date_day,
       value: v,
@@ -121,7 +125,8 @@ export function heatmapLayout<T extends Scored>(
   return {
     firstDay,
     lastDay,
-    days: Math.round((lastDay - firstDay) / DAY) + 1,
+    step,
+    steps: countSteps(firstDay, lastDay, step),
     units,
     rows,
     groups,
@@ -174,8 +179,8 @@ const MARGIN_TOP = 28
 const MARGIN_BOTTOM = 28
 
 /**
- * The heatmap: one 8px row per country with a 2px gap, one column per day, coloured on the
- * sequential ramp from 0 to 100, no-data grey where the country has no score that day. The
+ * The heatmap: one 8px row per country with a 2px gap, one column per day or month, coloured on the
+ * sequential ramp from 0 to 100, no-data grey where the country has no score. The
  * grid is a single raster image (about 45,000 cells would be as many SVG elements); the
  * hovered cell gets an outline and a tip, and the selected country an outline around its
  * row and its name in bold.
@@ -187,13 +192,21 @@ export function heatmapPlot(
     width,
     selected,
     label,
-  }: { mode: Mode; width: number; selected: string | null; label: string },
+    describe,
+  }: {
+    mode: Mode
+    width: number
+    selected: string | null
+    label: string
+    /** The tip of a cell. */
+    describe: (cell: HeatmapCell) => string
+  },
 ): PlotOptions {
   const narrow = width < 640
   const marginLeft = narrow ? 110 : 180
   const height = layout.units * ROW_STEP + MARGIN_TOP + MARGIN_BOTTOM
   const x1 = layout.firstDay
-  const x2 = layout.lastDay + DAY
+  const x2 = addSteps(layout.lastDay, 1, layout.step)
   const chosen = layout.rows.filter((r) => r.iso3 === selected)
   const others = layout.rows.filter((r) => r.iso3 !== selected)
   const names = {
@@ -241,7 +254,7 @@ export function heatmapPlot(
         x2,
         y1: 0,
         y2: layout.units,
-        width: layout.days,
+        width: layout.steps,
         height: layout.units,
         interpolate: 'none',
         imageRendering: 'pixelated',
@@ -273,7 +286,7 @@ export function heatmapPlot(
           py: 'row',
           maxRadius: POINTER_RADIUS,
           x1: (c: HeatmapCell) => c.day,
-          x2: (c: HeatmapCell) => c.day + DAY,
+          x2: (c: HeatmapCell) => addSteps(c.day, 1, layout.step),
           y1: (c: HeatmapCell) => c.row - 0.5,
           y2: (c: HeatmapCell) => c.row + 0.5,
           fill: 'none',
@@ -288,7 +301,7 @@ export function heatmapPlot(
           y: 'row',
           maxRadius: POINTER_RADIUS,
           ...tipStyle(mode),
-          title: (c: HeatmapCell) => `${fmtInt(c.value)} · ${c.name}\n7 days to ${fmtDay(c.day)}`,
+          title: describe,
         }),
       ),
     ],

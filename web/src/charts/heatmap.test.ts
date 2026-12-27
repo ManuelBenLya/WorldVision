@@ -28,7 +28,7 @@ describe('heatmapLayout', () => {
   it('spans the days with a score', () => {
     expect(layout?.firstDay).toBe(d('2026-02-27'))
     expect(layout?.lastDay).toBe(d('2026-03-02'))
-    expect(layout?.days).toBe(4)
+    expect(layout?.steps).toBe(4)
   })
 
   it('groups continents alphabetically, unknown last, highest mean first', () => {
@@ -75,7 +75,13 @@ describe('heatmapPlot', () => {
   it('gives every row unit 10px between the two axes', () => {
     const layout = heatmapLayout(rows, (r) => r.score, countries)
     if (!layout) throw new Error('no layout')
-    const options = heatmapPlot(layout, { mode: 'light', width: 800, selected: 'COL', label: 'X' })
+    const options = heatmapPlot(layout, {
+      mode: 'light',
+      width: 800,
+      selected: 'COL',
+      label: 'X',
+      describe: (c) => c.name,
+    })
     expect(options.height).toBe(layout.units * 10 + 56)
     expect(options.y?.domain).toEqual([0, layout.units])
     expect(options.y?.range).toEqual([28, layout.units * 10 + 28])

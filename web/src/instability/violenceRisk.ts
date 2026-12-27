@@ -1,11 +1,6 @@
+import { addMonths } from '../charts/steps'
 import type { CountryViolenceRisk } from '../data/types'
 import { fmtMonth } from '../format'
-
-/** The month `n` months after (or before) the one that starts at `ms`, in UTC. */
-export function addMonths(ms: number, n: number): number {
-  const date = new Date(ms)
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + n, 1)
-}
 
 /** The two months a score is about: "Dec 2026 or Jan 2027". */
 export function riskMonths(monthStart: number): string {
@@ -18,10 +13,10 @@ export function deathMonths(monthStart: number, months: number): string {
   return `${fmtMonth(addMonths(monthStart, -1 - months))} – ${fmtMonth(addMonths(monthStart, -2))}`
 }
 
-/** A probability as a percentage that never claims certainty. */
 /** Below this a probability reads "<1%", and the ranking leaves the country out. */
 export const MIN_SHOWN = 0.01
 
+/** A probability as a percentage that never claims certainty. */
 export function fmtProbability(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return '—'
   if (value < MIN_SHOWN) return '<1%'

@@ -1,5 +1,5 @@
 import type { PlotOptions } from '@observablehq/plot'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { heatmapLayout, heatmapPlot, monthlyMeans } from '../charts/heatmap'
 import type { HeatmapCell, HeatmapLayout } from '../charts/heatmap'
@@ -10,42 +10,78 @@ import {
   linesPlot,
   MAX_LINES,
   MIN_SCORED_SHARE,
-  RANGES,
   rangeDays,
   TOP_LINES,
   topCountries,
 } from '../charts/series'
-import type { Line, Range } from '../charts/series'
+import type { Line, Range, Rank } from '../charts/series'
+import type { Step } from '../charts/steps'
 import { MultiSelect } from '../components/MultiSelect'
 import { Segmented } from '../components/Segmented'
 import { TableScroll } from '../components/TableScroll'
-import type { Country, CountryIndex } from '../data/types'
-import { fmtDay, fmtInt, fmtMonth } from '../format'
+import type { Country, CountryIndex, CountryViolenceRisk } from '../data/types'
+import { fmtDay, fmtInt, fmtMonth, fmtPercent } from '../format'
 import type { Mode } from '../theme'
+import { ListButtons } from './ListButtons'
+import type { List } from './ListButtons'
+import { MIN_RISK } from './ranking'
+import type { Region } from './regions'
 import { ScoreNote } from './ScoreNote'
+import type { ScoreKey } from './scores'
+import { fmtProbability, riskMonths } from './violenceRisk'
 
-/** Scores the history can show. All exist on the same days: a country's week has either
- *  all of them or none (too little news, or too short a history). */
-const SCORES = {
-  escalation_score: 'Escalation',
-  conflict_pillar: 'Conflict pillar',
-  protest_pillar: 'Protest pillar',
-  sentiment_pillar: 'Sentiment pillar',
-  instability_score: 'Instability',
-} as const
-type Score = keyof typeof SCORES
+/** What the history draws for each of the page's lists. */
+interface History {
+  label: string
+  score: ScoreKey
+  /** A score a day (the 7 days to it), or one a month. */
+  step: Step
+  /** The countries a continent's lines are for. */
+  rank: Rank
+  ranges: readonly Range[]
+  range: Range
+  value: (value: number) => string
+  date: (day: number) => string
+  /** What a cell of the heatmap is about. */
+  period: (day: number) => string
+}
+
+const HISTORY: Record<List, History> = {
+  // In percent. At the top every line would be flat, close to 100%: the ones that moved.
+  risk: {
+    label: 'Violence risk',
+    score: 'violence_risk',
+    step: 'month',
+    rank: 'change',
+    ranges: ['6m', '1y', 'all'],
+    range: 'all',
+    value: (v) => fmtProbability(v / 100),
+    date: fmtMonth,
+    period: riskMonths,
+  },
+  unusual: {
+    label: 'Escalation',
+    score: 'escalation_score',
+    step: 'day',
+    rank: 'mean',
+    ranges: ['1m', '3m', '6m', 'all'],
+    range: '3m',
+    value: fmtInt,
+    date: fmtDay,
+    period: (day) => `7 days to ${fmtDay(day)}`,
+  },
+}
 
 const RANGE_LABELS: Record<Range, string> = {
   '1m': '1 month',
   '3m': '3 months',
   '6m': '6 months',
+  '1y': '1 year',
   all: 'All',
 }
-const DEFAULT_RANGE: Range = '3m'
 
-function fmtScore(value: number | null | undefined): string {
-  return value == null ? '—' : fmtInt(value)
-}
+/** The whole world, among the continents. */
+const WORLD = 'World'
 
 function pick<T extends string>(keys: readonly T[], value: string | null, fallback: T): T {
   return keys.find((k) => k === value) ?? fallback
@@ -54,100 +90,138 @@ function pick<T extends string>(keys: readonly T[], value: string | null, fallba
 /**
  * The index over time: lines (the top countries of a continent, or up to six continents
  * and countries side by side) or a heatmap of every scored country. State lives in the
- * URL: history (score), view, lines, continent, compare, range.
+ * URL: top (the page's list), view, lines, continent, compare, range.
  */
 export function HistorySection({
+  list,
+  lists,
+  region,
   index,
+  risk,
   countries,
   params,
   set,
   selected,
   mode,
+  onList,
   onSelectCountry,
 }: {
+  list: List
+  /** Whether there are two lists to choose from. */
+  lists: boolean
+  region: Region | null
   index: CountryIndex[]
+  risk: CountryViolenceRisk[]
   countries: ReadonlyMap<string, Country>
   params: URLSearchParams
   set: (key: string, value: string | null) => void
   selected: string
   mode: Mode
+  onList: (list: List) => void
   onSelectCountry: (iso3: string) => void
 }) {
-  const score = pick(Object.keys(SCORES) as Score[], params.get('history'), 'escalation_score')
+  const history = HISTORY[list]
   const view = params.get('view') === 'heatmap' ? 'heatmap' : 'lines'
 
-  const layout = useMemo(() => {
-    const names = new Map(
-      [...countries.values()].map((c) => [
-        c.country_iso3,
-        { name: c.country_name, continent: c.continent_name },
-      ]),
-    )
-    return heatmapLayout(index, (r) => r[score], names)
-  }, [index, countries, score])
+  const section = useRef<HTMLElement>(null)
+  // The page above changes height with the list: keep this section where it was clicked.
+  const top = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (top.current === null || !section.current) return
+    window.scrollBy(0, section.current.getBoundingClientRect().top - top.current)
+    top.current = null
+  }, [list])
 
-  if (!layout) return null
+  const names = useMemo(
+    () =>
+      new Map(
+        [...countries.values()].map((c) => [
+          c.country_iso3,
+          { name: c.country_name, continent: c.continent_name },
+        ]),
+      ),
+    [countries],
+  )
+  const layout = useMemo(
+    () =>
+      list === 'risk'
+        ? riskLayout(risk, names)
+        : heatmapLayout(index, (r) => r.escalation_score, names),
+    [list, index, risk, names],
+  )
+  // Three in four countries never leave the bottom of the scale.
+  const grid = useMemo(() => {
+    if (list !== 'risk') return layout
+    const seen = new Set(risk.filter((r) => r.violence_risk >= MIN_RISK).map((r) => r.country_iso3))
+    return riskLayout(
+      risk.filter((r) => seen.has(r.country_iso3)),
+      names,
+    )
+  }, [list, layout, risk, names])
+
+  if (!layout || !grid) return null
+  const note = <ScoreNote score={history.score} label={history.label} />
   return (
-    <section className="card history-section">
+    <section className="card history-section" ref={section}>
       <div className="section-heading">
-        <h2>History by country</h2>
-        <label className="field inline">
-          <span className="field-label">Score</span>
-          <select
-            value={score}
-            onChange={(e) => {
-              set('history', e.target.value === 'escalation_score' ? null : e.target.value)
-            }}
-          >
-            {Object.entries(SCORES).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <h2>History by country · {history.label.toLowerCase()}</h2>
       </div>
-      <Segmented
-        label="View"
-        hideLabel
-        options={[
-          { value: 'lines', label: 'Time series' },
-          { value: 'heatmap', label: 'Heatmap' },
-        ]}
-        value={view}
-        onChange={(v) => {
-          set('view', v === 'lines' ? null : v)
-        }}
-      />
+      <div className="top-controls">
+        {lists && (
+          <ListButtons
+            list={list}
+            onList={(next) => {
+              top.current = section.current?.getBoundingClientRect().top ?? null
+              onList(next)
+            }}
+          />
+        )}
+        <Segmented
+          label="View"
+          hideLabel
+          options={[
+            { value: 'lines', label: 'Time series' },
+            { value: 'heatmap', label: 'Heatmap' },
+          ]}
+          value={view}
+          onChange={(v) => {
+            set('view', v === 'lines' ? null : v)
+          }}
+        />
+      </div>
       {view === 'lines' ? (
         <LinesView
           layout={layout}
-          label={SCORES[score]}
-          note={<ScoreNote score={score} label={SCORES[score]} />}
+          history={history}
+          region={region}
+          note={note}
           params={params}
           set={set}
-          selected={selected}
           mode={mode}
           onSelectCountry={onSelectCountry}
         />
       ) : (
         <>
           <p className="caption">
-            Each column is a day, and each cell the score of the 7 days to that day (0–100).
-            Countries are grouped by continent, highest average first. Grey means no score that
-            week, not stability. Click a country to see why.
+            {list === 'risk'
+              ? `Each column is a month, and each cell the probability of at least 25 deaths in that month or the next. Only the ${fmtInt(grid.rows.length)} countries that reached ${fmtPercent(MIN_RISK)} in some month. `
+              : 'Each column is a day, and each cell the score of the 7 days to that day (0–100). Grey means no score that week, not stability. '}
+            Countries are grouped by continent, highest average first. Click a country to see why.
           </p>
           <HistoryHeatmap
-            layout={layout}
-            label={SCORES[score]}
+            layout={grid}
+            history={history}
             selected={selected}
             mode={mode}
             onSelect={onSelectCountry}
           />
-          <ScoreNote score={score} label={SCORES[score]} />
+          {note}
           <details className="table-section">
-            <summary>Table of monthly averages · {SCORES[score].toLowerCase()}</summary>
-            <MonthlyTable layout={layout} />
+            <summary>
+              {list === 'risk' ? 'Table by month' : 'Table of monthly averages'} ·{' '}
+              {history.label.toLowerCase()}
+            </summary>
+            <MonthlyTable layout={grid} history={history} />
           </details>
         </>
       )}
@@ -155,32 +229,42 @@ export function HistorySection({
   )
 }
 
+/** The violence risk by month, in percent. */
+function riskLayout(
+  rows: CountryViolenceRisk[],
+  names: ReadonlyMap<string, { name: string; continent: string | null }>,
+): HeatmapLayout | null {
+  return heatmapLayout(
+    rows.map((r) => ({ ...r, date_day: r.month_start })),
+    (r) => r.violence_risk * 100,
+    names,
+    'month',
+  )
+}
+
 /**
- * What the time series draws, from the URL: the top countries of a continent (the
- * selected country's by default), or the picked continents and countries (all continents
+ * What the time series draws, from the URL: the top countries of a continent or of the
+ * world (the page's region by default), or the picked continents and countries (all continents
  * by default), over a range of days.
  */
 function resolveLines(
   layout: HeatmapLayout,
   values: ReturnType<typeof lineValues>,
+  history: History,
   mode: Mode,
   url: {
     lines: string | null
     compare: string | null
     continent: string | null
     range: string | null
-    selected: string
+    region: string | null
   },
 ) {
   const continents = layout.groups.map((g) => g.continent)
   const names = new Map(layout.rows.map((r) => [r.iso3, r.name]))
   const compare = url.lines === 'compare'
-  const range = pick(Object.keys(RANGES) as Range[], url.range, DEFAULT_RANGE)
-  const continent = pick(
-    continents,
-    url.continent,
-    layout.rows.find((r) => r.iso3 === url.selected)?.continent ?? continents[0] ?? '',
-  )
+  const range = pick(history.ranges, url.range, history.range)
+  const continent = pick([WORLD, ...continents], url.continent ?? url.region, WORLD)
   // Continents by name, countries by ISO3, in the order they were picked. All continents
   // when nothing was picked yet; "none" (or anything unknown) leaves the list empty.
   const picked = (url.compare === null ? continents.slice(0, MAX_LINES) : url.compare.split(','))
@@ -192,7 +276,13 @@ function resolveLines(
           ? { key, label: `${key} (average)`, values: values.continents.get(key) }
           : { key, label: names.get(key) ?? key, values: values.countries.get(key) },
       )
-    : topCountries(layout, values, continent, rangeDays(layout, range)).map((r) => ({
+    : topCountries(
+        layout,
+        values,
+        continent === WORLD ? null : continent,
+        rangeDays(layout, range),
+        history.rank,
+      ).map((r) => ({
         key: r.iso3,
         label: r.name,
         values: values.countries.get(r.iso3),
@@ -205,26 +295,26 @@ function resolveLines(
     range,
     start,
     end,
-    lines: buildLines(series, [start, end], mode),
+    lines: buildLines(series, [start, end], mode, layout.step),
   }
 }
 
 function LinesView({
   layout,
-  label,
+  history,
+  region,
   note,
   params,
   set,
-  selected,
   mode,
   onSelectCountry,
 }: {
   layout: HeatmapLayout
-  label: string
+  history: History
+  region: Region | null
   note: ReactNode
   params: URLSearchParams
   set: (key: string, value: string | null) => void
-  selected: string
   mode: Mode
   onSelectCountry: (iso3: string) => void
 }) {
@@ -235,23 +325,31 @@ function LinesView({
   const rangeParam = params.get('range')
   const chart = useMemo(
     () =>
-      resolveLines(layout, values, mode, {
+      resolveLines(layout, values, history, mode, {
         lines: linesParam,
         compare: compareParam,
         continent: continentParam,
         range: rangeParam,
-        selected,
+        region: region?.name ?? null,
       }),
-    [layout, values, mode, linesParam, compareParam, continentParam, rangeParam, selected],
+    [layout, values, history, mode, linesParam, compareParam, continentParam, rangeParam, region],
   )
+  const { label } = history
+  const monthly = history.step === 'month'
   const { compare, continent, picked, range, start, end, lines } = chart
   const continents = layout.groups.map((g) => g.continent)
   const names = new Map(layout.rows.map((r) => [r.iso3, r.name]))
+  const place = continent === WORLD ? 'the world' : continent
 
   const build = useCallback(
     (width: number): PlotOptions =>
-      linesPlot(chart.lines, { mode, width, range: [chart.start, chart.end] }),
-    [chart, mode],
+      linesPlot(chart.lines, {
+        mode,
+        width,
+        range: [chart.start, chart.end],
+        format: history,
+      }),
+    [chart, mode, history],
   )
 
   const options = [
@@ -267,7 +365,7 @@ function LinesView({
         <Segmented
           label="Lines"
           options={[
-            { value: 'top', label: 'Top of a continent' },
+            { value: 'top', label: 'Top countries' },
             { value: 'compare', label: 'Compare' },
           ]}
           value={compare ? 'compare' : 'top'}
@@ -288,14 +386,14 @@ function LinesView({
           />
         ) : (
           <label className="field">
-            <span className="field-label">Continent</span>
+            <span className="field-label">Region</span>
             <select
               value={continent}
               onChange={(e) => {
                 set('continent', e.target.value)
               }}
             >
-              {continents.map((c) => (
+              {[WORLD, ...continents].map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
@@ -305,32 +403,43 @@ function LinesView({
         )}
         <Segmented
           label="Range"
-          options={(Object.keys(RANGES) as Range[]).map((r) => ({
+          options={history.ranges.map((r) => ({
             value: r,
             label: RANGE_LABELS[r],
           }))}
           value={range}
           onChange={(r) => {
-            set('range', r === DEFAULT_RANGE ? null : r)
+            set('range', r === history.range ? null : r)
           }}
         />
       </div>
       <p className="caption">
         {compare
-          ? 'A continent’s line is the average of its countries with a score that day. '
-          : `Up to ${fmtInt(TOP_LINES)} countries of ${continent}: the highest averages over these days, among the countries with a score on at least ${fmtInt(MIN_SCORED_SHARE * 100)}% of them. `}
-        Each point is the score of the 7 days to that day (0–100); a dashed stretch means no score
-        those days (too little news). {fmtDay(start)} → {fmtDay(end)}.
+          ? `A continent’s line is the average of its countries${monthly ? '' : ' with a score that day'}. `
+          : monthly
+            ? `Up to ${fmtInt(TOP_LINES)} countries of ${place}: the ones whose risk changed the most over these months. `
+            : `Up to ${fmtInt(TOP_LINES)} countries of ${place}: the highest averages over these days, among the countries with a score on at least ${fmtInt(MIN_SCORED_SHARE * 100)}% of them. `}
+        {monthly
+          ? 'Each point is the probability (%) of at least 25 deaths in that month or the next.'
+          : 'Each point is the score of the 7 days to that day (0–100); a dashed stretch means no score those days (too little news).'}{' '}
+        {history.date(start)} → {history.date(end)}.
       </p>
       {lines.length === 0 ? (
         <p className="caption">
           {compare
             ? 'Pick a continent or a country to draw.'
-            : `No country of ${continent} has a score on ${fmtInt(MIN_SCORED_SHARE * 100)}% of these days.`}
+            : monthly
+              ? `No country of ${place} changed by a point or more over these months.`
+              : `No country of ${place} has a score on ${fmtInt(MIN_SCORED_SHARE * 100)}% of these days.`}
         </p>
       ) : (
         <>
-          <LineLegend lines={lines} onSelectCountry={onSelectCountry} isCountry={names} />
+          <LineLegend
+            lines={lines}
+            history={history}
+            onSelectCountry={onSelectCountry}
+            isCountry={names}
+          />
           <PlotFigure
             build={build}
             label={`${label} over time: ${lines.map((l) => l.label).join(', ')}`}
@@ -338,7 +447,7 @@ function LinesView({
           {note}
           <details className="table-section">
             <summary>Table of the lines · {label.toLowerCase()}</summary>
-            <LinesTable lines={lines} />
+            <LinesTable lines={lines} history={history} />
           </details>
         </>
       )}
@@ -349,10 +458,12 @@ function LinesView({
 /** Each line's swatch, name and last value; a country's name opens it in "Why?". */
 function LineLegend({
   lines,
+  history,
   isCountry,
   onSelectCountry,
 }: {
   lines: Line[]
+  history: History
   isCountry: ReadonlyMap<string, string>
   onSelectCountry: (iso3: string) => void
 }) {
@@ -375,7 +486,9 @@ function LineLegend({
             <span>{line.label}</span>
           )}
           <span className="line-value">
-            {line.last ? `${fmtInt(line.last.value)} · ${fmtDay(line.last.day)}` : 'no score'}
+            {line.last
+              ? `${history.value(line.last.value)} · ${history.date(line.last.day)}`
+              : 'no score'}
           </span>
         </li>
       ))}
@@ -383,14 +496,14 @@ function LineLegend({
   )
 }
 
-/** The lines' table view: one row per day, newest first. */
-function LinesTable({ lines }: { lines: Line[] }) {
+/** The lines' table view: one row per day or month, newest first. */
+function LinesTable({ lines, history }: { lines: Line[]; history: History }) {
   const days = (lines[0]?.points ?? []).map((p, i) => ({ day: p.day, i })).reverse()
   return (
-    <TableScroll label="Scores of the lines by day">
+    <TableScroll label={`Scores of the lines by ${history.step}`}>
       <thead>
         <tr>
-          <th scope="col">Day</th>
+          <th scope="col">{history.step === 'day' ? 'Day' : 'Month'}</th>
           {lines.map((line) => (
             <th key={line.key} scope="col" className="num">
               {line.label}
@@ -401,12 +514,12 @@ function LinesTable({ lines }: { lines: Line[] }) {
       <tbody>
         {days.map(({ day, i }) => (
           <tr key={day}>
-            <td>{fmtDay(day)}</td>
+            <td>{history.date(day)}</td>
             {lines.map((line) => {
               const value = line.points[i]?.value
               return (
                 <td key={line.key} className="num">
-                  {fmtScore(value === undefined || Number.isNaN(value) ? null : value)}
+                  {value === undefined || Number.isNaN(value) ? '—' : history.value(value)}
                 </td>
               )
             })}
@@ -419,20 +532,27 @@ function LinesTable({ lines }: { lines: Line[] }) {
 
 function HistoryHeatmap({
   layout,
-  label,
+  history,
   selected,
   mode,
   onSelect,
 }: {
   layout: HeatmapLayout
-  label: string
+  history: History
   selected: string
   mode: Mode
   onSelect: (iso3: string) => void
 }) {
   const build = useCallback(
-    (width: number): PlotOptions => heatmapPlot(layout, { mode, width, selected, label }),
-    [layout, mode, selected, label],
+    (width: number): PlotOptions =>
+      heatmapPlot(layout, {
+        mode,
+        width,
+        selected,
+        label: history.step === 'month' ? 'Probability (%)' : history.label,
+        describe: (c) => `${history.value(c.value)} · ${c.name}\n${history.period(c.day)}`,
+      }),
+    [layout, mode, selected, history],
   )
   const pickCell = useCallback(
     (value: unknown) => {
@@ -444,7 +564,7 @@ function HistoryHeatmap({
     <div className="history-heatmap">
       <PlotFigure
         build={build}
-        label={`${label} of ${fmtInt(layout.rows.length)} countries by day, ${fmtDay(layout.firstDay)} to ${fmtDay(layout.lastDay)}`}
+        label={`${history.label} of ${fmtInt(layout.rows.length)} countries by ${history.step}, ${history.date(layout.firstDay)} to ${history.date(layout.lastDay)}`}
         onPick={pickCell}
       />
     </div>
@@ -453,10 +573,14 @@ function HistoryHeatmap({
 
 /** The heatmap's table view: one row per country, in the heatmap's order, one column per
  *  month. */
-function MonthlyTable({ layout }: { layout: HeatmapLayout }) {
+function MonthlyTable({ layout, history }: { layout: HeatmapLayout; history: History }) {
   const { months, means } = useMemo(() => monthlyMeans(layout), [layout])
   return (
-    <TableScroll label="Monthly averages by country">
+    <TableScroll
+      label={
+        history.step === 'month' ? 'Scores by country and month' : 'Monthly averages by country'
+      }
+    >
       <thead>
         <tr>
           <th scope="col">Country</th>
@@ -481,7 +605,7 @@ function MonthlyTable({ layout }: { layout: HeatmapLayout }) {
                 <td>{r.name}</td>
                 {(means.get(r.iso3) ?? []).map((mean, i) => (
                   <td key={months[i]} className="num">
-                    {fmtScore(mean)}
+                    {mean === null ? '—' : history.value(mean)}
                   </td>
                 ))}
               </tr>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CountryViolenceRisk } from '../data/types'
-import { addMonths, deathMonths, fmtProbability, latestRisk, riskMonths } from './violenceRisk'
+import { addMonths } from '../charts/steps'
+import { deathMonths, fmtProbability, latestRisk, riskMonths } from './violenceRisk'
 
 const DECEMBER = Date.UTC(2026, 11, 1)
 

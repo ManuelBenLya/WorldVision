@@ -1845,7 +1845,7 @@ tr[aria-selected='true'] td {
   color: var(--text-primary);
 }
 
-.history-section > .segmented {
+.history-section > .top-controls {
   margin: 0.25rem 0 1rem;
 }
 

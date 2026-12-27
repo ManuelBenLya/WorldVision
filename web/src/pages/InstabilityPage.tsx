@@ -26,7 +26,7 @@ import { layersFromParam, layersToParam, MAP_WINDOWS, mapStories } from '../inst
 import type { MapValue } from '../instability/mapLayers'
 import { inRegion, regionFromParam } from '../instability/regions'
 import { ScoreNote } from '../instability/ScoreNote'
-import type { List } from '../instability/TopCountries'
+import type { List } from '../instability/ListButtons'
 import { TopCountries } from '../instability/TopCountries'
 import { RiskReasons, RiskTable } from '../instability/ViolenceRisk'
 import { fmtProbability, latestRisk, riskMonths } from '../instability/violenceRisk'
@@ -41,6 +41,17 @@ const ScoreMap = lazy(() => import('../instability/ScoreMap'))
 /** The scores the map draws: the one each list ranks. */
 const SCORE_LABELS = { violence_risk: 'Violence risk', escalation_score: 'Escalation' } as const
 type Score = keyof typeof SCORE_LABELS
+
+/** The scores of "Why?", in the order they appear. */
+const SCORE_NOTE_ORDER = [
+  ['escalation_score', 'Escalation'],
+  ['conflict_pillar', 'Conflict pillar'],
+  ['protest_pillar', 'Protest pillar'],
+  ['sentiment_pillar', 'Sentiment pillar'],
+  ['baseline_risk', 'Baseline risk'],
+  ['instability_score', 'Instability'],
+  ['violence_risk', 'Violence risk'],
+] as const
 
 const PILLARS = {
   conflict_pillar: 'Conflict',
@@ -173,6 +184,9 @@ export default function InstabilityPage() {
       { replace: true },
     )
   }
+  const showList = (next: List) => {
+    set('top', next === 'risk' ? null : next)
+  }
   const showCountry = (iso3: string) => {
     set('country', iso3)
     scrollBelowHeader(why.current)
@@ -211,9 +225,7 @@ export default function InstabilityPage() {
               unusual={unusual}
               filtered={view.unusual.length < view.ranked.length}
               stories={firstStory}
-              onList={(next) => {
-                set('top', next === 'risk' ? null : next)
-              }}
+              onList={showList}
               onRegion={(next) => {
                 set('region', next)
               }}
@@ -337,6 +349,14 @@ export default function InstabilityPage() {
                 mode={mode}
               />
             )}
+            <details className="table-section">
+              <summary>What each score means</summary>
+              {SCORE_NOTE_ORDER.filter(([key]) => key !== 'violence_risk' || hasRisk).map(
+                ([key, label]) => (
+                  <ScoreNote key={key} score={key} label={label} />
+                ),
+              )}
+            </details>
             <h3>Top stories of the week</h3>
             <p className="caption">
               {row.top_driver && row.top_driver !== 'sentiment'
@@ -370,12 +390,17 @@ export default function InstabilityPage() {
           </section>
 
           <HistorySection
+            list={list}
+            lists={hasRisk}
+            region={region}
             index={index.data ?? []}
+            risk={riskRows.data ?? []}
             countries={view.countries}
             params={params}
             set={set}
             selected={row.country_iso3}
             mode={mode}
+            onList={showList}
             onSelectCountry={showCountry}
           />
 

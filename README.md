@@ -39,9 +39,9 @@ detector of rising violence ([results](#instability-index-experimental)).
   a visitor can ask 3 questions a day ([ADR-0014](docs/adr/0014-news-chat.md),
   [how it answers](#how-the-news-chat-answers)).
 - **The dashboard** counts the stories by news type and country, kept day by day.
-- **The instability index** ranks countries by how unusual their week is, with the pillars
-  and stories behind each score, and its history since February 2026 as lines or as a
-  heatmap of every scored country by day.
+- **The instability index** ranks countries by the risk of deadly violence and by how unusual
+  their week is, on a list and a map to move and zoom, by region, with the facts and stories
+  behind each score and its history as lines or as a heatmap.
 
 ![Live news map: a story placed at the city its headline names, with its detail panel (outlet images blurred here)](docs/images/live-map.png)
 

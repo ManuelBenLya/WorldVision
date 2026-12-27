@@ -1,12 +1,11 @@
 import { dot, lineY, pointerX, ruleX, ruleY, text, tip } from '@observablehq/plot'
 import type { Markish, PlotOptions } from '@observablehq/plot'
-import { fmtDay, fmtInt } from '../format'
 import type { Mode } from '../theme'
 import { LINE_SLOTS, SURFACE } from '../theme'
 import { baseStyle, tipStyle } from './common'
 import type { HeatmapLayout } from './heatmap'
-
-const DAY = 86_400_000
+import { addSteps, countSteps } from './steps'
+import type { Step } from './steps'
 
 /** At most this many lines at once: the palette's first six slots. */
 export const MAX_LINES = 6
@@ -19,9 +18,18 @@ export const TOP_LINES = 5
  *  the few days they are scored, and broken lines. */
 export const MIN_SCORED_SHARE = 0.9
 
-/** Days shown by each range button; null is the whole history. */
-export const RANGES = { '1m': 30, '3m': 91, '6m': 182, all: null } as const
-export type Range = keyof typeof RANGES
+/** Days, or months, shown by each range button; null is the whole history. */
+export const RANGES = {
+  day: { '1m': 30, '3m': 91, '6m': 182, all: null },
+  month: { '6m': 6, '1y': 12, all: null },
+} as const satisfies Record<Step, Partial<Record<string, number | null>>>
+export type Range = '1m' | '3m' | '6m' | '1y' | 'all'
+
+/** How a continent's top countries are chosen: the highest averages, or the values that
+ *  moved the most, where the highest stay close to the top of the scale. */
+export type Rank = 'mean' | 'change'
+/** A smaller change over the range, in points, is not worth a line. */
+const MIN_CHANGE = 1
 
 /** A day's value is NaN where the line has no score: Plot breaks the line there. */
 export interface Line {
@@ -67,38 +75,48 @@ export function lineValues(layout: HeatmapLayout): LineValues {
 }
 
 /**
- * The `n` countries of a continent with the highest mean over [start, end], among those
- * with a score on at least `MIN_SCORED_SHARE` of those days.
+ * The `n` countries of a continent, or of the world, that rank highest over [start, end], among those with a
+ * score on at least `MIN_SCORED_SHARE` of those days.
  */
 export function topCountries(
   layout: HeatmapLayout,
   values: LineValues,
-  continent: string,
+  /** Null for the whole world. */
+  continent: string | null,
   [start, end]: [number, number],
+  by: Rank = 'mean',
   n: number = TOP_LINES,
-): { iso3: string; name: string; mean: number }[] {
-  const days = Math.round((end - start) / DAY) + 1
-  const ranked: { iso3: string; name: string; mean: number }[] = []
+): { iso3: string; name: string; rank: number }[] {
+  const days = countSteps(start, end, layout.step)
+  const ranked: { iso3: string; name: string; rank: number }[] = []
   for (const row of layout.rows) {
-    if (row.continent !== continent) continue
+    if (continent !== null && row.continent !== continent) continue
     let sum = 0
     let scored = 0
+    let min = Infinity
+    let max = -Infinity
     for (const [day, value] of values.countries.get(row.iso3) ?? []) {
       if (day < start || day > end) continue
       sum += value
       scored += 1
+      min = Math.min(min, value)
+      max = Math.max(max, value)
     }
-    if (scored > 0 && scored >= MIN_SCORED_SHARE * days) {
-      ranked.push({ iso3: row.iso3, name: row.name, mean: sum / scored })
-    }
+    if (scored === 0 || scored < MIN_SCORED_SHARE * days) continue
+    if (by === 'change' && max - min < MIN_CHANGE) continue
+    ranked.push({
+      iso3: row.iso3,
+      name: row.name,
+      rank: by === 'change' ? max - min : sum / scored,
+    })
   }
-  return ranked.sort((a, b) => b.mean - a.mean || a.name.localeCompare(b.name)).slice(0, n)
+  return ranked.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name)).slice(0, n)
 }
 
 /** The first and last day a range shows, ending on the layout's last day. */
 export function rangeDays(layout: HeatmapLayout, range: Range): [number, number] {
-  const days = RANGES[range]
-  const start = days === null ? layout.firstDay : layout.lastDay - (days - 1) * DAY
+  const steps = (RANGES[layout.step] as Partial<Record<Range, number | null>>)[range] ?? null
+  const start = steps === null ? layout.firstDay : addSteps(layout.lastDay, 1 - steps, layout.step)
   return [Math.max(start, layout.firstDay), layout.lastDay]
 }
 
@@ -110,11 +128,12 @@ export function buildLines(
   series: { key: string; label: string; values: Map<number, number> | undefined }[],
   [start, end]: [number, number],
   mode: Mode,
+  step: Step = 'day',
 ): Line[] {
   return series.slice(0, MAX_LINES).map(({ key, label, values }, i) => {
     const points: Line['points'] = []
     let last: Line['last'] = null
-    for (let day = start; day <= end; day += DAY) {
+    for (let day = start; day <= end; day = addSteps(day, 1, step)) {
       const value = values?.get(day)
       points.push({ day, value: value ?? NaN })
       if (value !== undefined) last = { day, value }
@@ -168,7 +187,18 @@ export function scaleTop(lines: Line[]): number {
  */
 export function linesPlot(
   lines: Line[],
-  { mode, width, range }: { mode: Mode; width: number; range: [number, number] },
+  {
+    mode,
+    width,
+    range,
+    format,
+  }: {
+    mode: Mode
+    width: number
+    range: [number, number]
+    /** How the tip writes a day or month, and a value. */
+    format: { date: (day: number) => string; value: (value: number) => string }
+  },
 ): PlotOptions {
   const labelled = lines.length <= 4 && width >= 640
   const marginRight = labelled ? 180 : 12
@@ -261,10 +291,10 @@ export function linesPlot(
         ...tipStyle(mode),
         title: (d: (typeof byDay)[number]) =>
           [
-            fmtDay(d.day),
+            format.date(d.day),
             ...(d.values.length === 0
               ? ['No score']
-              : d.values.map((v) => `${fmtInt(v.value)}  ${v.label}`)),
+              : d.values.map((v) => `${format.value(v.value)}  ${v.label}`)),
           ].join('\n'),
       }),
     ),

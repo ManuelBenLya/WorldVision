@@ -130,7 +130,7 @@ describe('topCountries', () => {
       'BRA',
       'ARG',
     ])
-    expect(topCountries(layout, values, 'South America', range, 2)).toHaveLength(2)
+    expect(topCountries(layout, values, 'South America', range, 'mean', 2)).toHaveLength(2)
   })
 
   it('judges the share on the days shown', () => {
@@ -141,5 +141,56 @@ describe('topCountries', () => {
       'BRA',
       'ARG',
     ])
+  })
+})
+
+describe('a history by month', () => {
+  const month = (iso3: string, start: string, value: number) => ({
+    country_iso3: iso3,
+    date_day: d(start),
+    value,
+  })
+  const countries = new Map(
+    ['NGA', 'ZAF', 'GHA'].map((iso3) => [iso3, { name: iso3, continent: 'Africa' }]),
+  )
+  const layout = heatmapLayout(
+    ['2025-12-01', '2026-01-01', '2026-02-01'].flatMap((start, i) => [
+      month('NGA', start, 99),
+      month('ZAF', start, 1 + 30 * i),
+      month('GHA', start, 0.2 * i),
+    ]),
+    (r) => r.value,
+    countries,
+    'month',
+  )
+  if (!layout) throw new Error('no layout')
+
+  it('has a step a month, whatever its length', () => {
+    expect(layout.steps).toBe(3)
+    expect(layout.cells.at(-1)?.t).toBe(d('2026-02-15'))
+    const [line] = buildLines(
+      [{ key: 'ZAF', label: 'ZAF', values: lineValues(layout).countries.get('ZAF') }],
+      rangeDays(layout, 'all'),
+      'light',
+      'month',
+    )
+    expect(line?.points.map((p) => p.value)).toEqual([1, 31, 61])
+    expect(rangeDays(layout, '6m')).toEqual([d('2025-12-01'), d('2026-02-01')])
+  })
+
+  it('ranks by change, without the flat lines', () => {
+    const top = topCountries(
+      layout,
+      lineValues(layout),
+      'Africa',
+      rangeDays(layout, 'all'),
+      'change',
+    )
+    expect(top.map((c) => c.iso3)).toEqual(['ZAF'])
+  })
+
+  it('ranks the whole world without a continent', () => {
+    const world = topCountries(layout, lineValues(layout), null, rangeDays(layout, 'all'))
+    expect(world.map((c) => c.iso3)).toEqual(['NGA', 'ZAF', 'GHA'])
   })
 })

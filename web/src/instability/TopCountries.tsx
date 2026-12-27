@@ -1,13 +1,11 @@
-import { Segmented } from '../components/Segmented'
 import type { CountryIndex, CountryTopStory, CountryViolenceRisk } from '../data/types'
 import { decodeEntities, fmtInt, fmtPercent, safeUrl } from '../format'
+import { ListButtons } from './ListButtons'
+import type { List } from './ListButtons'
 import { DRIVER_LABELS, MIN_RISK, MIN_VIOLENCE_ARTICLES, TOP } from './ranking'
 import { REGIONS } from './regions'
 import type { Region } from './regions'
 import { deathMonths, fmtProbability, MIN_SHOWN, riskMonths } from './violenceRisk'
-
-/** The page's two rankings: where deadly violence is most likely, and whose news changed. */
-export type List = 'risk' | 'unusual'
 
 type Named<T> = T & { country_name: string }
 
@@ -47,18 +45,7 @@ export function TopCountries({
         </h2>
       </div>
       <div className="top-controls">
-        {lists && (
-          <Segmented
-            label="What the list and the map show"
-            hideLabel
-            options={[
-              { value: 'risk', label: 'Violence risk' },
-              { value: 'unusual', label: 'Unusual this week' },
-            ]}
-            value={list}
-            onChange={onList}
-          />
-        )}
+        {lists && <ListButtons list={list} onList={onList} />}
         <select
           aria-label="Region"
           value={region?.key ?? ''}
