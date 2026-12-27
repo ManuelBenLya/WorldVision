@@ -21,6 +21,15 @@ models:
           - dbt_utils.accepted_range: {arguments: {min_value: 0, max_value: 100}}
       - name: coverage_ok
         data_tests: [not_null]
+  - name: mart_country_violence_articles
+    description: >
+      Distinct articles about physical violence per country over the index's latest 7
+      days. The index page uses them to choose the countries of "Unusual this week".
+    columns:
+      - name: country_iso3
+        data_tests: [unique, not_null]
+      - name: violence_articles_7d
+        data_tests: [not_null]
   - name: mart_country_violence_risk
     description: >
       Probability of at least 25 deaths in organised violence in a country this month or
@@ -289,6 +298,32 @@ models:
         data_tests: [unique, not_null]
 
 unit_tests:
+  - name: violence_articles_are_counted_once_over_the_index_week
+    model: mart_country_violence_articles
+    overrides:
+      macros:
+        map_window_start: "timestamp '2026-12-01 03:00:00'"
+    given:
+      - input: ref('mart_country_instability')
+        format: sql
+        rows: |
+          select date '2026-12-07' as date_day union all select date '2026-12-06'
+      - input: ref('int_events__categorized')
+        format: sql
+        rows: |
+          select 'TCD' as action_country_iso3, 'armed_violence' as category_key, false as is_backdated,
+                 date '2026-12-07' as date_added_day, 'https://a.example/1' as source_url
+          union all select 'TCD', 'armed_violence', false, date '2026-12-07', 'https://a.example/1'
+          union all select 'TCD', 'armed_violence', false, date '2026-12-01', 'https://a.example/2'
+          -- not counted: before the week, after it, an arrest, a backdated event
+          union all select 'TCD', 'armed_violence', false, date '2026-11-30', 'https://a.example/3'
+          union all select 'TCD', 'armed_violence', false, date '2026-12-08', 'https://a.example/4'
+          union all select 'TCD', 'coercion', false, date '2026-12-05', 'https://a.example/5'
+          union all select 'TCD', 'armed_violence', true, date '2026-12-05', 'https://a.example/6'
+    expect:
+      rows:
+        - {country_iso3: TCD, date_day: 2026-12-07, violence_articles_7d: 2}
+
   - name: the_llm_names_the_type_and_the_country_picks_the_place
     model: mart_map_stories
     given:

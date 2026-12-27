@@ -53,6 +53,7 @@ SERVING_TABLES: dict[str, ServingTable] = {
     "countries": ServingTable("marts.dim_country"),
     "country_instability": ServingTable("marts.mart_country_instability"),
     "country_violence_risk": ServingTable("marts.mart_country_violence_risk"),
+    "country_violence_articles": ServingTable("marts.mart_country_violence_articles"),
 }
 
 # The news chat's stories (ADR-0014): the same contract under a private prefix, which
