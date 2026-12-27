@@ -83,7 +83,10 @@ export function Layout() {
           ))}
         </nav>
         {!compact && until !== null && (
-          <p className="freshness">News up to {fmtShortDateTime(until)} UTC</p>
+          <p className="freshness">
+            News up to {fmtShortDateTime(until)}
+            <span className="freshness-pace"> · updated every hour</span>
+          </p>
         )}
         <button
           type="button"

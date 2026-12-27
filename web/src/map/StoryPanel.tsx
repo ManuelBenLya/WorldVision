@@ -169,7 +169,7 @@ export function StoryPanel({
               }`}
         </dd>
         <dt>First seen</dt>
-        <dd>{fmtShortDateTime(story.first_seen)} UTC</dd>
+        <dd>{fmtShortDateTime(story.first_seen)}</dd>
         {persons.length > 0 && (
           <>
             <dt>People</dt>

@@ -3,8 +3,10 @@ import {
   coverageLabel,
   decodeEntities,
   fmtDateTime,
+  fmtDay,
   fmtInt,
   fmtPercent,
+  fmtShortDateTime,
   fmtSigned,
   relatedHeadlines,
   safeUrl,
@@ -54,9 +56,20 @@ describe('toneLabel', () => {
   })
 })
 
-describe('fmtDateTime', () => {
-  it('always shows UTC, whatever the reader’s zone', () => {
-    expect(fmtDateTime(Date.UTC(2026, 11, 4, 13, 15))).toBe('04 Dec 2026, 13:15 UTC')
+describe('clock times', () => {
+  const ms = Date.UTC(2026, 11, 4, 23, 15)
+
+  it('are shown in the reader’s zone, which can be on another day', () => {
+    expect(fmtShortDateTime(ms, 'America/New_York')).toBe('04 Dec, 18:15')
+    expect(fmtShortDateTime(ms, 'Europe/Madrid')).toBe('05 Dec, 00:15')
+  })
+
+  it('name the zone in the long form', () => {
+    expect(fmtDateTime(ms, 'Europe/Madrid')).toBe('05 Dec 2026, 00:15 CET')
+  })
+
+  it('leave the days in UTC', () => {
+    expect(fmtDay(ms)).toBe('04 Dec')
   })
 })
 

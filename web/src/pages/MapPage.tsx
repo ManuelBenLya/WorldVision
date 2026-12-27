@@ -216,7 +216,7 @@ export default function MapPage() {
       {filters.view === 'density'
         ? 'Importance-weighted density. Draw as “Stories” to open them.'
         : 'Size = importance. Stories in the same city are spread in a spiral: positions are approximate (GDELT geolocates to the city centre).'}{' '}
-      Window: {windowLabel.toLowerCase()} up to {fmtShortDateTime(anchor ?? 0)} UTC.
+      Window: {windowLabel.toLowerCase()} up to {fmtShortDateTime(anchor ?? 0)}.
     </p>
   )
   const closeStory = {

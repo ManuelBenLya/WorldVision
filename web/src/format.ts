@@ -47,31 +47,31 @@ export function fmtPercent(value: number | null | undefined): string {
   return value == null || Number.isNaN(value) ? '—' : `${Math.round(value * 100)}%`
 }
 
-const dateTime = new Intl.DateTimeFormat('en-GB', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'UTC',
-})
-const shortDateTime = new Intl.DateTimeFormat('en-GB', {
-  day: '2-digit',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'UTC',
-})
+// Clock times are the reader's; days and months are UTC, which is how the data counts them.
 const day = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' })
 
-/** "04 Dec 2026, 13:15 UTC" */
-export function fmtDateTime(ms: number): string {
-  return `${dateTime.format(ms)} UTC`
+/** "04 Dec 2026, 14:15 CET", in the reader's time zone unless another is given. */
+export function fmtDateTime(ms: number, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short',
+    timeZone,
+  }).format(ms)
 }
 
-/** "04 Dec, 13:15" */
-export function fmtShortDateTime(ms: number): string {
-  return shortDateTime.format(ms)
+/** "04 Dec, 14:15", in the reader's time zone unless another is given. */
+export function fmtShortDateTime(ms: number, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).format(ms)
 }
 
 /** "04 Dec" */

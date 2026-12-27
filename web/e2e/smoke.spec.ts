@@ -189,3 +189,19 @@ test('an unknown path shows the not-found page', async ({ page }) => {
   await page.goto('/no/such/page')
   await expect(page.getByRole('link', { name: /back to the map/i })).toBeVisible()
 })
+
+test.describe('for a reader in Tokyo', () => {
+  test.use({ timezoneId: 'Asia/Tokyo' })
+
+  test('the data’s time is the reader’s', async ({ page }) => {
+    const answer = page.waitForResponse(/_manifest\.json/)
+    await page.goto('/dashboard')
+    const { data_until_utc } = (await (await answer).json()) as { data_until_utc: string }
+    const tokyo = new Date(`${data_until_utc}Z`).toLocaleTimeString('en-GB', {
+      timeZone: 'Asia/Tokyo',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    await expect(page.getByText(/Data up to/)).toContainText(`, ${tokyo} GMT+9`)
+  })
+})

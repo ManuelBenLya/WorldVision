@@ -9,7 +9,7 @@ export function Footer() {
   const until = manifest ? dataUntil(manifest) : null
   return (
     <footer className="app-footer">
-      {until !== null && <span>Data up to {fmtDateTime(until)}</span>}
+      {until !== null && <span>Data up to {fmtDateTime(until)}, updated every hour</span>}
       <span>
         Sources: <a href="https://www.gdeltproject.org/">GDELT</a>,{' '}
         <a href="https://ucdp.uu.se/">UCDP</a> and{' '}

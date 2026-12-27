@@ -247,6 +247,12 @@ code {
   white-space: nowrap;
 }
 
+@media (max-width: 1150px) {
+  .freshness-pace {
+    display: none;
+  }
+}
+
 @media (max-width: 1000px) {
   .freshness {
     display: none;
