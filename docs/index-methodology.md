@@ -233,6 +233,22 @@ Mean escalation score and its percentile among scored countries.
 | Afghanistan | 2026-03 | 390 | 56 | 22 (p83) | 22 (p73) |
 | Colombia | 2026-06 | 283 | 129 | 25 (p92) **alert** | 8 (p34) |
 
+## What the page lists
+
+- **Violence risk** (first): the 15 countries with the highest [violence risk](#violence-risk).
+- **Unusual this week:** the 15 highest escalation scores among the countries with at least 50
+  distinct articles about physical violence (CAMEO roots 18–20, `mart_country_violence_articles`)
+  in the 7 days, or a violence risk of 10% or more. Each one shows the most covered story of the
+  kind that drives its score.
+
+The scores do not change: the map and the table still show every country. The rule exists because
+a few odd stories are enough to raise the score of a country with little news. In the week to 26
+December 2026 Iceland was second, and 25 of its 30 articles about violence were about two polar
+bears shot by the police. The violence risk keeps
+the countries at war that get little English-language news: in 43 weeks of 2026, the articles
+alone left out a third of the country-weeks with 1,000 deaths a year or more, and both
+conditions together 2%. The 50 articles are a judgement, not a tested figure.
+
 ## Limitations
 
 - GDELT's main feed is English-language only (data-quality #12).

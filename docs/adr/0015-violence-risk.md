@@ -46,6 +46,14 @@ without doubling. Predicting a jump is hard; saying where deadly violence is lik
 - **New violence:** of 44 cases in countries with fewer than 25 deaths in the 3 published
   months, it marked 1.
 
+## On the page
+
+- **The first list is where deadly violence is most likely**, by this score. The user asked for
+  the page to open with who is worst now, which escalation does not say. Baseline risk leaves
+  Ukraine out of its first 15, and half of the instability score is this week's news.
+- **"Unusual this week" is the second list**, limited to countries with enough news about physical
+  violence or a known violence risk ([rule](../index-methodology.md#what-the-page-lists)).
+
 ## Consequences
 
 - One more table, `mart_country_violence_risk` (country × month, 24 months), served as

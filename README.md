@@ -117,7 +117,7 @@ laptop, by hand rather than in the DAG (`worldvision headlines classify`,
 | Source | — | `data/lake/bronze/` | Source values kept as **text** + lineage columns; GDELT: one Parquet per 15-min slot |
 | Staging | silver | `transform/models/staging` | snake_case renaming, typing with `try_cast` |
 | Intermediate | silver | `transform/models/intermediate` | Reusable logic (e.g. FIPS → ISO-3 mapping) |
-| Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events`; dashboard: `agg_country_daily_news`; index: `mart_country_instability`, `mart_country_violence_risk` |
+| Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events`; dashboard: `agg_country_daily_news`; index: `mart_country_instability`, `mart_country_violence_risk`, `mart_country_violence_articles` |
 | Serving | — | `data/serving/runs/<run>/` | Parquet runs behind a manifest that lists their files, read by the web app in the browser (DuckDB allows a single writer) |
 
 ## Instability index (experimental)
