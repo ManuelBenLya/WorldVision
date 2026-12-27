@@ -119,3 +119,16 @@ def test_the_test_runs_only_once(tmp_path):
     report.write_text("done")
     with pytest.raises(SystemExit, match="already run"):
         exam.test(tmp_path / "no.duckdb", report)
+
+
+def test_the_history_covers_the_longest_window_of_the_first_day():
+    longest = max(c.window for c in model.CANDIDATES) + model.BASELINE_DAYS
+    first_scored = pd.Timestamp(f"{exam.DEVELOPMENT[0]}-01")
+    assert (first_scored - pd.Timestamp(exam.FIRST_SIGNALS)).days + 1 >= longest
+
+
+def test_a_missing_term_stops_the_exam_before_any_result():
+    frame = pd.DataFrame({"country": ["AAA", "BBB"], "conflict_28d:news_change": [0.1, None]})
+    with pytest.raises(SystemExit, match="conflict_28d:news_change"):
+        exam.require_complete(frame)
+    exam.require_complete(frame.head(1))

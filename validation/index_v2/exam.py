@@ -25,7 +25,7 @@ TEST = ("2024-01", "2025-12")
 ALERT_SHARE = 0.10
 MIN_RECALL, MIN_PRECISION = 0.60, 0.25
 SAMPLES = 2000
-FIRST_SIGNALS = "2020-10-01"
+FIRST_SIGNALS = "2020-09-10"  # the 28-day terms need 112 days before the first one scored
 FIRST_DEATHS = "2019-10"
 
 
@@ -83,7 +83,15 @@ def load(warehouse: Path, first: str, last: str) -> tuple[pd.DataFrame, int]:
     for candidate in model.CANDIDATES:
         terms = model.news_terms(dense, candidate).add_prefix(f"{candidate.name}:")
         frame = frame.merge(terms, left_on=["country", "day"], right_index=True, how="left")
+    require_complete(frame)
     return frame, int(monthly["flare"].sum())
+
+
+def require_complete(frame: pd.DataFrame) -> None:
+    """Stop before any result: a day without a term would be scored as missing, in silence."""
+    gaps = frame.isna().sum()
+    if gaps.any():
+        raise SystemExit(f"Days without a value: {gaps[gaps > 0].to_dict()}")
 
 
 def with_news(frame: pd.DataFrame, candidate: str) -> pd.DataFrame:
