@@ -918,6 +918,18 @@ input[type='checkbox']:disabled {
   margin-top: 0.75rem;
 }
 
+.score-legend > summary {
+  width: fit-content;
+  padding: 0.35rem 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.score-legend > summary:hover {
+  color: var(--accent);
+}
+
 .score-legend .caption {
   margin: 0.25rem 0 0;
 }

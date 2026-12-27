@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Segmented } from '../components/Segmented'
+import { useCompact } from '../components/useCompact'
 import type { PlacedPoint } from '../data/types'
 import { fmtInt } from '../format'
 import { WINDOWS } from '../map/filters'
@@ -8,7 +10,10 @@ import type { MapWindow, NewsLayer } from './mapLayers'
 
 const LAYER_LABELS: Record<NewsLayer, string> = { conflict: 'Conflict news', protest: 'Protests' }
 
-/** What the index map draws, under it: the scale, the news layers and their time window. */
+const STORAGE_KEY = 'worldvision-index-legend'
+
+/** What the index map draws, under it: the scale, the news layers and their time window. It
+ *  folds: open at first on a wide screen, closed on a phone, then as the reader left it. */
 export function MapLegend({
   risk,
   layers,
@@ -26,8 +31,23 @@ export function MapLegend({
   onWindow: (window: MapWindow) => void
 }) {
   const ramp = MAP_RAMPS[risk ? 'risk' : 'news']
+  const compact = useCompact()
+  const [stored, setStored] = useState(() => localStorage.getItem(STORAGE_KEY))
+  const open = stored === null ? !compact : stored === 'open'
   return (
-    <div className="score-legend">
+    <details
+      className="score-legend"
+      open={open}
+      onToggle={(e) => {
+        const next = e.currentTarget.open
+        // Also fired when the page opens it: only a change is the reader's.
+        if (next === open) return
+        const value = next ? 'open' : 'closed'
+        localStorage.setItem(STORAGE_KEY, value)
+        setStored(value)
+      }}
+    >
+      <summary>Legend and layers</summary>
       <div className="score-scale">
         <span>{risk ? 'Probability' : 'Score'}</span>
         <span>{risk ? '0%' : '0'}</span>
@@ -80,6 +100,6 @@ export function MapLegend({
           : `${fmtInt(stories.length)} stories worldwide.`}{' '}
         Select a country or a dot for more.
       </p>
-    </div>
+    </details>
   )
 }

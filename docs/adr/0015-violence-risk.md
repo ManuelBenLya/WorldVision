@@ -1,6 +1,6 @@
 # ADR-0015 · A tested violence risk score, from recorded deaths and not from the news
 
-- **Status:** accepted (2026-12-27), local until the user publishes it
+- **Status:** accepted (2026-12-27)
 - **Builds on:** ADR-0005 (the instability index)
 
 ## Context
