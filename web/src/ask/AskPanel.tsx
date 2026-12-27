@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Notice } from '../components/Notice'
+import { BoneText } from '../components/Skeleton'
+import type { MapPoint } from '../data/types'
 import { decodeEntities, fmtDay } from '../format'
 import { MAX_QUESTION_CHARS } from './api'
 import type { AskStory, AskTurn } from './api'
+import { AskWait } from './AskWait'
 import type { Chat } from './useAsk'
 
 /** The model that writes the answers (ADR-0014: the only one that passed the test). */
@@ -15,15 +18,22 @@ const FALLBACK_MODEL = 'Kimi K3.1'
  */
 export function AskPanel({
   chat,
+  headlines,
+  onOpen,
   onCite,
   onClose,
 }: {
   chat: Chat
+  /** Stories of the map to read while an answer is written; `onOpen` opens one. */
+  headlines: MapPoint[]
+  onOpen: (storyId: string) => void
   /** A citation was clicked: `turn` is the turn's index, `story` its cited story. */
   onCite: (turn: number, story: AskStory) => void
   onClose: () => void
 }) {
   const [question, setQuestion] = useState('')
+  // The turns already here when the panel opened: the ones that arrive later come in moving.
+  const [before] = useState(() => new Set(chat.turns))
   const model = chat.examples?.model ?? FALLBACK_MODEL
   const left = chat.quota?.questions_left
   const budgetSpent = chat.quota?.budget_left === false
@@ -64,6 +74,16 @@ export function AskPanel({
         </div>
       )}
 
+      {chat.examplesLoading && chat.turns.length === 0 && chat.pending === null && (
+        <ul className="top-stories bone-examples sheen" aria-hidden="true">
+          {[1, 2, 1, 2, 1].map((lines, i) => (
+            <li key={i}>
+              <BoneText lines={lines} />
+            </li>
+          ))}
+        </ul>
+      )}
+
       <ol className="ask-turns" aria-live="polite">
         {chat.turns.map((turn, i) => (
           <TurnView
@@ -71,20 +91,16 @@ export function AskPanel({
             key={i}
             turn={turn}
             active={i === chat.active && chat.turns.length > 1}
+            arriving={!before.has(turn)}
             onCite={(story) => {
               onCite(i, story)
             }}
           />
         ))}
-        {chat.pending !== null && (
-          <li className="ask-turn">
-            <p className="ask-question">{chat.pending}</p>
-            <p className="loading ask-thinking">
-              Reading the week&apos;s headlines… an answer takes about 15 seconds.
-            </p>
-          </li>
-        )}
       </ol>
+      {chat.pending !== null && (
+        <AskWait asked={chat.pending} headlines={headlines} onOpen={onOpen} />
+      )}
 
       {chat.error && <Notice tone="error">{chat.error.message}</Notice>}
       {chat.available === false && !chat.error && (
@@ -165,10 +181,12 @@ export function AskPanel({
 function TurnView({
   turn,
   active,
+  arriving,
   onCite,
 }: {
   turn: AskTurn
   active: boolean
+  arriving: boolean
   onCite: (story: AskStory) => void
 }) {
   const cite = (n: number) => {
@@ -176,13 +194,16 @@ function TurnView({
     if (story) onCite(story)
   }
   return (
-    <li className={active ? 'ask-turn ask-turn-active' : 'ask-turn'}>
+    <li
+      className={`ask-turn ${active ? 'ask-turn-active' : ''} ${arriving ? 'ask-turn-arriving' : ''}`}
+    >
       <p className="ask-question">{turn.question}</p>
       {turn.intro && <p className="ask-intro">{turn.intro}</p>}
       {turn.points.length > 0 && (
         <ul className="ask-points">
           {turn.points.map((point, i) => (
-            <li key={i}>
+            // The first points come one after another, the rest together.
+            <li key={i} style={{ animationDelay: `${Math.min(i + 1, 8) * 90}ms` }}>
               {point.text}{' '}
               <button
                 type="button"

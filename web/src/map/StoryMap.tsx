@@ -1,7 +1,7 @@
 import './worker'
 import { Map as MapLibreMap, Marker, NavigationControl, Popup } from 'maplibre-gl'
 import type { GeoJSONSource, PointLike } from 'maplibre-gl'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Cited } from '../ask/useAsk'
 import type { MapPoint, PlacedPoint } from '../data/types'
 import { hasPoint } from '../data/types'
@@ -19,6 +19,8 @@ import {
 import { basemapStyle, spaceStyle } from './basemap'
 import type { MapView } from './filters'
 import { radiusScale, spiralPositions } from './filters'
+import { GLOBE_CENTER, startZoom } from './globe'
+import { GlobePreview } from './GlobePreview'
 import { FOCUS_MIN_RADIUS, Ripples } from './ripple'
 import type { Cover } from './sheet'
 import { idleSpin, reducedMotion } from './spin'
@@ -153,12 +155,6 @@ function tooltip(story: MapPoint): HTMLElement {
   return box
 }
 
-/** The whole globe on a phone, a bit closer where there is room. */
-function startZoom(width: number): number {
-  const GLOBE_AT_ZOOM_0 = 512 / Math.PI
-  return Math.min(1.9, Math.log2((width * 1.02) / GLOBE_AT_ZOOM_0))
-}
-
 /** Degrees of arc between two points on the sphere. */
 function arcDegrees([lng1, lat1]: Position, [lng2, lat2]: Position): number {
   const rad = Math.PI / 180
@@ -182,7 +178,8 @@ function onNearSide(map: MapLibreMap, at: Position): boolean {
  * The story map: a dark globe in space, whatever the page theme. MapLibre owns the
  * canvas: React hands it data, and the map keeps its camera when stories, filters or the
  * run change (only the sources' data is replaced). Hover and click effects are DOM
- * markers animated by CSS (ripple.ts); the globe turns slowly while idle (spin.ts).
+ * markers animated by CSS (ripple.ts); the globe turns slowly while idle (spin.ts). Until
+ * MapLibre draws, a preview of the globe stands in its place.
  */
 export function StoryMap({
   shown,
@@ -196,6 +193,7 @@ export function StoryMap({
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
+  const [preview, setPreview] = useState<'shown' | 'leaving' | 'gone'>('shown')
   const drawn = useMemo(() => layout(shown, colouring), [shown, colouring])
   const latest = useRef({ shown, drawn, matching, view, selected, onSelect, cited, cover })
   useLayoutEffect(() => {
@@ -217,7 +215,7 @@ export function StoryMap({
       container: container.current,
       style: basemapStyle(),
       transformStyle: spaceStyle,
-      center: [12, 22],
+      center: GLOBE_CENTER,
       zoom: startZoom(container.current.clientWidth),
       minZoom: 0.8,
       maxZoom: 14,
@@ -571,6 +569,14 @@ export function StoryMap({
       latest.current.onSelect(story.story_id)
     })
     map.on('style.load', install)
+    const endPreview = () => {
+      setPreview((current) => (current === 'shown' ? 'leaving' : current))
+    }
+    map.once('style.load', () => {
+      map.once('render', endPreview)
+    })
+    // Without a basemap there is nothing to wait for.
+    map.once('error', endPreview)
 
     updaters.current = {
       applyStories,
@@ -617,12 +623,23 @@ export function StoryMap({
   }, [cited])
 
   return (
-    <div
-      ref={container}
-      className="story-map"
-      role="region"
-      aria-label="Map of news stories"
-      aria-description="A globe with a point per story. The same stories are in the list and the table of this page."
-    />
+    <>
+      <div
+        ref={container}
+        className="story-map"
+        role="region"
+        aria-label="Map of news stories"
+        aria-description="A globe with a point per story. The same stories are in the list and the table of this page."
+      />
+      {preview !== 'gone' && (
+        <GlobePreview
+          cover={cover}
+          leaving={preview === 'leaving'}
+          onGone={() => {
+            setPreview('gone')
+          }}
+        />
+      )}
+    </>
   )
 }

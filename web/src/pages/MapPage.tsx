@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { AskPanel } from '../ask/AskPanel'
 import { citedStories, useAsk } from '../ask/useAsk'
+import { headlinesToRead } from '../ask/wait'
 import { BottomSheet } from '../components/BottomSheet'
 import { Footer } from '../components/Footer'
 import { Icon } from '../components/Icon'
 import { Kpi, Kpis } from '../components/Kpi'
-import { DataState, Notice } from '../components/Notice'
+import { LoadError, Notice } from '../components/Notice'
 import { TableScroll } from '../components/TableScroll'
 import { useTheme } from '../components/ThemeProvider'
 import { useCompact, useSideways } from '../components/useCompact'
@@ -50,6 +51,7 @@ import {
   storyGroup,
   storyTypeLabel,
 } from '../theme'
+import { MapSkeleton } from './skeletons'
 
 const TABLE_LIMIT = 300
 
@@ -154,14 +156,15 @@ export default function MapPage() {
   )
 
   const error = manifest.error ?? points.error
-  if (error || !manifest.data || !points.data) {
+  if (error) {
     return (
       <>
         <h1>World events map</h1>
-        <DataState error={error} loading={!error} />
+        <LoadError error={error} />
       </>
     )
   }
+  if (!manifest.data || !points.data) return <MapSkeleton />
 
   const groupCounts = new Map<MapGroup, number>()
   let conflicts = 0
@@ -220,8 +223,9 @@ export default function MapPage() {
       Window: {windowLabel.toLowerCase()} up to {fmtShortDateTime(anchor ?? 0)}.
     </p>
   )
+  const answered = chat.pending === null && chat.turns.length > 0
   const closeStory = {
-    label: asking ? 'Back to the answer' : 'Close',
+    label: asking ? `Back to the ${answered ? 'answer' : 'chat'}` : 'Close',
     onClose: () => {
       close('story')
     },
@@ -244,6 +248,8 @@ export default function MapPage() {
   ) : asking ? (
     <AskPanel
       chat={chat}
+      headlines={headlinesToRead(shown, TOP_TEN)}
+      onOpen={select}
       onCite={(turn, story) => {
         chat.setActive(turn)
         select(story.story_id)

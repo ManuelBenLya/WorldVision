@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { baseStyle, horizontalBars, tipStyle } from '../charts/common'
 import { PlotFigure } from '../charts/PlotFigure'
 import { Kpi, Kpis } from '../components/Kpi'
-import { DataState, Notice } from '../components/Notice'
+import { LoadError, Notice } from '../components/Notice'
 import { TableScroll } from '../components/TableScroll'
 import { useTheme } from '../components/ThemeProvider'
 import { useFiles, useManifest } from '../data/hooks'
@@ -34,6 +34,7 @@ import { daysInWindow, windowMs } from '../map/filters'
 import { scrollBelowHeader } from '../scroll'
 import type { Mode } from '../theme'
 import { BAR } from '../theme'
+import { IndexSkeleton, ScoreMapSkeleton } from './skeletons'
 
 // MapLibre and the country shapes: the rest of the page does not wait for them.
 const ScoreMap = lazy(() => import('../instability/ScoreMap'))
@@ -144,15 +145,16 @@ export default function InstabilityPage() {
   )
 
   const error = manifest.error ?? index.error ?? countryRows.error
-  // Without the manifest there are no files to ask for, and no files read as no rows.
-  if (error || !manifest.data || !view) {
+  if (error) {
     return (
       <>
         <h1>Instability index</h1>
-        <DataState error={error} loading={!error} />
+        <LoadError error={error} />
       </>
     )
   }
+  // Without the manifest there are no files to ask for, and no files read as no rows.
+  if (!manifest.data || !view) return <IndexSkeleton />
 
   const chosen = params.get('country')
   // Any country with a row on the latest day: the heatmap also opens countries without a
@@ -237,7 +239,7 @@ export default function InstabilityPage() {
                   {region?.name ?? 'World'} map · {SCORE_LABELS[score].toLowerCase()}
                 </h2>
               </div>
-              <Suspense fallback={<div className="score-map-loading">Loading the map…</div>}>
+              <Suspense fallback={<ScoreMapSkeleton />}>
                 <ScoreMap
                   values={mapValues}
                   ramp={score === 'violence_risk' ? 'risk' : 'news'}

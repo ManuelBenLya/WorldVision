@@ -60,11 +60,16 @@ test('the chat opens an example, flies to a cited story and answers a follow-up'
     route.fulfill({ json: { questions_left: 3, questions_per_day: 3, budget_left: true } }),
   )
   let asked: Record<string, unknown> | null = null
+  let answer = () => {}
+  const written = new Promise<void>((resolve) => {
+    answer = resolve
+  })
   await page.route('**/api/ask', async (route) => {
     const request = route.request()
     expect(request.headers()['x-amz-content-sha256']).toMatch(/^[0-9a-f]{64}$/)
     expect(request.headers()['x-visitor-id']).toMatch(/^[0-9a-f]{32}$/)
     asked = request.postDataJSON() as Record<string, unknown>
+    await written
     await route.fulfill({
       json: {
         conversation: 'a'.repeat(32),
@@ -95,7 +100,19 @@ test('the chat opens an example, flies to a cited story and answers a follow-up'
   // A follow-up continues from the example.
   await panel.getByRole('textbox').fill('And then?')
   await panel.getByRole('button', { name: 'Ask', exact: true }).click()
+
+  // The wait: the step, the bar and a headline of the map to read, which does not lose it.
+  const wait = panel.locator('.ask-wait')
+  await expect(wait.getByText('And then?')).toBeVisible()
+  await expect(wait.getByText('Understanding your question')).toBeVisible()
+  await expect(wait.locator('.ask-progress')).toBeVisible()
+  await wait.getByRole('button').click()
+  await expect(page.locator('.story-title')).toBeVisible()
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await expect(wait).toBeVisible()
+  answer()
   await expect(panel.getByText('The follow-up rests on the same story.')).toBeVisible()
+  await expect(wait).toHaveCount(0)
   expect(asked).toEqual({ question: 'And then?', example: 'world' })
   await expect(panel.getByText(/2 of 3 questions left today/)).toBeVisible()
   expect(errors).toEqual([])

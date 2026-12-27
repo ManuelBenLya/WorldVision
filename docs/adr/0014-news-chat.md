@@ -193,6 +193,10 @@ It costs about 20 times the other candidates per answer, so the chat is bounded:
     answer slots, the examples, and one for the quota and refusals); beyond them
     Lambda answers 429, which the panel shows as the chat being unavailable.
 - ⚠️ **15 seconds is a long wait for a chat.** The panel says so while it waits.
+  - Since 2026-12-27 it shows the step the answer is probably at, a bar, the shape of an
+    answer and headlines of the map to read (`web/src/ask/AskWait.tsx`). The API answers
+    once, so the steps follow the usual times, not signals from the function: the bar never
+    fills before the answer is there.
   - CloudFront gives up after 60 seconds. An answer that comes later is lost to the
     visitor but still counted.
 - ⚠️ **One test.** 40 questions on one snapshot, with one labeller: the user's sample was

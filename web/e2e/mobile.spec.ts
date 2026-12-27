@@ -233,6 +233,44 @@ test('Back goes from a cited story to the answer, and then to the map', async ({
   await expect(sheet(page)).toHaveAttribute('data-snap', 'peek')
 })
 
+test('the wait and then the start of a long answer are in sight after asking', async ({ page }) => {
+  await page.route('**/api/quota', (route) =>
+    route.fulfill({ json: { questions_left: 3, questions_per_day: 3, budget_left: true } }),
+  )
+  const text = 'A point of the answer that takes at least two lines on the screen of a phone.'
+  let answer = () => {}
+  const written = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  await page.route('**/api/ask', async (route) => {
+    await written
+    await route.fulfill({
+      json: {
+        conversation: 'a'.repeat(32),
+        questions_left: 2,
+        turn: {
+          question: 'What happened in Spain this week?',
+          intro: 'From the week’s headlines:',
+          points: Array.from({ length: 12 }, () => ({ text, story: 1 })),
+          note: '',
+          stories: [],
+        },
+        model: 'Kimi K3.1',
+        data_until_utc: null,
+      },
+    })
+  })
+  await openMap(page)
+  await page.getByRole('button', { name: /Ask the news/ }).tap()
+  await sheet(page).getByRole('textbox').fill('What happened in Spain this week?')
+  await sheet(page).getByRole('button', { name: 'Ask', exact: true }).tap()
+  await expect(sheet(page).locator('.ask-step')).toBeInViewport({ ratio: 1 })
+  await expect(sheet(page).locator('.ask-progress')).toBeInViewport({ ratio: 1 })
+  answer()
+  await expect(sheet(page).locator('.ask-points li')).toHaveCount(12)
+  await expect(sheet(page).locator('.ask-question')).toBeInViewport({ ratio: 1 })
+})
+
 test('on its side the panel stands next to the globe', async ({ page }) => {
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
   await page.setViewportSize({ width: height, height: Math.min(width, 390) })

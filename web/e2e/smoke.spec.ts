@@ -179,6 +179,7 @@ test('the dashboard and the index page render', async ({ page }) => {
 
 // On a slow network a cached page renders before the manifest arrives.
 for (const [path, heading, ready] of [
+  ['/', 'World events map', 'Most covered now'],
   ['/dashboard', 'Dashboard', 'Stories by type'],
   ['/instability', 'Instability index', 'No country has a score yet'],
 ] as const) {
@@ -194,9 +195,14 @@ for (const [path, heading, ready] of [
     })
     await page.goto(path)
     await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible()
-    await expect(page.locator('.app-main .loading')).toBeVisible()
+    // The page's shape stands in for it, and a screen reader hears that it is loading.
+    const skeleton = page.locator('.skeleton')
+    await expect(skeleton).toBeVisible()
+    await expect(skeleton.getByRole('status')).toHaveText(/^Loading/)
     release()
     await expect(page.getByText(ready).first()).toBeVisible()
+    await expect(skeleton).toHaveCount(0)
+    await expect(page.locator('.globe-preview')).toHaveCount(0)
     expect(errors).toEqual([])
   })
 }

@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import { Notice } from './components/Notice'
 import { ThemeProvider } from './components/ThemeProvider'
+import { DashboardSkeleton, IndexSkeleton, MapSkeleton } from './pages/skeletons'
 
 // Each page is its own chunk: the map page alone pulls in MapLibre, the others Plot.
 const MapPage = lazy(() => import('./pages/MapPage'))
@@ -21,9 +22,9 @@ export function App() {
         <BrowserRouter>
           <Routes>
             <Route element={<Layout />}>
-              <Route index element={<Page element={<MapPage />} />} />
-              <Route path="dashboard" element={<Page element={<DashboardPage />} />} />
-              <Route path="instability" element={<Page element={<InstabilityPage />} />} />
+              <Route index element={page(<MapPage />, <MapSkeleton />)} />
+              <Route path="dashboard" element={page(<DashboardPage />, <DashboardSkeleton />)} />
+              <Route path="instability" element={page(<InstabilityPage />, <IndexSkeleton />)} />
               <Route
                 path="*"
                 element={
@@ -40,6 +41,8 @@ export function App() {
   )
 }
 
-function Page({ element }: { element: React.ReactNode }) {
-  return <Suspense fallback={<p className="loading">Loading…</p>}>{element}</Suspense>
+/** A page, and its skeleton while its chunk loads: the page draws the same one while it
+ *  waits for its data. */
+function page(element: React.ReactNode, skeleton: React.ReactNode) {
+  return <Suspense fallback={skeleton}>{element}</Suspense>
 }

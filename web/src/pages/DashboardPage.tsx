@@ -14,7 +14,7 @@ import type { ChoroplethDatum } from '../charts/common'
 import { PlotFigure } from '../charts/PlotFigure'
 import { Kpi, Kpis } from '../components/Kpi'
 import { MultiSelect } from '../components/MultiSelect'
-import { DataState, Notice } from '../components/Notice'
+import { LoadError, Notice } from '../components/Notice'
 import { Segmented } from '../components/Segmented'
 import { TableScroll } from '../components/TableScroll'
 import { useTheme } from '../components/ThemeProvider'
@@ -44,6 +44,7 @@ import {
   typeTotals,
   typeTrends,
 } from './dashboardData'
+import { DashboardSkeleton } from './skeletons'
 
 function formatMeasure(measure: Measure, value: number | null): string {
   return measure === 'share' ? fmtPercent(value) : fmtInt(value)
@@ -129,14 +130,15 @@ export default function DashboardPage() {
   }, [loaded, daily.data, until, chosenPeriod, continentParam, type, measure, countries])
 
   const error = manifest.error ?? daily.error ?? countryRows.error
-  if (error || !view) {
+  if (error) {
     return (
       <>
         <h1>Dashboard</h1>
-        <DataState error={error} loading={!error} />
+        <LoadError error={error} />
       </>
     )
   }
+  if (!view) return <DashboardSkeleton />
 
   const { period } = view
   const continentOptions = [

@@ -378,7 +378,6 @@ code {
   }
 }
 
-.loading,
 .caption {
   color: var(--text-secondary);
   font-size: 0.9rem;
@@ -710,6 +709,250 @@ input[type='checkbox']:disabled {
   text-decoration: underline;
 }
 
+/* ---------------------------------------------------------------- while it loads */
+
+/* Grey shapes in the place of what is coming (components/Skeleton.tsx). A light in the
+   card's own colour passes over them: only the shapes seem to change. It moves with
+   `transform`, so the compositor plays it while the page's code and data are read. */
+.bone {
+  display: block;
+  max-width: 100%;
+  height: 0.7em;
+  border-radius: 5px;
+  background: var(--grid);
+}
+
+.sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.sheen::after,
+.story-map[data-loading]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 25%,
+    var(--sheen, var(--surface)),
+    transparent 75%
+  );
+  opacity: 0.75;
+  transform: translateX(-100%);
+  animation: sheen 1.8s ease-in-out var(--sheen-at, 0ms) infinite;
+  pointer-events: none;
+}
+
+@keyframes sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.bone-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65em;
+  padding: 0.3em 0;
+}
+
+.bone-heading {
+  height: 1.05rem;
+  margin: 0.3rem 0 1.15rem;
+}
+
+.bone-control {
+  height: var(--control);
+  border-radius: var(--radius-small);
+}
+
+.bone-legend {
+  margin-top: 1.2rem;
+}
+
+.kpi-note .bone {
+  height: 0.7em;
+}
+
+/* Over the globe, dark in both themes like the buttons it stands for. */
+.bone-map-button {
+  height: 44px;
+  border-radius: var(--radius-small);
+  background: #16233a;
+}
+
+.bone-chip {
+  height: 0.9rem;
+}
+
+.bone-block {
+  margin: 1rem 0;
+  border-radius: var(--radius-small);
+}
+
+/* The dashboard's map: as tall as Plot draws the world at this width. */
+.bone-world {
+  aspect-ratio: 2.05;
+}
+
+.bone-notice {
+  display: block;
+  --sheen: var(--info);
+}
+
+.notice .bone {
+  background: color-mix(in oklab, var(--info), var(--axis) 35%);
+}
+
+.field-label .bone,
+.kpi-label .bone {
+  margin: 0.4em 0;
+}
+
+.kpi-value > .bone {
+  height: 0.75em;
+  margin: 0.25em 0;
+}
+
+.card .kpi {
+  --sheen: var(--page);
+}
+
+/* On the page itself, without a card. */
+.kpis-inline .kpi {
+  --sheen: var(--page);
+}
+
+.bone-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.bone-bars > span {
+  display: grid;
+  grid-template-columns: minmax(4rem, 9rem) 1fr;
+  align-items: center;
+  gap: 1rem;
+  height: 1.2rem;
+}
+
+.bone-line {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke: var(--grid);
+  stroke-width: 3;
+}
+
+.bone-line path {
+  vector-effect: non-scaling-stroke;
+}
+
+.bone-rows > span,
+.bone-facts > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 2.35rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bone-facts > span {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  border: 0;
+}
+
+.bone-title {
+  margin-bottom: 0.75rem;
+  font-size: 1.35rem;
+}
+
+.bone-stories li,
+.bone-examples li {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.7rem 0.6rem;
+}
+
+.bone-stories .story-line,
+.bone-examples .bone-text {
+  flex: 1;
+}
+
+.bone-stories li {
+  padding-bottom: 1.1rem;
+}
+
+.bone-stories .story-line > .bone {
+  margin-top: 0.35rem;
+}
+
+.bone-dot {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+}
+
+/* The globe before MapLibre draws it (map/GlobePreview.tsx). */
+.globe-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.5s ease-out;
+}
+
+.globe-preview-leaving {
+  opacity: 0;
+}
+
+.globe-preview-ball {
+  position: absolute;
+  left: var(--globe-x);
+  top: var(--globe-y);
+  width: var(--globe);
+  height: var(--globe);
+  margin: calc(var(--globe) / -2) 0 0 calc(var(--globe) / -2);
+  border-radius: 50%;
+  background: #0b1220;
+  box-shadow: 0 0 40px 2px rgba(74, 118, 186, 0.22);
+}
+
+.globe-preview-ball svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Where stories will be: the rings of a chosen story, on points that stand for none. */
+.globe-preview-ball i {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  border: 2px solid #8cc0fb;
+  border-radius: 50%;
+  opacity: 0;
+  animation: ripple 2.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheen::after,
+  .story-map[data-loading]::after {
+    content: none;
+  }
+
+  .globe-preview-ball i {
+    animation: none;
+  }
+}
+
 /* ---------------------------------------------------------------- figures */
 
 .kpis {
@@ -862,10 +1105,10 @@ input[type='checkbox']:disabled {
   background: #0b1220;
 }
 
-.score-map-loading {
-  display: grid;
-  place-items: center;
-  color: #b3c1d6;
+/* The sea, with the skeleton's light passing over it until the countries are drawn. */
+.score-map-loading,
+.score-map .story-map[data-loading] {
+  --sheen: #16233a;
 }
 
 .score-map:fullscreen .story-map,
@@ -2015,6 +2258,12 @@ tr[aria-selected='true'] td {
   outline-offset: 2px;
 }
 
+/* The answer takes the place of its wait: the browser would hold the form still instead, and
+   a long answer would start above what is in sight. */
+.ask-panel {
+  overflow-anchor: none;
+}
+
 .ask-panel .top-stories {
   margin-bottom: 0.75rem;
 }
@@ -2102,8 +2351,168 @@ tr[aria-selected='true'] td {
   gap: 0.25rem;
 }
 
-.ask-thinking {
-  margin: 0;
+/* While the answer is written (ask/AskWait.tsx). */
+.ask-wait {
+  margin: 0.5rem 0 1rem;
+  scroll-margin: 0.75rem;
+}
+
+.ask-turns:not(:empty) + .ask-wait {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+
+.ask-step {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.4rem;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.ask-step > :first-child {
+  animation: arrive 0.4s ease-out;
+}
+
+.ask-seconds {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--grid);
+  overflow: hidden;
+}
+
+/* Fast at first and slower and slower: at 15 seconds, when half of the answers are here, it
+   is at three quarters, and it never fills before the answer does. */
+.ask-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+  animation: ask-progress 60s linear both;
+}
+
+@keyframes ask-progress {
+  0% {
+    transform: scaleX(0.02);
+  }
+  5% {
+    transform: scaleX(0.24);
+  }
+  12% {
+    transform: scaleX(0.48);
+  }
+  25% {
+    transform: scaleX(0.74);
+  }
+  40% {
+    transform: scaleX(0.88);
+  }
+  60% {
+    transform: scaleX(0.94);
+  }
+  100% {
+    transform: scaleX(0.98);
+  }
+}
+
+.ask-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+
+.ask-draft-point {
+  display: flex;
+  align-items: end;
+  gap: 0.6rem;
+}
+
+.ask-draft-point .bone-text {
+  flex: 1;
+}
+
+.ask-draft-cite {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.75rem;
+}
+
+.ask-meanwhile .caption {
+  margin: 0 0 0.35rem;
+}
+
+/* Room for three lines of headline: the form below does not move when it changes. */
+.ask-meanwhile button {
+  display: block;
+  width: 100%;
+  min-height: 7.25rem;
+  padding: 0.75rem 0.9rem;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--page);
+  color: var(--text-primary);
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-meanwhile button:hover {
+  background: var(--accent-wash);
+}
+
+.ask-headline {
+  display: block;
+  animation: arrive 0.4s ease-out;
+}
+
+.ask-headline strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-weight: 600;
+}
+
+.ask-headline small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 0.25rem;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+/* An answer comes in one line after another. */
+.ask-turn-arriving > :not(ul),
+.ask-turn-arriving .ask-points li {
+  animation: arrive 0.45s ease-out backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-step > :first-child,
+  .ask-headline,
+  .ask-turn-arriving > :not(ul),
+  .ask-turn-arriving .ask-points li {
+    animation: none;
+  }
 }
 
 .ask-form textarea {
@@ -2226,7 +2635,6 @@ tr[aria-selected='true'] td {
     margin-top: 0;
   }
 
-  .app-map .app-main > .loading,
   .app-map .app-main > .notice {
     margin: 1rem;
   }

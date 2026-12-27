@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Icon } from '../components/Icon'
+import { Bone } from '../components/Skeleton'
 import { TableScroll } from '../components/TableScroll'
 import type { MapPoint, StoryDetails, StoryEvent, StoryHeadline } from '../data/types'
 import {
@@ -16,6 +17,7 @@ import {
 } from '../format'
 import type { Colouring, Mode } from '../theme'
 import { groupColor, isHollow, storyGroup, storyTypeLabel } from '../theme'
+import { StorySkeleton } from './StorySkeleton'
 
 const PRECISION: Record<string, string> = {
   city: 'city',
@@ -62,13 +64,18 @@ export function StoryPanel({
 }) {
   if (!story) {
     return (
-      <section className="story-panel" aria-live="polite">
-        <p className="loading">
-          {loading ? 'Loading the story…' : 'This story is no longer on the map.'}
-        </p>
-        <button type="button" className="button" onClick={onClose}>
-          {closeLabel}
-        </button>
+      <section className="story-panel" aria-label="Story details">
+        <div className="panel-top">
+          <p className={loading ? 'visually-hidden' : 'caption'} role="status">
+            {loading ? 'Loading the story…' : 'This story is no longer on the map.'}
+          </p>
+          {loading && <Bone className="bone-chip" width="8rem" />}
+          <button type="button" className="button button-close" onClick={onClose}>
+            <Icon name="close" />
+            {closeLabel}
+          </button>
+        </div>
+        {loading && <StorySkeleton />}
       </section>
     )
   }

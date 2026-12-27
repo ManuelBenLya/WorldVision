@@ -151,6 +151,8 @@ export default function ScoreMap(props: Props) {
 
   useEffect(() => {
     if (!container.current || !frame.current) return
+    // The light of the page's skeleton goes on until the countries are drawn.
+    container.current.dataset.loading = ''
     const map = new MapLibreMap({
       container: container.current,
       style: basemapStyle(FLAT_OFFLINE_STYLE),
@@ -214,6 +216,7 @@ export default function ScoreMap(props: Props) {
     let ready = false
     map.on('style.load', () => {
       ready = true
+      delete map.getContainer().dataset.loading
       const { stories, positions } = latest.current
       map.addSource(COUNTRIES, { type: 'geojson', data: SHAPES })
       map.addSource(STORIES, { type: 'geojson', data: storyFeatures(stories, positions) })

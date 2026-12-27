@@ -6,14 +6,20 @@ import type { AskStory, AskTurn, Examples, Quota } from './api'
 /** A conversation has at most this many questions, an example's answer included. */
 export const MAX_TURNS = 3
 
+/** A question being answered, and when it was asked. */
+export interface Asked {
+  question: string
+  at: number
+}
+
 export interface Chat {
   turns: AskTurn[]
-  /** The question being answered, if any. */
-  pending: string | null
+  pending: Asked | null
   error: AskError | null
   /** The turn whose stories the map numbers: the last, or the one last cited from. */
   active: number
   examples: Examples | null | undefined
+  examplesLoading: boolean
   quota: Quota | undefined
   /** The chat's API answered: false while it is not deployed or not reachable. */
   available: boolean | undefined
@@ -42,7 +48,7 @@ const EMPTY: State = { turns: [], conversation: null, example: null, active: 0 }
 export function useAsk(enabled: boolean): Chat {
   const client = useQueryClient()
   const [state, setState] = useState<State>(EMPTY)
-  const [pending, setPending] = useState<string | null>(null)
+  const [pending, setPending] = useState<Asked | null>(null)
   const [error, setError] = useState<AskError | null>(null)
   // A reset while a question is answered drops its answer.
   const generation = useRef(0)
@@ -65,7 +71,7 @@ export function useAsk(enabled: boolean): Chat {
   const askQuestion = (question: string) => {
     if (pending !== null) return
     const run = generation.current
-    setPending(question)
+    setPending({ question, at: Date.now() })
     setError(null)
     const request = state.conversation
       ? { question, conversation: state.conversation }
@@ -127,6 +133,7 @@ export function useAsk(enabled: boolean): Chat {
     error,
     active: state.active,
     examples: examples.data,
+    examplesLoading: examples.isPending,
     quota: quota.data,
     available: quota.isSuccess ? true : quota.isError ? false : undefined,
     full: state.turns.length >= MAX_TURNS,
