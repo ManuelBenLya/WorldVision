@@ -125,6 +125,18 @@ export interface CountryIndex {
   top_driver: Driver | null
 }
 
+/** Probability of at least 25 deaths in organised violence, that month or the next. */
+export interface CountryViolenceRisk {
+  country_iso3: string
+  month_start: number
+  /** 0 to 1. */
+  violence_risk: number
+  deaths_3m: number
+  deaths_12m: number
+  political_stability: number
+  stability_year: number
+}
+
 export interface CountryTopStory {
   country_iso3: string
   story_rank: number

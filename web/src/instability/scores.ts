@@ -15,6 +15,8 @@ export const SCORE_NOTES = {
     'The average of escalation and baseline risk: an unusual week in a country that is already at risk scores highest.',
   baseline_risk:
     'The structural level of risk, not this week’s change: deaths in organised violence per inhabitant over the past 12 months (UCDP, 60%) and the World Bank’s political stability estimate (40%), each ranked against every country. 0 is the lowest-risk country and 100 the highest. UCDP runs about a month behind.',
+  violence_risk:
+    'The probability that at least 25 people die in organised violence in the country this month or the next. It comes from the deaths UCDP has published for the last 3 and 12 months and from the World Bank’s political stability estimate, not from the news, and it changes once a month. Tested on 2024 and 2025: 90% of the countries at 50% or more did have 25 deaths, and 89% of the cases were at 50% or more. It shows where violence is likely to go on. It seldom sees a new conflict coming: it caught 1 of the 44 cases in countries with fewer than 25 deaths over the three months before.',
 } as const
 
 export type ScoreKey = keyof typeof SCORE_NOTES

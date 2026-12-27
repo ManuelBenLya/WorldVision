@@ -11,10 +11,12 @@ import { TableScroll } from '../components/TableScroll'
 import { useTheme } from '../components/ThemeProvider'
 import { useFiles, useManifest } from '../data/hooks'
 import { tableFiles } from '../data/manifest'
-import type { Country, CountryIndex, CountryTopStory } from '../data/types'
+import type { Country, CountryIndex, CountryTopStory, CountryViolenceRisk } from '../data/types'
 import { decodeEntities, fmtDay, fmtInt, fmtSigned, safeUrl } from '../format'
 import { HistorySection } from '../instability/HistorySection'
 import { ScoreNote } from '../instability/ScoreNote'
+import { RiskReasons, RiskTable } from '../instability/ViolenceRisk'
+import { fmtProbability, latestRisk, riskMonths } from '../instability/violenceRisk'
 import { scrollBelowHeader } from '../scroll'
 import type { Mode } from '../theme'
 import { BAR, sequentialRamp } from '../theme'
@@ -23,6 +25,7 @@ const SCORES = {
   escalation_score: 'Escalation (this week vs the country’s own normal)',
   instability_score: 'Instability (escalation and baseline risk)',
   baseline_risk: 'Baseline risk (structural)',
+  violence_risk: 'Violence risk (this month or the next)',
 } as const
 type Score = keyof typeof SCORES
 
@@ -31,6 +34,7 @@ const SCORE_LABELS: Record<Score, string> = {
   escalation_score: 'Escalation',
   instability_score: 'Instability',
   baseline_risk: 'Baseline risk',
+  violence_risk: 'Violence risk',
 }
 
 const PILLARS = {
@@ -41,10 +45,15 @@ const PILLARS = {
 
 const DRIVERS = { conflict: 'conflict', protest: 'protests', sentiment: 'sentiment' }
 
-interface Scored extends CountryIndex {
+interface Named {
   country_name: string
   iso_numeric: string | null
 }
+type Scored = CountryIndex & Named
+type Risk = CountryViolenceRisk & Named
+
+/** A country on the map: the number that colours it and how it reads. */
+type MapValue = Named & { value: number; label: string }
 
 function fmtScore(value: number | null | undefined): string {
   return value == null ? '—' : fmtInt(value)
@@ -53,19 +62,18 @@ function fmtScore(value: number | null | undefined): string {
 export default function InstabilityPage() {
   const { mode } = useTheme()
   const [params, setParams] = useSearchParams()
-  const score = (Object.keys(SCORES).find((s) => s === params.get('score')) ??
-    'escalation_score') as Score
   const why = useRef<HTMLElement>(null)
 
   const manifest = useManifest()
   const index = useFiles<CountryIndex>(tableFiles(manifest.data, 'country_instability'))
   const countryRows = useFiles<Country>(tableFiles(manifest.data, 'countries'))
+  const riskRows = useFiles<CountryViolenceRisk>(tableFiles(manifest.data, 'country_violence_risk'))
   const topStories = useFiles<CountryTopStory>(tableFiles(manifest.data, 'country_top_stories'))
 
   const view = useMemo(() => {
     if (!index.data || !countryRows.data) return null
     const countries = new Map(countryRows.data.map((c) => [c.country_iso3, c]))
-    const named = (row: CountryIndex): Scored => ({
+    const named = <T extends { country_iso3: string }>(row: T): T & Named => ({
       ...row,
       country_name: countries.get(row.country_iso3)?.country_name ?? row.country_iso3,
       iso_numeric: countries.get(row.country_iso3)?.country_iso_numeric ?? null,
@@ -75,8 +83,18 @@ export default function InstabilityPage() {
     const ranked = latest
       .filter((r) => r.escalation_score !== null)
       .sort((a, b) => (b.escalation_score ?? 0) - (a.escalation_score ?? 0))
-    return { latestDay, latest, ranked, countries }
-  }, [index.data, countryRows.data])
+    const risk = latestRisk(riskRows.data ?? []).map(named)
+    return { latestDay, latest, ranked, risk, countries }
+  }, [index.data, countryRows.data, riskRows.data])
+
+  // A score the data does not hold (an export without the violence risk) is not offered.
+  const hasRisk = (view?.risk.length ?? 0) > 0
+  const scores = (Object.keys(SCORES) as Score[]).filter((s) => s !== 'violence_risk' || hasRisk)
+  const score = scores.find((s) => s === params.get('score')) ?? 'escalation_score'
+  const mapValues = useMemo(
+    () => (view ? valuesOf(view.latest, view.risk, score) : []),
+    [view, score],
+  )
 
   const error = manifest.error ?? index.error ?? countryRows.error
   // Without the manifest there are no files to ask for, and no files read as no rows.
@@ -93,7 +111,12 @@ export default function InstabilityPage() {
   // Any country with a row on the latest day: the heatmap also opens countries without a
   // score this week.
   const row = view.latest.find((r) => r.country_iso3 === chosen) ?? view.ranked[0]
-  const choices = !row || view.ranked.includes(row) ? view.ranked : [...view.ranked, row]
+  const risks = new Map(view.risk.map((r) => [r.country_iso3, r]))
+  const choices = view.latest.filter(
+    (r) => r.escalation_score !== null || risks.has(r.country_iso3) || r === row,
+  )
+  const risk = row && risks.get(row.country_iso3)
+  const riskMonth = view.risk[0] && riskMonths(view.risk[0].month_start)
   const stories = (topStories.data ?? [])
     .filter((s) => s.country_iso3 === row?.country_iso3)
     .sort((a, b) => a.story_rank - b.story_rank)
@@ -116,6 +139,8 @@ export default function InstabilityPage() {
         Escalation measures how unusual a country’s news is this week against its own previous 12
         weeks: it does not measure violence and is not a forecast. Baseline risk combines UCDP
         fatalities (about a month behind) and World Bank political stability.{' '}
+        {hasRisk &&
+          'Violence risk is the probability of deadly violence this month or the next: it uses recorded deaths, not news. '}
         <a href="https://github.com/ManuelBenLya/WorldVision/blob/main/docs/index-methodology.md">
           Methodology
         </a>
@@ -145,18 +170,20 @@ export default function InstabilityPage() {
                       set('score', e.target.value === 'escalation_score' ? null : e.target.value)
                     }}
                   >
-                    {Object.entries(SCORE_LABELS).map(([key, label]) => (
+                    {scores.map((key) => (
                       <option key={key} value={key}>
-                        {label}
+                        {SCORE_LABELS[key]}
                       </option>
                     ))}
                   </select>
                 </label>
               </div>
-              <ScoreMap rows={view.latest} score={score} mode={mode} />
+              <ScoreMap values={mapValues} score={score} mode={mode} />
               <p className="caption">
-                {view.ranked.length} countries have enough news volume for an escalation score. Grey
-                means no score, not stability.
+                {score === 'violence_risk'
+                  ? `Probability of at least 25 deaths in ${riskMonth ?? ''}, for ${fmtInt(view.risk.length)} countries.`
+                  : `${fmtInt(view.ranked.length)} countries have enough news volume for an escalation score.`}{' '}
+                Grey means no score, not stability.
               </p>
               <ScoreNote score={score} label={SCORE_LABELS[score]} />
             </section>
@@ -195,6 +222,13 @@ export default function InstabilityPage() {
                     : `${fmtSigned(row.score_delta, 0)} vs 7 days earlier`
                 }
               />
+              {hasRisk && (
+                <Kpi
+                  label="Violence risk"
+                  value={fmtProbability(risk?.violence_risk)}
+                  note={riskMonth}
+                />
+              )}
             </Kpis>
             {row.fatalities_365d !== null && (
               <p className="caption">
@@ -221,6 +255,14 @@ export default function InstabilityPage() {
                 />
               </figure>
             </div>
+            {risk && (
+              <RiskReasons
+                name={row.country_name}
+                row={risk}
+                history={(riskRows.data ?? []).filter((r) => r.country_iso3 === row.country_iso3)}
+                mode={mode}
+              />
+            )}
             <h3>Top stories of the week</h3>
             <p className="caption">
               {row.top_driver && row.top_driver !== 'sentiment'
@@ -270,6 +312,12 @@ export default function InstabilityPage() {
             <summary>Table of all scored countries</summary>
             <ScoredTable rows={view.ranked} />
           </details>
+          {hasRisk && (
+            <details className="table-section">
+              <summary>Table of violence risk · {riskMonth}</summary>
+              <RiskTable rows={view.risk} />
+            </details>
+          )}
         </>
       )}
     </div>
@@ -297,17 +345,30 @@ function Ranking({ rows, mode }: { rows: Scored[]; mode: Mode }) {
   )
 }
 
-function ScoreMap({ rows, score, mode }: { rows: Scored[]; score: Score; mode: Mode }) {
+function valuesOf(rows: Scored[], risk: Risk[], score: Score): MapValue[] {
+  if (score === 'violence_risk') {
+    return risk.map((r) => ({
+      country_name: r.country_name,
+      iso_numeric: r.iso_numeric,
+      value: r.violence_risk * 100,
+      label: fmtProbability(r.violence_risk),
+    }))
+  }
+  return rows.flatMap((r) => {
+    const value = r[score]
+    if (value === null) return []
+    return { country_name: r.country_name, iso_numeric: r.iso_numeric, value, label: fmtInt(value) }
+  })
+}
+
+function ScoreMap({ values, score, mode }: { values: MapValue[]; score: Score; mode: Mode }) {
   const build = useCallback(
     (width: number): PlotOptions => {
       const shapes = new Map(COUNTRY_SHAPES.map((s) => [s.id, s]))
       const data: ChoroplethDatum[] = []
-      for (const row of rows) {
-        const shape = row.iso_numeric ? shapes.get(row.iso_numeric) : undefined
-        const value = row[score]
-        if (shape && value !== null) {
-          data.push({ shape, name: row.country_name, value, label: fmtInt(value) })
-        }
+      for (const { iso_numeric, country_name, value, label } of values) {
+        const shape = iso_numeric ? shapes.get(iso_numeric) : undefined
+        if (shape) data.push({ shape, name: country_name, value, label })
       }
       return choropleth(data, {
         mode,
@@ -317,11 +378,11 @@ function ScoreMap({ rows, score, mode }: { rows: Scored[]; score: Score; mode: M
           domain: [0, 100],
           range: sequentialRamp(mode),
           legend: true,
-          label: 'Score',
+          label: score === 'violence_risk' ? 'Probability (%)' : 'Score',
         },
       })
     },
-    [rows, score, mode],
+    [values, score, mode],
   )
   return <PlotFigure build={build} label={`World map of ${SCORES[score].toLowerCase()}`} />
 }
