@@ -91,3 +91,31 @@ adjusted on the test years.
 
 The test uses UCDP's final release up to 2025. The app first receives the candidate
 releases, which are revised later, so it may do somewhat worse.
+
+## Result (2026-12-27): missed in development, the test was not run
+
+Each development year predicted from the other two (4,978 country-months, 119 flare-ups):
+
+| Method | Flare-ups detected | Right alerts | Average precision |
+|---|---|---|---|
+| All conflict, 7 days (chosen) | 57/119 = 48% | 92/514 = 18% | 0.20 |
+| Armed violence, 7 days | 61/119 = 51% | 97/514 = 19% | 0.21 |
+| All conflict, 28 days | 59/119 = 50% | 93/514 = 18% | 0.20 |
+| Armed violence, 28 days | 61/119 = 51% | 93/514 = 18% | 0.20 |
+| The chosen formula without news | 54/119 = 45% | 91/514 = 18% | 0.20 |
+| v1's escalation | 53/119 = 45% | 56/514 = 11% | 0.10 |
+| Published deaths, 12 months | 47/119 = 39% | 84/514 = 16% | 0.16 |
+| Published deaths, 3 months | 43/119 = 36% | 75/514 = 15% | 0.14 |
+
+The criterion asked for 60% and 25%. Resampling the countries, the chosen formula met both
+in 0.1% of the samples, so the user decided not to spend the test on it.
+
+- **It points at wars that go on.** 358 of its 422 wrong alerts were countries with at
+  least 25 deaths that month or the next, but not twice their recent mean.
+- **It does not see new violence:** 0 of the 11 flare-ups of countries with fewer than 25
+  known deaths in 12 months.
+- **The news add little.** Without them it detects 2.5 points fewer flare-ups (95%
+  interval: 8 fewer to 3 more).
+
+The next question, which this result suggested, has its own rules:
+`validation/violence_risk/PROTOCOL.md`.
