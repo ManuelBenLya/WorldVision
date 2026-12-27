@@ -23,8 +23,8 @@ export function App() {
           <Routes>
             <Route element={<Layout />}>
               <Route index element={page(<MapPage />, <MapSkeleton />)} />
-              <Route path="dashboard" element={page(<DashboardPage />, <DashboardSkeleton />)} />
               <Route path="instability" element={page(<InstabilityPage />, <IndexSkeleton />)} />
+              <Route path="dashboard" element={page(<DashboardPage />, <DashboardSkeleton />)} />
               <Route
                 path="*"
                 element={

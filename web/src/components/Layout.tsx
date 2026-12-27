@@ -13,18 +13,18 @@ import { useCompact } from './useCompact'
 const PAGES: { to: string; label: string; short: string; title: string; icon: IconName }[] = [
   { to: '/', label: 'Live map', short: 'Map', title: 'World events map', icon: 'map' },
   {
-    to: '/dashboard',
-    label: 'Dashboard',
-    short: 'Dashboard',
-    title: 'Dashboard',
-    icon: 'dashboard',
-  },
-  {
     to: '/instability',
     label: 'Instability index',
     short: 'Index',
     title: 'Instability index',
     icon: 'index',
+  },
+  {
+    to: '/dashboard',
+    label: 'Dashboard',
+    short: 'Dashboard',
+    title: 'Dashboard',
+    icon: 'dashboard',
   },
 ]
 
