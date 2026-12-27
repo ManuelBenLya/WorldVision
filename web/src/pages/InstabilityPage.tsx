@@ -11,10 +11,19 @@ import { TableScroll } from '../components/TableScroll'
 import { useTheme } from '../components/ThemeProvider'
 import { useFiles, useManifest } from '../data/hooks'
 import { tableFiles } from '../data/manifest'
-import type { Country, CountryIndex, CountryTopStory, CountryViolenceRisk } from '../data/types'
+import type {
+  Country,
+  CountryIndex,
+  CountryTopStory,
+  CountryViolenceArticles,
+  CountryViolenceRisk,
+} from '../data/types'
 import { decodeEntities, fmtDay, fmtInt, fmtSigned, safeUrl } from '../format'
 import { HistorySection } from '../instability/HistorySection'
+import { firstStories, unusualCountries } from '../instability/ranking'
 import { ScoreNote } from '../instability/ScoreNote'
+import type { List } from '../instability/TopCountries'
+import { TopCountries } from '../instability/TopCountries'
 import { RiskReasons, RiskTable } from '../instability/ViolenceRisk'
 import { fmtProbability, latestRisk, riskMonths } from '../instability/violenceRisk'
 import { scrollBelowHeader } from '../scroll'
@@ -68,10 +77,17 @@ export default function InstabilityPage() {
   const index = useFiles<CountryIndex>(tableFiles(manifest.data, 'country_instability'))
   const countryRows = useFiles<Country>(tableFiles(manifest.data, 'countries'))
   const riskRows = useFiles<CountryViolenceRisk>(tableFiles(manifest.data, 'country_violence_risk'))
+  const articleRows = useFiles<CountryViolenceArticles>(
+    tableFiles(manifest.data, 'country_violence_articles'),
+  )
   const topStories = useFiles<CountryTopStory>(tableFiles(manifest.data, 'country_top_stories'))
 
   const view = useMemo(() => {
-    if (!index.data || !countryRows.data) return null
+    // The page can do without these two tables, but waits for them: the first list and the
+    // map depend on whether they are there.
+    const riskData = riskRows.data ?? (riskRows.error ? [] : null)
+    const articles = articleRows.data ?? (articleRows.error ? [] : null)
+    if (!index.data || !countryRows.data || !riskData || !articles) return null
     const countries = new Map(countryRows.data.map((c) => [c.country_iso3, c]))
     const named = <T extends { country_iso3: string }>(row: T): T & Named => ({
       ...row,
@@ -83,14 +99,27 @@ export default function InstabilityPage() {
     const ranked = latest
       .filter((r) => r.escalation_score !== null)
       .sort((a, b) => (b.escalation_score ?? 0) - (a.escalation_score ?? 0))
-    const risk = latestRisk(riskRows.data ?? []).map(named)
-    return { latestDay, latest, ranked, risk, countries }
-  }, [index.data, countryRows.data, riskRows.data])
+    const risk = latestRisk(riskData).map(named)
+    const risks = new Map(risk.map((r) => [r.country_iso3, r]))
+    const unusual = unusualCountries(ranked, articles, risks)
+    return { latestDay, latest, ranked, risk, risks, unusual, countries }
+  }, [
+    index.data,
+    countryRows.data,
+    riskRows.data,
+    riskRows.error,
+    articleRows.data,
+    articleRows.error,
+  ])
+  const firstStory = useMemo(() => firstStories(topStories.data ?? []), [topStories.data])
 
   // A score the data does not hold (an export without the violence risk) is not offered.
   const hasRisk = (view?.risk.length ?? 0) > 0
   const scores = (Object.keys(SCORES) as Score[]).filter((s) => s !== 'violence_risk' || hasRisk)
-  const score = scores.find((s) => s === params.get('score')) ?? 'escalation_score'
+  const list: List = hasRisk && params.get('top') !== 'unusual' ? 'risk' : 'unusual'
+  // The map draws the list's score until the reader picks another.
+  const listScore: Score = list === 'risk' ? 'violence_risk' : 'escalation_score'
+  const score = scores.find((s) => s === params.get('score')) ?? listScore
   const mapValues = useMemo(
     () => (view ? valuesOf(view.latest, view.risk, score) : []),
     [view, score],
@@ -110,8 +139,11 @@ export default function InstabilityPage() {
   const chosen = params.get('country')
   // Any country with a row on the latest day: the heatmap also opens countries without a
   // score this week.
-  const row = view.latest.find((r) => r.country_iso3 === chosen) ?? view.ranked[0]
-  const risks = new Map(view.risk.map((r) => [r.country_iso3, r]))
+  const find = (iso3: string | null | undefined) => view.latest.find((r) => r.country_iso3 === iso3)
+  const first = list === 'risk' ? view.risk[0] : view.unusual[0]
+  // Without news scores the index has nothing to show yet, whatever the violence risk.
+  const row = view.ranked[0] && (find(chosen) ?? find(first?.country_iso3) ?? view.ranked[0])
+  const { risks } = view
   const choices = view.latest.filter(
     (r) => r.escalation_score !== null || risks.has(r.country_iso3) || r === row,
   )
@@ -120,27 +152,36 @@ export default function InstabilityPage() {
   const stories = (topStories.data ?? [])
     .filter((s) => s.country_iso3 === row?.country_iso3)
     .sort((a, b) => a.story_rank - b.story_rank)
-  const set = (key: string, value: string | null) => {
+  const change = (updates: Record<string, string | null>) => {
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
-        if (value) next.set(key, value)
-        else next.delete(key)
+        for (const [key, value] of Object.entries(updates)) {
+          if (value) next.set(key, value)
+          else next.delete(key)
+        }
         return next
       },
       { replace: true },
     )
+  }
+  const set = (key: string, value: string | null) => {
+    change({ [key]: value })
+  }
+  const showCountry = (iso3: string) => {
+    set('country', iso3)
+    scrollBelowHeader(why.current)
   }
 
   return (
     <div className="instability-page">
       <h1>Instability index</h1>
       <Notice>
+        {hasRisk &&
+          'Violence risk is the probability of deadly violence this month or the next, from recorded deaths and not from the news. '}
         Escalation measures how unusual a country’s news is this week against its own previous 12
         weeks: it does not measure violence and is not a forecast. Baseline risk combines UCDP
         fatalities (about a month behind) and World Bank political stability.{' '}
-        {hasRisk &&
-          'Violence risk is the probability of deadly violence this month or the next: it uses recorded deaths, not news. '}
         <a href="https://github.com/ManuelBenLya/WorldVision/blob/main/docs/index-methodology.md">
           Methodology
         </a>
@@ -151,14 +192,23 @@ export default function InstabilityPage() {
         </Notice>
       ) : (
         <>
-          <p className="caption">Scores for the 7 days to {fmtDay(view.latestDay)}.</p>
-          <div className="two-columns">
-            <section className="card">
-              <div className="section-heading">
-                <h2>Unusual this week · escalation (0–100)</h2>
-              </div>
-              <Ranking rows={view.ranked.slice(0, 15)} mode={mode} />
-            </section>
+          <p className="caption">
+            {hasRisk
+              ? `Violence risk: ${riskMonth ?? ''}. Scores from the news: the 7 days to ${fmtDay(view.latestDay)}.`
+              : `Scores for the 7 days to ${fmtDay(view.latestDay)}.`}
+          </p>
+          <div className="two-columns index-top">
+            <TopCountries
+              list={list}
+              risk={view.risk}
+              unusual={view.unusual}
+              filtered={view.unusual.length < view.ranked.length}
+              stories={firstStory}
+              onList={(next) => {
+                change({ top: next === 'risk' ? null : next, score: null })
+              }}
+              onCountry={showCountry}
+            />
             <section className="card">
               <div className="section-heading">
                 <h2>World map</h2>
@@ -167,7 +217,7 @@ export default function InstabilityPage() {
                   <select
                     value={score}
                     onChange={(e) => {
-                      set('score', e.target.value === 'escalation_score' ? null : e.target.value)
+                      set('score', e.target.value === listScore ? null : e.target.value)
                     }}
                   >
                     {scores.map((key) => (
@@ -302,10 +352,7 @@ export default function InstabilityPage() {
             set={set}
             selected={row.country_iso3}
             mode={mode}
-            onSelectCountry={(iso3) => {
-              set('country', iso3)
-              scrollBelowHeader(why.current)
-            }}
+            onSelectCountry={showCountry}
           />
 
           <details className="table-section">
@@ -321,27 +368,6 @@ export default function InstabilityPage() {
         </>
       )}
     </div>
-  )
-}
-
-function Ranking({ rows, mode }: { rows: Scored[]; mode: Mode }) {
-  const build = useCallback(
-    (): PlotOptions =>
-      horizontalBars(rows, {
-        x: (r) => r.escalation_score ?? 0,
-        y: (r) => r.country_name,
-        format: (v) => fmtInt(v),
-        mode,
-        xLabel: 'Escalation (0–100)',
-        domain: [0, 100],
-      }),
-    [rows, mode],
-  )
-  return (
-    <PlotFigure
-      build={build}
-      label={`Top ${fmtInt(rows.length)} countries by escalation this week: ${rows.map((r) => `${r.country_name} ${fmtScore(r.escalation_score)}`).join(', ')}`}
-    />
   )
 }
 

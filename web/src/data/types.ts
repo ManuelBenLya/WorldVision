@@ -137,6 +137,13 @@ export interface CountryViolenceRisk {
   stability_year: number
 }
 
+/** Distinct articles about physical violence over the index's latest 7 days. */
+export interface CountryViolenceArticles {
+  country_iso3: string
+  date_day: number
+  violence_articles_7d: number
+}
+
 export interface CountryTopStory {
   country_iso3: string
   story_rank: number

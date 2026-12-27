@@ -842,6 +842,81 @@ input[type='checkbox']:disabled {
   font-weight: 400;
 }
 
+/* The rankings at the top of the index page. The map stays in sight next to a long one. */
+.index-top {
+  align-items: start;
+}
+
+@media (min-width: 901px) {
+  .index-top > :last-child {
+    position: sticky;
+    top: 4.75rem; /* under the header */
+  }
+}
+
+.rank-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rank-table th,
+.rank-table td {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+/* `th` sticks to the top of a scrolling table; this one scrolls with the page. */
+.rank-table th {
+  position: static;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 400;
+  vertical-align: bottom;
+}
+
+.rank-table .num {
+  padding-left: 1rem;
+  text-align: right;
+}
+
+.rank-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.rank-list li {
+  margin-bottom: 0.8rem;
+}
+
+.rank-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.rank-bar {
+  height: 6px;
+  margin: 0.2rem 0 0.25rem;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.rank-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.rank-list p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
 /* Facts one under the other: the name and its period on the left, the value on the right. */
 .facts {
   margin: 0;
