@@ -37,21 +37,9 @@ import { BAR } from '../theme'
 // MapLibre and the country shapes: the rest of the page does not wait for them.
 const ScoreMap = lazy(() => import('../instability/ScoreMap'))
 
-const SCORES = {
-  escalation_score: 'Escalation (this week vs the country’s own normal)',
-  instability_score: 'Instability (escalation and baseline risk)',
-  baseline_risk: 'Baseline risk (structural)',
-  violence_risk: 'Violence risk (this month or the next)',
-} as const
-type Score = keyof typeof SCORES
-
-/** The scores' short names, for the note under the map. */
-const SCORE_LABELS: Record<Score, string> = {
-  escalation_score: 'Escalation',
-  instability_score: 'Instability',
-  baseline_risk: 'Baseline risk',
-  violence_risk: 'Violence risk',
-}
+/** The scores the map draws: the one each list ranks. */
+const SCORE_LABELS = { violence_risk: 'Violence risk', escalation_score: 'Escalation' } as const
+type Score = keyof typeof SCORE_LABELS
 
 const PILLARS = {
   conflict_pillar: 'Conflict',
@@ -118,13 +106,10 @@ export default function InstabilityPage() {
   ])
   const firstStory = useMemo(() => firstStories(topStories.data ?? []), [topStories.data])
 
-  // A score the data does not hold (an export without the violence risk) is not offered.
+  // An export without the violence risk has one list, the unusual countries.
   const hasRisk = (view?.risk.length ?? 0) > 0
-  const scores = (Object.keys(SCORES) as Score[]).filter((s) => s !== 'violence_risk' || hasRisk)
   const list: List = hasRisk && params.get('top') !== 'unusual' ? 'risk' : 'unusual'
-  // The map draws the list's score until the reader picks another.
-  const listScore: Score = list === 'risk' ? 'violence_risk' : 'escalation_score'
-  const score = scores.find((s) => s === params.get('score')) ?? listScore
+  const score: Score = list === 'risk' ? 'violence_risk' : 'escalation_score'
   const mapValues = useMemo(
     () => (view ? valuesOf(view.latest, view.risk, score) : []),
     [view, score],
@@ -173,21 +158,16 @@ export default function InstabilityPage() {
   const stories = (topStories.data ?? [])
     .filter((s) => s.country_iso3 === row?.country_iso3)
     .sort((a, b) => a.story_rank - b.story_rank)
-  const change = (updates: Record<string, string | null>) => {
+  const set = (key: string, value: string | null) => {
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
-        for (const [key, value] of Object.entries(updates)) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
+        if (value) next.set(key, value)
+        else next.delete(key)
         return next
       },
       { replace: true },
     )
-  }
-  const set = (key: string, value: string | null) => {
-    change({ [key]: value })
   }
   const showCountry = (iso3: string) => {
     set('country', iso3)
@@ -226,28 +206,13 @@ export default function InstabilityPage() {
               filtered={view.unusual.length < view.ranked.length}
               stories={firstStory}
               onList={(next) => {
-                change({ top: next === 'risk' ? null : next, score: null })
+                set('top', next === 'risk' ? null : next)
               }}
               onCountry={showCountry}
             />
             <section className="card">
               <div className="section-heading">
-                <h2>World map</h2>
-                <label className="field inline">
-                  <span className="field-label">Score</span>
-                  <select
-                    value={score}
-                    onChange={(e) => {
-                      set('score', e.target.value === listScore ? null : e.target.value)
-                    }}
-                  >
-                    {scores.map((key) => (
-                      <option key={key} value={key}>
-                        {SCORE_LABELS[key]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <h2>World map · {SCORE_LABELS[score].toLowerCase()}</h2>
               </div>
               <Suspense fallback={<div className="score-map-loading">Loading the map…</div>}>
                 <ScoreMap
@@ -429,7 +394,7 @@ function valuesOf(rows: Scored[], risk: Risk[], score: Score): MapValue[] {
     }))
   }
   return rows.flatMap((r) => {
-    const value = r[score]
+    const value = r.escalation_score
     if (value === null) return []
     const { country_iso3, country_name, iso_numeric } = r
     return { country_iso3, country_name, iso_numeric, value, label: fmtInt(value) }

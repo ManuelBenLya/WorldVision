@@ -38,7 +38,7 @@ export function TopCountries({
       </div>
       {risk.length > 0 && (
         <Segmented
-          label="Ranking"
+          label="What the list and the map show"
           hideLabel
           options={[
             { value: 'risk', label: 'Violence risk' },
