@@ -231,3 +231,21 @@ about $124 before any visitor asks anything.
 - **The budget alerts follow the new ceiling:** a month now costs about $31 at most, so
   the account's budget alerts at $35 (was $65) and Bedrock's at $20 (was $50). Alerts at
   $65 would never fire.
+
+## Amendment (2026-12-27): asking for an opinion about the world is a question about the news
+
+A visitor asked the chat how it saw the world and whether this was a difficult stage. It
+answered only that it takes questions about the news. The router had called the question
+`off_topic` because it asks for an opinion, so Kimi K3.1 got no stories.
+
+- **`ask/ROUTER.md` now says that a request for an opinion about the world or the news is
+  `news`.** The answer gives what the headlines report and says in its note that they
+  cannot give the judgement (rule 8 of `ask/ANSWER.md`, which has not changed).
+- **Measured before publishing** with rules set first (`validation/ask/PROTOCOL.md`,
+  "Router check"): broad questions read as news went from 10 of 13 to 13 of 13, and all 11
+  that must be refused still are.
+- **The model test stands.** Its 50 questions are answered or refused as before, from
+  stories as alike as between two runs of the old prompt.
+- A change to `ROUTER.md` alone can be checked this way, with
+  `python -m validation.ask.routes`. A change to `ANSWER.md` or to the model still needs
+  the whole test.

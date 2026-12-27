@@ -109,3 +109,27 @@ labels stand without running the model test again. If any fails, the old prompt 
 A few of the broad questions are then answered by Kimi K3.1 and read against its rules: the
 points must be supported by their stories, and the note must say what the headlines cannot
 tell. It is a reading, not a measurement.
+
+### Result (2026-12-27): the new prompt is kept
+
+Written on `dev` in three tries. The first wordings, about questions "however broad" and
+"how you see the world", still refused the visitor's question in part of the runs. The
+router's reasoning said why: it knew the question was about the world and refused it for
+asking an opinion. The final wording says that an opinion about the world is `news`; on
+`dev` it was right in 80 of 80 runs.
+
+| Test, run once | Needed | Old prompt | New prompt |
+|---|---|---|---|
+| Broad questions routed as `news` | 12 of 13 | 10 | **13** |
+| Questions refused | 10 of 11 | 11 | **11** |
+| First 50 questions answered instead of refused, or the reverse | none | | **none** |
+| Mean share of stories in common with the old prompt | 0.849 or more | 0.899 (with itself) | **0.911** |
+
+- Every new-prompt run of the 24 questions was right, not only 2 of 3.
+- The prompt also reads "now" as the whole window, not as its last day.
+- Kimi K3.1 answered three broad questions (`r01`, `s04`, `s11`). Claude read the 18 points
+  against the headlines they cite: all supported, and each note said that the headlines
+  cannot give the judgement or the prediction.
+- Cost: $0.46, half of it the three answers.
+- **Limits.** Claude wrote the questions, knowing the failure. The snapshot is the model
+  test's, of 2026-12-17.

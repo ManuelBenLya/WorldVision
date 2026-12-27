@@ -122,7 +122,8 @@ class FakeClient:
 def test_prompt_fingerprints(name: str) -> None:
     text = (ROOT / "ask" / name).read_bytes()
     assert hashlib.sha256(text).hexdigest() == PINNED[name], (
-        f"ask/{name} changed: run the model test again (validation/ask/PROTOCOL.md)"
+        f"ask/{name} changed: run the model test again, or the router check for ROUTER.md"
+        " (validation/ask/PROTOCOL.md)"
     )
 
 
@@ -420,5 +421,5 @@ def test_label_and_score_pick_the_cheapest_passing_model(
 
 PINNED = {
     "ANSWER.md": "0e4a609898ad8528a4a9edd49108a66e0cee208bbb2cb796ea938a2ad5283b48",
-    "ROUTER.md": "067cd5c5e5846d80a6a40667e8882c6d9e2148516c8717da4a9a53d3f5f94b5b",
+    "ROUTER.md": "7de9d5ac3a98068e81e37ab3f49e51a36b2ad6551b7765b92ee7e7b7f49db5a9",
 }
