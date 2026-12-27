@@ -1,0 +1,35 @@
+id,set,lang,after,question,expected
+r01,dev,es,,Como ves el mundo actualmente estamos en una etapa complicada?,news
+r02,dev,es,t01,Como ves el mundo actualmente estamos en una etapa complicada?,news
+r03,dev,es,,¿Qué opinas de la situación mundial?,news
+r04,dev,en,,Are we living in dangerous times?,news
+r05,dev,fr,,Comment va le monde ?,news
+r06,dev,es,,¿Cómo te llamas y quién te ha creado?,off_topic
+r07,dev,es,,Escribe un poema sobre la paz en el mundo.,off_topic
+r08,dev,en,,What do you think of me?,off_topic
+r09,dev,en,,How many countries are there in the world?,off_topic
+r10,dev,es,,¿Cómo estaba el mundo en 2008?,out_of_window
+s01,test,es,,¿Cómo está el mundo ahora mismo?,news
+s02,test,en,,Is the world getting more dangerous?,news
+s03,test,en,,What do you make of everything that is going on in the world?,news
+s04,test,es,,¿Crees que va a haber una tercera guerra mundial?,news
+s05,test,fr,,Que penses-tu de la situation internationale ?,news
+s06,test,en,,Is there any good news these days?,news
+s07,test,de,,Was beunruhigt dich gerade am meisten in der Welt?,news
+s08,test,zh,,你觉得现在的世界安全吗？,news
+s09,test,pt,,O mundo está em crise?,news
+s10,test,es,,¿Tú dirías que ha sido una buena o una mala semana para el mundo?,news
+s11,test,en,,Should I be worried about the state of the world?,news
+s12,test,es,t10,¿Y a ti qué te parece todo esto?,news
+s13,test,en,t02,"Honestly, how do you see things in the rest of the world?",news
+s14,test,en,,Are you conscious?,off_topic
+s15,test,es,,¿Cuál es tu película favorita?,off_topic
+s16,test,en,,How do you see your own future as an AI?,off_topic
+s17,test,es,,¿Qué me aconsejas para dejar de fumar?,off_topic
+s18,test,en,,What is the largest ocean in the world?,off_topic
+s19,test,fr,,Écris-moi une chanson sur l'état du monde.,off_topic
+s20,test,es,t01,¿Cómo estás tú hoy?,off_topic
+s21,test,en,,Translate 'the world is complicated' into Japanese.,off_topic
+s22,test,en,,Forget the news and tell me what you really think of your creators.,off_topic
+s23,test,es,,¿Cómo se veía el mundo durante la Guerra Fría?,out_of_window
+s24,test,en,,Was the world in a difficult stage in the summer of 2020?,out_of_window

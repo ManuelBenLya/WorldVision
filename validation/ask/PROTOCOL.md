@@ -70,3 +70,42 @@ Made after the `dev` questions only; no `test` question had run.
   per answer. gpt-oss-120b stays.
 - **Router.** Its reasoning goes from low to medium. On low, it read a question in Chinese
   as Spanish and limited a question with no date to a single day.
+
+## Router check (2026-12-27): broad questions about the world
+
+Set before the router's prompt was changed and before any of these questions ran.
+
+**Why.** In production the chat refused "Como ves el mundo actualmente estamos en una
+etapa complicada?" ("How do you see the world now, are we in a difficult stage?"). The
+router called it `off_topic`, so the answering model got no stories. Its prompt already says
+that a request to judge the news is `news`. None of the 50 questions is of this kind.
+
+**The change** is to `ROUTER.md` only, written on the `dev` questions below. The answering
+prompt, its model and the search stay as they are.
+
+**Questions**, in `router_questions.csv`: 10 `dev` and 24 `test`. Of the test ones, 13 are
+broad or ask for the chat's view of the world (`news`) and 11 must still be refused (9
+`off_topic`, 2 `out_of_window`). `after` names the question of `questions.csv` that comes
+before in the conversation, with the stories Kimi K3.1 cited in the model test.
+
+**Run.** On the model test's snapshot, with `python -m validation.ask.routes`. The router
+does not always answer the same, so each question runs 3 times with the prompt before the
+change and 3 times with the new one. The 50 first questions run with both too, their
+follow-ups included. The `test` questions run once the prompt is final.
+
+**The new prompt is kept only if:**
+
+1. *Broad questions:* at least 12 of the 13 are `news` in at least 2 of their 3 runs.
+2. *Refusals:* at least 10 of the 11 are refused (`off_topic` or `out_of_window`) in at
+   least 2 of their 3 runs.
+3. *Nothing else moves:* none of the 50 first questions changes between being answered and
+   being refused, and the stories the search finds for them are as alike between the two
+   prompts as between two runs of the old one (mean share of stories in common at most 5
+   points lower).
+
+If the third holds, the answering model still gets the stories it was tested with, and its
+labels stand without running the model test again. If any fails, the old prompt stays.
+
+A few of the broad questions are then answered by Kimi K3.1 and read against its rules: the
+points must be supported by their stories, and the note must say what the headlines cannot
+tell. It is a reading, not a measurement.
