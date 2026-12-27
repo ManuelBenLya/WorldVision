@@ -1,8 +1,10 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from validation.backtest import months
 from validation.violence_risk import exam
@@ -121,3 +123,19 @@ def test_the_saved_formula_is_read_back(tmp_path):
     scored = exam.score(frame, saved)
     assert scored["risk"].tolist() == formula.predict(frame).tolist()
     assert scored.groupby("country")["rule"].first().to_dict() == {"AAA": 0.9, "BBB": 0.1}
+
+
+def test_the_app_uses_the_formula_that_passed_the_test():
+    project = Path(__file__).parents[1] / "transform" / "dbt_project.yml"
+    var = yaml.safe_load(project.read_text())["vars"]
+    formula = json.loads(exam.FORMULA.read_text())["formula"]
+    weights = dict(zip(formula["terms"], formula["weights"], strict=True))
+    scales = dict(zip(formula["terms"], formula["scales"], strict=True))
+    raw = {term: weights[term] / scales[term] for term in formula["terms"]}
+    means = dict(zip(formula["terms"], formula["means"], strict=True))
+    intercept = formula["intercept"] - sum(raw[t] * means[t] for t in raw)
+    assert var["risk_intercept"] == pytest.approx(intercept, abs=5e-5)
+    assert var["risk_weight_deaths_3m"] == pytest.approx(raw["deaths_3m"], abs=5e-5)
+    assert var["risk_weight_deaths_12m"] == pytest.approx(raw["deaths_12m"], abs=5e-5)
+    # Fragility is minus the World Bank's stability.
+    assert var["risk_weight_stability"] == pytest.approx(raw["fragility"], abs=5e-5)

@@ -4,6 +4,7 @@ fixture → bronze → dbt build (full, then incremental) → serving export (ma
 The web app's Playwright tests (web/e2e) render the pages on the same export in CI.
 """
 
+import math
 import os
 import shutil
 import subprocess
@@ -69,6 +70,23 @@ def test_every_web_table_is_exported(exported):
     tables = ("map_points", "story_details", "story_events", "story_headlines", "countries")
     for name in (*tables, "country_daily_news"):
         assert manifest["tables"][name]["rows"] > 0, name
+
+
+def test_violence_risk_uses_only_what_was_published(exported):
+    serving, manifest = exported
+    [file] = manifest["tables"]["country_violence_risk"]["files"]
+    rows = pq.read_table(serving / file["path"]).to_pylist()
+    # The fixture's deaths are of October 2026, so December is the last month scored. The
+    # World Bank estimate is 2024's: 2025's was not out.
+    [usa] = [r for r in rows if (r["country_iso3"], str(r["month_start"])) == ("USA", "2026-12-01")]
+    assert (usa["deaths_3m"], usa["deaths_12m"], usa["stability_year"]) == (3, 3, 2024)
+    odds = -6.6009 + (0.5657 + 0.6692) * math.log(4) - 0.6231 * 0.05
+    assert usa["violence_risk"] == pytest.approx(1 / (1 + math.exp(-odds)))
+    # November does not know October's deaths.
+    [before] = [
+        r for r in rows if (r["country_iso3"], str(r["month_start"])) == ("USA", "2026-11-01")
+    ]
+    assert before["deaths_12m"] == 0
 
 
 def test_listed_files_hold_the_listed_rows(exported):

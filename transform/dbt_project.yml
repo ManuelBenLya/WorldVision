@@ -49,6 +49,15 @@ vars:
   weight_lethality: 0.6         # baseline risk = lethal violence vs fragility
   lethality_min_fatalities: 25  # fewer deaths in 365 days rank as none
 
+  # Violence risk (docs/index-methodology.md). The weights are the formula that passed the
+  # test (validation/violence_risk/formula.json), on terms that are not standardized:
+  # change them only by fitting and testing again.
+  risk_intercept: -6.6009
+  risk_weight_deaths_3m: 0.5657
+  risk_weight_deaths_12m: 0.6692
+  risk_weight_stability: 0.6231
+  risk_months: 24               # months of history in the table
+
 models:
   worldvision:
     # Athena only (dbt-duckdb ignores it). Iceberg rather than Hive: the workgroup enforces
