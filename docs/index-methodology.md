@@ -1,8 +1,11 @@
-# Instability index methodology (v1)
+# Instability index methodology
 
 How the country instability index is computed and validated. The design decisions and
 their reasons are in [ADR-0005](adr/0005-instability-index.md). All parameters are dbt
 `vars` in `transform/dbt_project.yml`.
+
+A fourth score, [violence risk](#violence-risk), is computed and tested apart: it uses no news.
+Everything else in this document is about v1's three scores.
 
 ## Inputs
 
@@ -242,3 +245,29 @@ Mean escalation score and its percentile among scored countries.
 - The weights are judgement-based.
 - It does not reliably detect deadly violence (see Results).
 - The index describes the present. It is **not a forecast**.
+
+## Violence risk
+
+The probability that at least 25 people die in organised violence in a country in month *m*
+or *m + 1* ([ADR-0015](adr/0015-violence-risk.md)).
+
+ln(p / (1 − p)) = −6.6009 + 0.5657 · ln(1 + D<sub>3</sub>) + 0.6692 · ln(1 + D<sub>12</sub>) − 0.6231 · PV
+
+| Symbol | Definition |
+|---|---|
+| D<sub>3</sub>, D<sub>12</sub> | UCDP `best` deaths of the 3 and 12 months that end with *m − 2*, the last month published. Events that start and end in different months are left out |
+| PV | WGI Political Stability estimate of the latest year not after the year of *m* minus 2 |
+
+- **Table:** `mart_country_violence_risk`, country × month, the last 24 months. A month is
+  scored once the deaths of two months before are published: if UCDP is late, the last month
+  scored stays.
+- **Past months are recomputed** with the deaths known today, which may differ from those
+  first published.
+- **Fitted** on January 2012 to November 2023, 207 countries (ridge logistic regression, not
+  tuned).
+- **Tested once** on 2024 and 2025: of the country-months at 50% or more, 90% had 25 deaths,
+  and 89% of the ones that had them were at 50% or more. Rules and results are in
+  `validation/violence_risk/`.
+- **Limits:** it says where violence is likely to go on, not where it will start or grow. In
+  the test it marked more of the violent country-months than Baseline risk (89% against 83%),
+  a difference that could be chance.

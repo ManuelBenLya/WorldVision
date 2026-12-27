@@ -117,7 +117,7 @@ laptop, by hand rather than in the DAG (`worldvision headlines classify`,
 | Source | — | `data/lake/bronze/` | Source values kept as **text** + lineage columns; GDELT: one Parquet per 15-min slot |
 | Staging | silver | `transform/models/staging` | snake_case renaming, typing with `try_cast` |
 | Intermediate | silver | `transform/models/intermediate` | Reusable logic (e.g. FIPS → ISO-3 mapping) |
-| Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events`; dashboard: `agg_country_daily_news`; index: `mart_country_instability` |
+| Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events`; dashboard: `agg_country_daily_news`; index: `mart_country_instability`, `mart_country_violence_risk` |
 | Serving | — | `data/serving/runs/<run>/` | Parquet runs behind a manifest that lists their files, read by the web app in the browser (DuckDB allows a single writer) |
 
 ## Instability index (experimental)
@@ -128,6 +128,10 @@ Each country gets, every day, over the previous 7 days:
   previous 12 weeks, so heavily covered countries do not lead by default.
 - **Baseline risk** (0–100): UCDP deaths per capita and World Bank political stability.
 - **Instability**: the average of both.
+- **Violence risk** (a probability): at least 25 deaths in organised violence this month or the
+  next, from UCDP deaths and World Bank stability, without news. It is the one score that passed
+  a test set beforehand, run once on 2024 and 2025: 90% of the countries it marked were right,
+  and it marked 89% of the violent ones ([ADR-0015](docs/adr/0015-violence-risk.md)).
 
 Scores cover complete days only: the daily build leaves out the day in progress.
 
@@ -213,13 +217,14 @@ tests/              pytest + fixtures
 - [ADR-0012](docs/adr/0012-group-same-event-stories.md) · Stories about the same event are one point, grouped by headline vectors
 - [ADR-0013](docs/adr/0013-no-llm-country-summaries.md) · No LLM summaries of a country's week: they add what the headlines do not say (rejected)
 - [ADR-0014](docs/adr/0014-news-chat.md) · A public news chat: Kimi K3.1 answers from the week's headlines, within fixed limits
+- [ADR-0015](docs/adr/0015-violence-risk.md) · A tested violence risk score, from recorded deaths and not from the news
 
 ## Roadmap
 
 - [x] **Phase 0** · Repo, environment, Docker Compose, CI, ADRs
 - [x] **Phase 1** · Local batch MVP: GDELT (Events + GKG) → Parquet → DuckDB → dbt → Airflow → serving layer → Streamlit (map + dashboard)
 - [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; experimental ([ADR-0005](docs/adr/0005-instability-index.md))
-  - v2: a formula that tracks violence, tested on data from November 2026 on
+  - v2: a violence risk score that passed its test ([ADR-0015](docs/adr/0015-violence-risk.md)); a formula that predicted flare-ups from the news missed and was dropped
   - v1.1: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
 - [x] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
 - ~~**Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map~~ · dropped: it would multiply the running cost by more than ten for a map at most an hour fresher ([ADR-0010](docs/adr/0010-no-streaming-phase.md))
