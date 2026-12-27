@@ -1,10 +1,10 @@
 import { barX, geo, ruleX, text } from '@observablehq/plot'
 import type { Markish, PlotOptions } from '@observablehq/plot'
-import { feature } from 'topojson-client'
-import type { GeometryCollection, Topology } from 'topojson-specification'
 import world from 'world-atlas/countries-110m.json'
 import type { Mode } from '../theme'
 import { BAR, NO_DATA, SURFACE } from '../theme'
+import { countryFeatures } from './borders'
+import type { CountryFeature } from './borders'
 
 /** The page's (--font in styles.css). */
 const FONT = 'var(--font)'
@@ -36,14 +36,8 @@ export function tipStyle(mode: Mode) {
   return { fill: SURFACE[mode], stroke: 'var(--border-strong)', textPadding: 8 }
 }
 
-type CountryFeature = GeoJSON.Feature<GeoJSON.MultiPolygon | GeoJSON.Polygon, { name: string }>
-
-const topology = world as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>
-
 /** Natural Earth 1:110m countries (world-atlas), keyed by ISO 3166 numeric code. */
-export const COUNTRY_SHAPES = feature(topology, topology.objects.countries).features.filter(
-  (f): f is CountryFeature => f.id !== '010' && f.geometry.type !== 'Point', // not Antarctica
-)
+export const COUNTRY_SHAPES = countryFeatures(world)
 
 export interface ChoroplethDatum {
   shape: CountryFeature

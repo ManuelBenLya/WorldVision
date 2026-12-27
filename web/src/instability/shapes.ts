@@ -1,6 +1,5 @@
-import { feature } from 'topojson-client'
-import type { GeometryCollection, Topology } from 'topojson-specification'
 import world from 'world-atlas/countries-50m.json'
+import { countryFeatures } from '../charts/borders'
 
 type Ring = GeoJSON.Position[]
 type Area = GeoJSON.MultiPolygon | GeoJSON.Polygon
@@ -49,17 +48,12 @@ export function labelPoint(geometry: Area): { area: number; at: [number, number]
   return best
 }
 
-const topology = world as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>
-
-const countries = feature(topology, topology.objects.countries).features.flatMap((f) => {
-  const { geometry } = f
-  // Not Antarctica: it has no score.
-  if (f.id === '010' || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) return []
+const countries = countryFeatures(world).map(({ id, geometry, properties: { name } }) => {
   const unwrapped: Area =
     geometry.type === 'Polygon'
       ? { type: 'Polygon', coordinates: geometry.coordinates.map(unwrap) }
       : { type: 'MultiPolygon', coordinates: geometry.coordinates.map((p) => p.map(unwrap)) }
-  return [{ iso: String(f.id ?? ''), name: f.properties.name, geometry: unwrapped }]
+  return { iso: String(id ?? ''), name, geometry: unwrapped }
 })
 
 /** Natural Earth 1:50m countries (world-atlas), with their ISO 3166 numeric code. */
