@@ -128,6 +128,10 @@ export function flatStyle(
     ...(sprite && { sprite }),
     layers: layers.flatMap((layer): LayerSpecification[] => {
       if (layer.type === 'line') return []
+      // The page draws the land: what is not a country yet is sea, also before the tiles.
+      if (layer.type === 'background') {
+        return [{ ...layer, paint: { 'background-color': SPACE.ocean } }]
+      }
       if (layer.type === 'fill') {
         return [{ ...layer, paint: { ...layer.paint, 'fill-antialias': true } }]
       }

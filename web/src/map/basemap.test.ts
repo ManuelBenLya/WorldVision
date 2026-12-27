@@ -106,6 +106,10 @@ describe('the flat style of the index page', () => {
     expect(flat.layers.find((l) => l.type === 'fill')?.id).toBe('water')
   })
 
+  it('is sea where no country is drawn, also before the tiles arrive', () => {
+    expect(flat.layers[0]).toMatchObject({ paint: { 'background-color': SPACE.ocean } })
+  })
+
   it('leaves the bare style as it is', () => {
     expect(flatStyle(undefined, FLAT_OFFLINE_STYLE)).toBe(FLAT_OFFLINE_STYLE)
   })
