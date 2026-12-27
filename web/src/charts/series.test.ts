@@ -188,9 +188,4 @@ describe('a history by month', () => {
     )
     expect(top.map((c) => c.iso3)).toEqual(['ZAF'])
   })
-
-  it('ranks the whole world without a continent', () => {
-    const world = topCountries(layout, lineValues(layout), null, rangeDays(layout, 'all'))
-    expect(world.map((c) => c.iso3)).toEqual(['NGA', 'ZAF', 'GHA'])
-  })
 })

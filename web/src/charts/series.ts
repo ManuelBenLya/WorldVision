@@ -75,14 +75,13 @@ export function lineValues(layout: HeatmapLayout): LineValues {
 }
 
 /**
- * The `n` countries of a continent, or of the world, that rank highest over [start, end], among those with a
+ * The `n` countries of a continent that rank highest over [start, end], among those with a
  * score on at least `MIN_SCORED_SHARE` of those days.
  */
 export function topCountries(
   layout: HeatmapLayout,
   values: LineValues,
-  /** Null for the whole world. */
-  continent: string | null,
+  continent: string,
   [start, end]: [number, number],
   by: Rank = 'mean',
   n: number = TOP_LINES,
@@ -90,7 +89,7 @@ export function topCountries(
   const days = countSteps(start, end, layout.step)
   const ranked: { iso3: string; name: string; rank: number }[] = []
   for (const row of layout.rows) {
-    if (continent !== null && row.continent !== continent) continue
+    if (row.continent !== continent) continue
     let sum = 0
     let scored = 0
     let min = Infinity

@@ -164,7 +164,7 @@ export function HistorySection({
   return (
     <section className="card history-section" ref={section}>
       <div className="section-heading">
-        <h2>History by country · {history.label.toLowerCase()}</h2>
+        <h2>History · {history.label.toLowerCase()}</h2>
       </div>
       <div className="top-controls">
         {lists && (
@@ -243,8 +243,8 @@ function riskLayout(
 }
 
 /**
- * What the time series draws, from the URL: the top countries of a continent or of the
- * world (the page's region by default), or the picked continents and countries (all continents
+ * What the time series draws, from the URL: every continent for the world, the top
+ * countries of a continent (the page's region by default), or the picked continents and countries (all continents
  * by default), over a range of days.
  */
 function resolveLines(
@@ -270,23 +270,24 @@ function resolveLines(
   const picked = (url.compare === null ? continents.slice(0, MAX_LINES) : url.compare.split(','))
     .filter((key) => continents.includes(key) || names.has(key))
     .slice(0, MAX_LINES)
-  const series = compare
-    ? picked.map((key) =>
-        continents.includes(key)
-          ? { key, label: `${key} (average)`, values: values.continents.get(key) }
-          : { key, label: names.get(key) ?? key, values: values.countries.get(key) },
-      )
-    : topCountries(
-        layout,
-        values,
-        continent === WORLD ? null : continent,
-        rangeDays(layout, range),
-        history.rank,
-      ).map((r) => ({
-        key: r.iso3,
-        label: r.name,
-        values: values.countries.get(r.iso3),
-      }))
+  const average = (name: string) => ({
+    key: name,
+    label: `${name} (average)`,
+    values: values.continents.get(name),
+  })
+  const country = (iso3: string) => ({
+    key: iso3,
+    label: names.get(iso3) ?? iso3,
+    values: values.countries.get(iso3),
+  })
+  let series
+  if (compare)
+    series = picked.map((key) => (continents.includes(key) ? average(key) : country(key)))
+  else if (continent === WORLD) series = continents.slice(0, MAX_LINES).map(average)
+  else {
+    const days = rangeDays(layout, range)
+    series = topCountries(layout, values, continent, days, history.rank).map((r) => country(r.iso3))
+  }
   const [start, end] = rangeDays(layout, range)
   return {
     compare,
@@ -339,7 +340,6 @@ function LinesView({
   const { compare, continent, picked, range, start, end, lines } = chart
   const continents = layout.groups.map((g) => g.continent)
   const names = new Map(layout.rows.map((r) => [r.iso3, r.name]))
-  const place = continent === WORLD ? 'the world' : continent
 
   const build = useCallback(
     (width: number): PlotOptions =>
@@ -365,7 +365,7 @@ function LinesView({
         <Segmented
           label="Lines"
           options={[
-            { value: 'top', label: 'Top countries' },
+            { value: 'top', label: 'By region' },
             { value: 'compare', label: 'Compare' },
           ]}
           value={compare ? 'compare' : 'top'}
@@ -414,11 +414,11 @@ function LinesView({
         />
       </div>
       <p className="caption">
-        {compare
-          ? `A continent’s line is the average of its countries${monthly ? '' : ' with a score that day'}. `
+        {compare || continent === WORLD
+          ? `A continent’s line is the average of its countries${monthly ? ', not the probability for the whole continent' : ' with a score that day'}. `
           : monthly
-            ? `Up to ${fmtInt(TOP_LINES)} countries of ${place}: the ones whose risk changed the most over these months. `
-            : `Up to ${fmtInt(TOP_LINES)} countries of ${place}: the highest averages over these days, among the countries with a score on at least ${fmtInt(MIN_SCORED_SHARE * 100)}% of them. `}
+            ? `Up to ${fmtInt(TOP_LINES)} countries of ${continent}: the ones whose risk changed the most over these months. `
+            : `Up to ${fmtInt(TOP_LINES)} countries of ${continent}: the highest averages over these days, among the countries with a score on at least ${fmtInt(MIN_SCORED_SHARE * 100)}% of them. `}
         {monthly
           ? 'Each point is the probability (%) of at least 25 deaths in that month or the next.'
           : 'Each point is the score of the 7 days to that day (0–100); a dashed stretch means no score those days (too little news).'}{' '}
@@ -429,8 +429,8 @@ function LinesView({
           {compare
             ? 'Pick a continent or a country to draw.'
             : monthly
-              ? `No country of ${place} changed by a point or more over these months.`
-              : `No country of ${place} has a score on ${fmtInt(MIN_SCORED_SHARE * 100)}% of these days.`}
+              ? `No country of ${continent} changed by a point or more over these months.`
+              : `No country of ${continent} has a score on ${fmtInt(MIN_SCORED_SHARE * 100)}% of these days.`}
         </p>
       ) : (
         <>
