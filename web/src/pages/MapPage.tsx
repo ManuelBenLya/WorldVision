@@ -29,6 +29,7 @@ import {
   WINDOWS,
   windowMs,
 } from '../map/filters'
+import { FoldingLegend } from '../map/FoldingLegend'
 import { FiltersDialog } from '../map/FiltersDialog'
 import { initialSheet, mapCover, showing } from '../map/sheet'
 import type { SheetView, Snap } from '../map/sheet'
@@ -364,8 +365,8 @@ export default function MapPage() {
               cited={cited}
               cover={compact ? cover : undefined}
             />
-            {filters.view === 'stories' && (
-              <ul className="legend map-legend" aria-label="Legend">
+            {filters.view === 'stories' && legend.length > 0 && (
+              <FoldingLegend>
                 {legend.map((group) => (
                   <li key={group}>
                     <Swatch color={groupColor(group, MAP_MODE)} hollow={isHollow(group)} />
@@ -378,7 +379,7 @@ export default function MapPage() {
                     read its type.
                   </li>
                 )}
-              </ul>
+              </FoldingLegend>
             )}
           </div>
           {!compact && (

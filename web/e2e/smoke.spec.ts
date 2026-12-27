@@ -87,6 +87,22 @@ test('the legend follows the colour view', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('the legend folds and stays as the reader left it', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto('/')
+  const button = page.getByRole('button', { name: 'Legend' })
+  const legend = page.getByRole('list', { name: 'Legend' })
+  await expect(legend).toBeVisible()
+  await button.click()
+  await expect(legend).toHaveCount(0)
+
+  await page.reload()
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  await button.click()
+  await expect(legend).toContainText('Politics')
+  expect(errors).toEqual([])
+})
+
 test('the reader picks the coloured types, with All and None', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto('/')

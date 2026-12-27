@@ -130,6 +130,20 @@ test('the sheet moves by dragging its handle or with its button', async ({ page 
   expect(errors).toEqual([])
 })
 
+test('the legend is folded at first and a tap opens it over the globe', async ({ page }) => {
+  const errors = await openMap(page)
+  const button = page.getByRole('button', { name: 'Legend' })
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  const before = await button.boundingBox()
+  await button.tap()
+  await expect(page.getByRole('list', { name: 'Legend' })).toContainText('Politics')
+  // It opens upwards: the same place closes it.
+  expect((await button.boundingBox())?.y).toBeCloseTo(before?.y ?? 0, 0)
+  await button.tap()
+  await expect(page.getByRole('list', { name: 'Legend' })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test('the filters open full screen and stay when Back closes them', async ({ page }) => {
   const errors = await openMap(page)
   await page.getByRole('button', { name: 'Filters' }).tap()
