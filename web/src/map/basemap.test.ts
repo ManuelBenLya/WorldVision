@@ -1,7 +1,15 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { SPACE } from '../theme'
-import { GLOBE, LIGHT, OFFLINE_STYLE, SKY, spaceStyle } from './basemap'
+import {
+  FLAT_OFFLINE_STYLE,
+  flatStyle,
+  GLOBE,
+  LIGHT,
+  OFFLINE_STYLE,
+  SKY,
+  spaceStyle,
+} from './basemap'
 
 const tiles = { type: 'vector', url: 'https://example.invalid/tiles.json' } as const
 
@@ -82,5 +90,23 @@ describe('OFFLINE_STYLE', () => {
   it('is the bare globe', () => {
     expect(OFFLINE_STYLE.projection).toEqual(GLOBE)
     expect(OFFLINE_STYLE.layers.map((l) => l.type)).toEqual(['background'])
+  })
+})
+
+describe('the flat style of the index page', () => {
+  const flat = flatStyle(undefined, carto)
+
+  it('is a flat map without borders, which the page draws itself', () => {
+    expect(flat.projection).toBeUndefined()
+    expect(flat.sky).toBeUndefined()
+    expect(flat.layers.some((l) => l.type === 'line')).toBe(false)
+  })
+
+  it('keeps the water, which cuts the countries at the coast', () => {
+    expect(flat.layers.find((l) => l.type === 'fill')?.id).toBe('water')
+  })
+
+  it('leaves the bare style as it is', () => {
+    expect(flatStyle(undefined, FLAT_OFFLINE_STYLE)).toBe(FLAT_OFFLINE_STYLE)
   })
 })

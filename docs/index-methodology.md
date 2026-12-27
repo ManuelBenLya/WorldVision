@@ -241,7 +241,9 @@ Mean escalation score and its percentile among scored countries.
   in the 7 days, or a violence risk of 10% or more. Each one shows the most covered story of the
   kind that drives its score.
 
-The scores do not change: the map and the table still show every country. The rule exists because
+The scores do not change: the map and the table still show every country. The dots on the map are
+the most covered conflict and protest stories of the last 24 hours, 3 days or 7 days; they do not
+take part in the violence risk. The rule exists because
 a few odd stories are enough to raise the score of a country with little news. In the week to 26
 December 2026 Iceland was second, and 25 of its 30 articles about violence were about two polar
 bears shot by the police. The violence risk keeps

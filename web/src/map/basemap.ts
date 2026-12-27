@@ -100,6 +100,48 @@ export const OFFLINE_STYLE: StyleSpecification = {
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': SPACE.land } }],
 }
 
-export function basemapStyle(): string | StyleSpecification {
-  return import.meta.env.VITE_BASEMAP === 'none' ? OFFLINE_STYLE : CARTO_DARK
+/** The font of the country names in CARTO's style. */
+export const MAP_FONT = ['Montserrat SemiBold', 'Open Sans Bold', 'Noto Sans Regular']
+
+/** The bare map of the index page: sea, on which the page draws the countries. */
+export const FLAT_OFFLINE_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': SPACE.ocean } }],
+}
+
+/**
+ * The same style flat, for the index page's map, which draws the countries and their borders
+ * itself: names bright enough to read over the colours, and smooth coasts.
+ */
+export function flatStyle(
+  previous: StyleSpecification | undefined,
+  next: StyleSpecification,
+): StyleSpecification {
+  // The bare map has nothing to recolour.
+  if (Object.keys(next.sources).length === 0) return next
+  const { layers, version, sources, glyphs, sprite } = spaceStyle(previous, next)
+  return {
+    version,
+    sources,
+    ...(glyphs && { glyphs }),
+    ...(sprite && { sprite }),
+    layers: layers.flatMap((layer): LayerSpecification[] => {
+      if (layer.type === 'line') return []
+      if (layer.type === 'fill') {
+        return [{ ...layer, paint: { ...layer.paint, 'fill-antialias': true } }]
+      }
+      if (layer.type !== 'symbol' || SEA_LABELS.has(layer.id)) return [layer]
+      return [
+        {
+          ...layer,
+          paint: { ...layer.paint, 'text-color': SPACE.labelOnColour },
+        },
+      ]
+    }),
+  }
+}
+
+export function basemapStyle(offline = OFFLINE_STYLE): string | StyleSpecification {
+  return import.meta.env.VITE_BASEMAP === 'none' ? offline : CARTO_DARK
 }

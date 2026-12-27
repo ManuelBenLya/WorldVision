@@ -1,34 +1,41 @@
 import { lineY, pointerX, ruleX, ruleY, tip } from '@observablehq/plot'
 import type { PlotOptions } from '@observablehq/plot'
-import { useCallback, useMemo, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { baseStyle, choropleth, COUNTRY_SHAPES, horizontalBars, tipStyle } from '../charts/common'
-import type { ChoroplethDatum } from '../charts/common'
+import { lazy, Suspense, useCallback, useMemo, useRef } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { baseStyle, horizontalBars, tipStyle } from '../charts/common'
 import { PlotFigure } from '../charts/PlotFigure'
 import { Kpi, Kpis } from '../components/Kpi'
 import { DataState, Notice } from '../components/Notice'
 import { TableScroll } from '../components/TableScroll'
 import { useTheme } from '../components/ThemeProvider'
 import { useFiles, useManifest } from '../data/hooks'
-import { tableFiles } from '../data/manifest'
+import { dataUntil, tableFiles } from '../data/manifest'
 import type {
   Country,
   CountryIndex,
   CountryTopStory,
   CountryViolenceArticles,
   CountryViolenceRisk,
+  MapPoint,
 } from '../data/types'
 import { decodeEntities, fmtDay, fmtInt, fmtSigned, safeUrl } from '../format'
 import { HistorySection } from '../instability/HistorySection'
 import { firstStories, unusualCountries } from '../instability/ranking'
+import { MapLegend } from '../instability/MapLegend'
+import { layersFromParam, layersToParam, MAP_WINDOWS, mapStories } from '../instability/mapLayers'
+import type { MapValue } from '../instability/mapLayers'
 import { ScoreNote } from '../instability/ScoreNote'
 import type { List } from '../instability/TopCountries'
 import { TopCountries } from '../instability/TopCountries'
 import { RiskReasons, RiskTable } from '../instability/ViolenceRisk'
 import { fmtProbability, latestRisk, riskMonths } from '../instability/violenceRisk'
+import { daysInWindow, windowMs } from '../map/filters'
 import { scrollBelowHeader } from '../scroll'
 import type { Mode } from '../theme'
-import { BAR, sequentialRamp } from '../theme'
+import { BAR } from '../theme'
+
+// MapLibre and the country shapes: the rest of the page does not wait for them.
+const ScoreMap = lazy(() => import('../instability/ScoreMap'))
 
 const SCORES = {
   escalation_score: 'Escalation (this week vs the country’s own normal)',
@@ -61,9 +68,6 @@ interface Named {
 type Scored = CountryIndex & Named
 type Risk = CountryViolenceRisk & Named
 
-/** A country on the map: the number that colours it and how it reads. */
-type MapValue = Named & { value: number; label: string }
-
 function fmtScore(value: number | null | undefined): string {
   return value == null ? '—' : fmtInt(value)
 }
@@ -71,6 +75,7 @@ function fmtScore(value: number | null | undefined): string {
 export default function InstabilityPage() {
   const { mode } = useTheme()
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const why = useRef<HTMLElement>(null)
 
   const manifest = useManifest()
@@ -123,6 +128,22 @@ export default function InstabilityPage() {
   const mapValues = useMemo(
     () => (view ? valuesOf(view.latest, view.risk, score) : []),
     [view, score],
+  )
+
+  // The news over the map: only the days of its window.
+  const mapWindow = MAP_WINDOWS.find((w) => w === params.get('window')) ?? MAP_WINDOWS[0]
+  const layerParam = params.get('news')
+  const anchor = manifest.data ? dataUntil(manifest.data) : null
+  const days = anchor === null ? null : daysInWindow(anchor, windowMs(mapWindow))
+  const points = useFiles<MapPoint>(
+    days ? tableFiles(manifest.data, 'map_points', (d) => days.has(String(d))) : [],
+  )
+  const drawn = useMemo(
+    () =>
+      points.data && anchor !== null
+        ? mapStories(points.data, layersFromParam(layerParam), mapWindow, anchor)
+        : [],
+    [points.data, layerParam, mapWindow, anchor],
   )
 
   const error = manifest.error ?? index.error ?? countryRows.error
@@ -228,7 +249,33 @@ export default function InstabilityPage() {
                   </select>
                 </label>
               </div>
-              <ScoreMap values={mapValues} score={score} mode={mode} />
+              <Suspense fallback={<div className="score-map-loading">Loading the map…</div>}>
+                <ScoreMap
+                  values={mapValues}
+                  ramp={score === 'violence_risk' ? 'risk' : 'news'}
+                  marked={score === 'violence_risk'}
+                  measure={SCORE_LABELS[score]}
+                  stories={drawn}
+                  chosen={row.iso_numeric}
+                  onCountry={showCountry}
+                  onStory={(id) => {
+                    void navigate(`/?story=${id}&window=7d`)
+                  }}
+                >
+                  <MapLegend
+                    risk={score === 'violence_risk'}
+                    layers={layersFromParam(layerParam)}
+                    window={mapWindow}
+                    stories={drawn}
+                    onLayers={(layers) => {
+                      set('news', layersToParam(layers))
+                    }}
+                    onWindow={(next) => {
+                      set('window', next === MAP_WINDOWS[0] ? null : next)
+                    }}
+                  />
+                </ScoreMap>
+              </Suspense>
               <p className="caption">
                 {score === 'violence_risk'
                   ? `Probability of at least 25 deaths in ${riskMonth ?? ''}, for ${fmtInt(view.risk.length)} countries.`
@@ -374,6 +421,7 @@ export default function InstabilityPage() {
 function valuesOf(rows: Scored[], risk: Risk[], score: Score): MapValue[] {
   if (score === 'violence_risk') {
     return risk.map((r) => ({
+      country_iso3: r.country_iso3,
       country_name: r.country_name,
       iso_numeric: r.iso_numeric,
       value: r.violence_risk * 100,
@@ -383,34 +431,9 @@ function valuesOf(rows: Scored[], risk: Risk[], score: Score): MapValue[] {
   return rows.flatMap((r) => {
     const value = r[score]
     if (value === null) return []
-    return { country_name: r.country_name, iso_numeric: r.iso_numeric, value, label: fmtInt(value) }
+    const { country_iso3, country_name, iso_numeric } = r
+    return { country_iso3, country_name, iso_numeric, value, label: fmtInt(value) }
   })
-}
-
-function ScoreMap({ values, score, mode }: { values: MapValue[]; score: Score; mode: Mode }) {
-  const build = useCallback(
-    (width: number): PlotOptions => {
-      const shapes = new Map(COUNTRY_SHAPES.map((s) => [s.id, s]))
-      const data: ChoroplethDatum[] = []
-      for (const { iso_numeric, country_name, value, label } of values) {
-        const shape = iso_numeric ? shapes.get(iso_numeric) : undefined
-        if (shape) data.push({ shape, name: country_name, value, label })
-      }
-      return choropleth(data, {
-        mode,
-        height: Math.round(width * 0.45),
-        color: {
-          type: 'linear',
-          domain: [0, 100],
-          range: sequentialRamp(mode),
-          legend: true,
-          label: score === 'violence_risk' ? 'Probability (%)' : 'Score',
-        },
-      })
-    },
-    [values, score, mode],
-  )
-  return <PlotFigure build={build} label={`World map of ${SCORES[score].toLowerCase()}`} />
 }
 
 function Pillars({ row, mode }: { row: Scored; mode: Mode }) {

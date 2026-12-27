@@ -162,9 +162,24 @@ export const SPACE = {
   land: '#16233a',
   border: '#2d4468',
   label: '#7d8ca3',
+  /** Names over the index map's colours: 4.5:1 on all of `MAP_RAMPS.risk`. */
+  labelOnColour: '#c9d3e2',
   oceanLabel: '#3b4d6b',
   ink: '#e6edf7',
 } as const
+
+/**
+ * The index map's countries, low to high: from the land's navy to a red or a blue dark
+ * enough for the names and the stories' dots over them. Red is only for the violence risk,
+ * the one score that speaks of deaths; the scores from the news keep the charts' blue.
+ */
+export const MAP_RAMPS = {
+  risk: ['#1b2740', '#3a2536', '#5c1f2b', '#7f1d24', '#a3201f'],
+  news: ['#1b2740', '#1f3a66', '#23508f', '#2966b5', '#3079d4'],
+} as const
+/** The outline of the countries at 50% or more. */
+export const MAP_MARK = '#ff6b5e'
+export const MAP_NO_DATA = '#3b3b3b'
 
 /** The cards the charts sit on (--surface in styles.css): the dark one is the globe's navy,
  *  and the eight hues pass validate_palette.js --mode dark on it. */

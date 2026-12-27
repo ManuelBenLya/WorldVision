@@ -842,6 +842,132 @@ input[type='checkbox']:disabled {
   font-weight: 400;
 }
 
+/* The index page's map: a frame that also holds its legend when it fills the screen. */
+.score-map {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.score-map .story-map,
+.score-map-loading {
+  height: clamp(20rem, calc(100vh - 29rem), 36rem);
+  border-radius: var(--radius-small);
+  background: #0b1220;
+}
+
+.score-map-loading {
+  display: grid;
+  place-items: center;
+  color: #b3c1d6;
+}
+
+.score-map:fullscreen .story-map,
+.score-map.maplibregl-pseudo-fullscreen .story-map {
+  flex: 1;
+  height: auto;
+  border-radius: 0;
+}
+
+.score-map:fullscreen .score-legend,
+.score-map.maplibregl-pseudo-fullscreen .score-legend {
+  padding: 0 1rem 0.5rem;
+}
+
+/* The news map moves its controls away from a phone's sheet; here nothing covers them. */
+.score-map .story-map .maplibregl-ctrl-top-right {
+  top: 0;
+  right: 0;
+}
+
+.score-map .story-map .maplibregl-ctrl-bottom-right {
+  right: 0;
+  bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .score-map .story-map,
+  .score-map-loading {
+    height: 18rem;
+  }
+}
+
+.map-tooltip button {
+  margin-top: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8cc0fb;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.score-map .maplibregl-popup-close-button {
+  color: #e6edf7;
+  font-size: 1.1rem;
+  padding: 0 0.4rem;
+}
+
+.score-map .maplibregl-popup-close-button + .map-tooltip,
+.score-map .maplibregl-popup-content .map-tooltip {
+  padding-right: 0.75rem;
+}
+
+.score-legend {
+  margin-top: 0.75rem;
+}
+
+.score-legend .caption {
+  margin: 0.25rem 0 0;
+}
+
+.score-scale,
+.score-layers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.score-scale {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.score-layers {
+  gap: 0.4rem 1.1rem;
+  margin-top: 0.4rem;
+}
+
+.score-ramp {
+  width: 9rem;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.score-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: 0.6rem;
+}
+
+.score-key i {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+}
+
+.score-dot {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #e6edf7;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
 /* The rankings at the top of the index page. The map stays in sight next to a long one. */
 .index-top {
   align-items: start;

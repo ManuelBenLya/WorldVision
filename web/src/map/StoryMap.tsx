@@ -1,6 +1,5 @@
-import 'maplibre-gl/dist/maplibre-gl.css'
-import { Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import './worker'
+import { Map as MapLibreMap, Marker, NavigationControl, Popup } from 'maplibre-gl'
 import type { GeoJSONSource, PointLike } from 'maplibre-gl'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { Cited } from '../ask/useAsk'
@@ -24,9 +23,6 @@ import { FOCUS_MIN_RADIUS, Ripples } from './ripple'
 import type { Cover } from './sheet'
 import { idleSpin, reducedMotion } from './spin'
 import { SpinControl } from './spinControl'
-
-// MapLibre finds its worker next to its own module, which a bundler moves: point at it.
-setWorkerUrl(workerUrl)
 
 const STORIES = 'stories'
 const GLOW = 'stories-glow'
