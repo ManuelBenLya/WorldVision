@@ -76,8 +76,8 @@ export function MapLegend({
       </div>
       <p className="caption" aria-live="polite">
         {stories.length === MAX_STORIES
-          ? `The ${fmtInt(MAX_STORIES)} most covered stories.`
-          : `${fmtInt(stories.length)} stories.`}{' '}
+          ? `The ${fmtInt(MAX_STORIES)} most covered stories worldwide.`
+          : `${fmtInt(stories.length)} stories worldwide.`}{' '}
         Select a country or a dot for more.
       </p>
     </div>

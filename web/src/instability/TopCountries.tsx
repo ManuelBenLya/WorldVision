@@ -2,7 +2,9 @@ import { Segmented } from '../components/Segmented'
 import type { CountryIndex, CountryTopStory, CountryViolenceRisk } from '../data/types'
 import { decodeEntities, fmtInt, fmtPercent, safeUrl } from '../format'
 import { DRIVER_LABELS, MIN_RISK, MIN_VIOLENCE_ARTICLES, TOP } from './ranking'
-import { deathMonths, fmtProbability, riskMonths } from './violenceRisk'
+import { REGIONS } from './regions'
+import type { Region } from './regions'
+import { deathMonths, fmtProbability, MIN_SHOWN, riskMonths } from './violenceRisk'
 
 /** The page's two rankings: where deadly violence is most likely, and whose news changed. */
 export type List = 'risk' | 'unusual'
@@ -11,20 +13,28 @@ type Named<T> = T & { country_name: string }
 
 export function TopCountries({
   list,
+  lists,
+  region,
   risk,
   unusual,
   filtered,
   stories,
   onList,
+  onRegion,
   onCountry,
 }: {
   list: List
+  /** Whether there are two lists to choose from. */
+  lists: boolean
+  region: Region | null
+  /** The countries of the region, like `unusual`, highest first. */
   risk: Named<CountryViolenceRisk>[]
   unusual: Named<CountryIndex>[]
   /** Whether `unusual` leaves out the countries with little news about violence. */
   filtered: boolean
   stories: ReadonlyMap<string, CountryTopStory>
   onList: (list: List) => void
+  onRegion: (region: string | null) => void
   onCountry: (iso3: string) => void
 }) {
   return (
@@ -36,20 +46,36 @@ export function TopCountries({
             : 'Unusual this week · escalation (0–100)'}
         </h2>
       </div>
-      {risk.length > 0 && (
-        <Segmented
-          label="What the list and the map show"
-          hideLabel
-          options={[
-            { value: 'risk', label: 'Violence risk' },
-            { value: 'unusual', label: 'Unusual this week' },
-          ]}
-          value={list}
-          onChange={onList}
-        />
-      )}
+      <div className="top-controls">
+        {lists && (
+          <Segmented
+            label="What the list and the map show"
+            hideLabel
+            options={[
+              { value: 'risk', label: 'Violence risk' },
+              { value: 'unusual', label: 'Unusual this week' },
+            ]}
+            value={list}
+            onChange={onList}
+          />
+        )}
+        <select
+          aria-label="Region"
+          value={region?.key ?? ''}
+          onChange={(e) => {
+            onRegion(e.target.value || null)
+          }}
+        >
+          <option value="">World</option>
+          {REGIONS.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+      </div>
       {list === 'risk' ? (
-        <RiskRanking rows={risk.slice(0, TOP)} onCountry={onCountry} />
+        <RiskRanking risk={risk} region={region} onCountry={onCountry} />
       ) : (
         <>
           {filtered && (
@@ -60,6 +86,7 @@ export function TopCountries({
             </p>
           )}
           <UnusualRanking rows={unusual.slice(0, TOP)} stories={stories} onCountry={onCountry} />
+          {unusual.length === 0 && region && <p>No country of {region.name} this week.</p>}
         </>
       )}
     </section>
@@ -88,14 +115,19 @@ function CountryButton({
 
 /** Numbers and no bars: at the top every probability is close to 100%. */
 function RiskRanking({
-  rows,
+  risk,
+  region,
   onCountry,
 }: {
-  rows: Named<CountryViolenceRisk>[]
+  risk: Named<CountryViolenceRisk>[]
+  region: Region | null
   onCountry: (iso3: string) => void
 }) {
-  const month = rows[0]?.month_start
+  const month = risk[0]?.month_start
   if (month === undefined) return null
+  const likely = risk.filter((r) => r.violence_risk >= MIN_SHOWN)
+  const rows = likely.slice(0, TOP)
+  const place = region ? ` of ${region.name}` : ''
   return (
     <>
       <p className="caption">
@@ -126,6 +158,11 @@ function RiskRanking({
           ))}
         </tbody>
       </table>
+      <p className="caption">
+        {likely.length > rows.length
+          ? `The first ${fmtInt(rows.length)} of the ${fmtInt(likely.length)} countries${place} at ${fmtPercent(MIN_SHOWN)} or more.`
+          : `The other ${fmtInt(risk.length - rows.length)} countries${place} are below ${fmtPercent(MIN_SHOWN)}.`}
+      </p>
     </>
   )
 }

@@ -980,6 +980,14 @@ input[type='checkbox']:disabled {
   }
 }
 
+/* The list and its region, which the map follows. */
+.top-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+}
+
 .rank-table {
   width: 100%;
   border-collapse: collapse;

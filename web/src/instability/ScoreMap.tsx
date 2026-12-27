@@ -10,6 +10,7 @@ import { radiusScale, spiralPositions } from '../map/filters'
 import { groupColor, MAP_MARK, MAP_MODE, SPACE } from '../theme'
 import { countryFill, markedOpacity } from './mapLayers'
 import type { MapValue, Ramp } from './mapLayers'
+import type { Bounds } from './regions'
 import { NAMES, SHAPES } from './shapes'
 
 const COUNTRIES = 'countries'
@@ -39,6 +40,8 @@ interface Props {
   stories: PlacedPoint[]
   /** The country open in "Why?", by its numeric code. */
   chosen: string | null
+  /** The region to show, null for the whole world. A new one moves the map there. */
+  bounds: Readonly<Bounds> | null
   onCountry: (iso3: string) => void
   onStory: (storyId: string) => void
   /** What goes under the map, also when it fills the screen: its layers and its legend. */
@@ -132,7 +135,7 @@ class HomeControl implements IControl {
  * repaints it and keeps the camera.
  */
 export default function ScoreMap(props: Props) {
-  const { values, ramp, marked, stories, chosen, children } = props
+  const { values, ramp, marked, stories, chosen, bounds, children } = props
   const frame = useRef<HTMLDivElement>(null)
   const container = useRef<HTMLDivElement>(null)
   const positions = useMemo(() => spiralPositions(stories), [stories])
@@ -140,7 +143,11 @@ export default function ScoreMap(props: Props) {
   useLayoutEffect(() => {
     latest.current = { ...props, positions }
   })
-  const updaters = useRef<{ countries: () => void; stories: () => void } | null>(null)
+  const updaters = useRef<{
+    countries: () => void
+    stories: () => void
+    region: () => void
+  } | null>(null)
 
   useEffect(() => {
     if (!container.current || !frame.current) return
@@ -161,17 +168,28 @@ export default function ScoreMap(props: Props) {
       cooperativeGestures: true,
     })
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-    // Until the reader moves the map, a new size (full screen) shows the whole world again.
-    let moved = false
+    // What the map frames, also at a new size (full screen), until the reader moves it.
+    let framed: Readonly<Bounds> | 'world' | null = latest.current.bounds ?? 'world'
+    const frameIt = (animate: boolean) => {
+      if (framed === null) return
+      const camera =
+        framed === 'world'
+          ? { center: CENTER, zoom: worldZoom(map.getContainer()) }
+          : map.cameraForBounds([...framed], { padding: 12 })
+      if (!camera) return
+      if (animate) map.easeTo({ ...camera, duration: 900 })
+      else map.jumpTo(camera)
+    }
+    frameIt(false)
     map.on('movestart', (event) => {
-      if (event.originalEvent) moved = true
+      if (event.originalEvent) framed = null
     })
     map.on('resize', () => {
-      if (!moved) map.jumpTo({ center: CENTER, zoom: worldZoom(map.getContainer()) })
+      frameIt(false)
     })
     const home = new HomeControl(() => {
-      moved = false
-      map.easeTo({ center: CENTER, zoom: worldZoom(map.getContainer()) })
+      framed = 'world'
+      frameIt(true)
     })
     map.addControl(home, 'top-right')
     map.addControl(new FullscreenControl({ container: frame.current }), 'top-right')
@@ -393,6 +411,12 @@ export default function ScoreMap(props: Props) {
         leave()
         paintStories()
       },
+      region: () => {
+        pinned.remove()
+        leave()
+        framed = latest.current.bounds ?? 'world'
+        frameIt(true)
+      },
     }
     return () => {
       cancelAnimationFrame(request)
@@ -410,6 +434,9 @@ export default function ScoreMap(props: Props) {
   useEffect(() => {
     updaters.current?.stories()
   }, [stories, positions])
+  useEffect(() => {
+    updaters.current?.region()
+  }, [bounds])
 
   return (
     <div className="score-map" ref={frame}>
@@ -417,7 +444,7 @@ export default function ScoreMap(props: Props) {
         ref={container}
         className="story-map"
         role="region"
-        aria-label={`World map of ${props.measure.toLowerCase()} and news`}
+        aria-label={`Map of ${props.measure.toLowerCase()} and news`}
         aria-description="The same scores are in the tables at the end of this page."
       />
       {children}

@@ -24,6 +24,7 @@ import { firstStories, unusualCountries } from '../instability/ranking'
 import { MapLegend } from '../instability/MapLegend'
 import { layersFromParam, layersToParam, MAP_WINDOWS, mapStories } from '../instability/mapLayers'
 import type { MapValue } from '../instability/mapLayers'
+import { inRegion, regionFromParam } from '../instability/regions'
 import { ScoreNote } from '../instability/ScoreNote'
 import type { List } from '../instability/TopCountries'
 import { TopCountries } from '../instability/TopCountries'
@@ -146,7 +147,10 @@ export default function InstabilityPage() {
   // Any country with a row on the latest day: the heatmap also opens countries without a
   // score this week.
   const find = (iso3: string | null | undefined) => view.latest.find((r) => r.country_iso3 === iso3)
-  const first = list === 'risk' ? view.risk[0] : view.unusual[0]
+  const region = regionFromParam(params.get('region'))
+  const risky = inRegion(view.risk, region, view.countries)
+  const unusual = inRegion(view.unusual, region, view.countries)
+  const first = (list === 'risk' ? risky : unusual)[0]
   // Without news scores the index has nothing to show yet, whatever the violence risk.
   const row = view.ranked[0] && (find(chosen) ?? find(first?.country_iso3) ?? view.ranked[0])
   const { risks } = view
@@ -201,18 +205,25 @@ export default function InstabilityPage() {
           <div className="two-columns index-top">
             <TopCountries
               list={list}
-              risk={view.risk}
-              unusual={view.unusual}
+              lists={hasRisk}
+              region={region}
+              risk={risky}
+              unusual={unusual}
               filtered={view.unusual.length < view.ranked.length}
               stories={firstStory}
               onList={(next) => {
                 set('top', next === 'risk' ? null : next)
               }}
+              onRegion={(next) => {
+                set('region', next)
+              }}
               onCountry={showCountry}
             />
             <section className="card">
               <div className="section-heading">
-                <h2>World map · {SCORE_LABELS[score].toLowerCase()}</h2>
+                <h2>
+                  {region?.name ?? 'World'} map · {SCORE_LABELS[score].toLowerCase()}
+                </h2>
               </div>
               <Suspense fallback={<div className="score-map-loading">Loading the map…</div>}>
                 <ScoreMap
@@ -222,6 +233,7 @@ export default function InstabilityPage() {
                   measure={SCORE_LABELS[score]}
                   stories={drawn}
                   chosen={row.iso_numeric}
+                  bounds={region?.bounds ?? null}
                   onCountry={showCountry}
                   onStory={(id) => {
                     void navigate(`/?story=${id}&window=7d`)

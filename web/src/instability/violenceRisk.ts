@@ -19,9 +19,12 @@ export function deathMonths(monthStart: number, months: number): string {
 }
 
 /** A probability as a percentage that never claims certainty. */
+/** Below this a probability reads "<1%", and the ranking leaves the country out. */
+export const MIN_SHOWN = 0.01
+
 export function fmtProbability(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return '—'
-  if (value < 0.01) return '<1%'
+  if (value < MIN_SHOWN) return '<1%'
   if (value > 0.99) return '>99%'
   return `${Math.round(value * 100)}%`
 }
