@@ -13,9 +13,14 @@ AWS's free plan, which ends in April 2027; the screenshots below show it after t
 
 **Business question:** *which countries are destabilizing this week, and why?*
 
-**Where it stands:** v1 answers a narrower question, *whose news is unusual this week
-compared with its own normal, and why*. Backtested against UCDP, it is **not** a reliable
-detector of rising violence ([results](#instability-index-experimental)).
+**Where it stands:** the index answers two narrower questions, on separate lists
+([results](#instability-index-experimental)):
+
+- *Where is deadly violence likely this month or the next?* A probability from recorded
+  deaths, not from the news. It passed a test whose rules were set beforehand, but it
+  seldom sees a new conflict coming.
+- *Whose news is unusual this week, compared with its own normal, and why?* Backtested
+  against UCDP, this is **not** a reliable detector of rising violence.
 
 ---
 
@@ -35,29 +40,35 @@ detector of rising violence ([results](#instability-index-experimental)).
   coverage does not fill the map ([ADR-0004](docs/adr/0004-serving-layer-and-news-map.md)).
 - **Ask the news**, a chat beside the map: a question in any language gets an answer from
   the week's headlines, written by Kimi K3.1 on Bedrock, citing one story per point; a
-  citation flies the globe to its story. Five example questions are answered every Monday;
-  a visitor can ask 3 questions a day ([ADR-0014](docs/adr/0014-news-chat.md),
-  [how it answers](#how-the-news-chat-answers)).
+  citation flies the globe to its story. Asked for its opinion ("how do you see the
+  world?"), it gives the headlines and says that they cannot settle it. Five example
+  questions are answered every Monday; a visitor can ask 3 questions a day
+  ([ADR-0014](docs/adr/0014-news-chat.md), [how it answers](#how-the-news-chat-answers)).
+- **The instability index** opens with where deadly violence is most likely; a second list
+  ranks the countries whose week is unusual. The list, a map to move and zoom and the
+  history follow the same choice, for the world or one region. The map adds the latest
+  conflict and protest stories, each country shows the facts and stories behind its score,
+  and the history is drawn as lines or as a heatmap.
 - **The dashboard** counts the stories by news type and country, kept day by day.
-- **The instability index** ranks countries by the risk of deadly violence and by how unusual
-  their week is, on a list and a map to move and zoom, by region, with the facts and stories
-  behind each score and its history as lines or as a heatmap.
+- **On a phone** the globe fills the screen, with the stories in a sheet over it and the
+  pages in a bar at the bottom. Clock times are shown in the reader's time zone, and days in
+  UTC, as the data counts them.
 
 ![Live news map: a story placed at the city its headline names, with its detail panel (outlet images blurred here)](docs/images/live-map.png)
 
 ![Ask the news: an answer whose numbered citations are marked on the globe](docs/images/ask.png)
 
-![Dashboard: stories by news type and the top countries](docs/images/dashboard.png)
-
 ![Instability index: the week's escalation ranking and world map](docs/images/instability.png)
 
 ![Instability index history: a heatmap of every scored country by day](docs/images/instability-history.png)
 
+![Dashboard: stories by news type and the top countries](docs/images/dashboard.png)
+
 ## What was measured
 
-Each step that changes what a visitor sees was measured before it shipped, against a
-criterion fixed before measuring, on headlines labelled blind. The labeller was Claude, a
-single annotator: the ADRs say where that falls short.
+Each step that changes what a visitor is told was measured, against a criterion fixed
+before measuring: on headlines labelled blind, or on the deaths UCDP records. The labeller
+was Claude, a single annotator: the ADRs say where that falls short.
 
 | Question | Result | |
 |---|---|---|
@@ -66,8 +77,11 @@ single annotator: the ADRs say where that falls short.
 | Is a coloured dot (conflict, protest, cooperation) right? | 59% with the LLM and the actor test, against 50% for a word list (fresh day) | [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) |
 | Are the headlines grouped into one point about the same event? | 87% of grouped pairs are, 3% are different events (blind pairs) | [ADR-0012](docs/adr/0012-group-same-event-stories.md) |
 | Does the chat say only what its cited headlines say? | 100% of 258 sentences with Kimi K3.1; the other 4 models failed | [ADR-0014](docs/adr/0014-news-chat.md) |
+| Does the chat take broad questions about the world, and refuse what is not news? | 13 of 13 taken (10 before its router was corrected) and 11 of 11 refused | [ADR-0014](docs/adr/0014-news-chat.md) |
 | Can an LLM summarize a country's week faithfully? | No: 81% of sentences fully supported, against 95% required, so it was not shipped | [ADR-0013](docs/adr/0013-no-llm-country-summaries.md) |
-| Does the instability index track violence? | No: Spearman 0.08 against UCDP deaths, so it is presented as unusual news, not violence | [ADR-0005](docs/adr/0005-instability-index.md) |
+| Can recorded deaths say where deadly violence is likely? | Yes: 90% of the countries marked were right and 89% of the violent ones were marked, against 80% required (2024 and 2025) | [ADR-0015](docs/adr/0015-violence-risk.md) |
+| Does unusual news track violence? | No: Spearman 0.08 against UCDP deaths, so it is presented as unusual news, not violence | [ADR-0005](docs/adr/0005-instability-index.md) |
+| Can the news predict a flare-up of violence? | No: 48% detected and 18% of the alerts right, against 60% and 25% required (development, 2021 to 2023), so it was dropped | [ADR-0015](docs/adr/0015-violence-risk.md) |
 | Is streaming worth it? | No: more than ten times the running cost for a map at most an hour fresher, so it was dropped | [ADR-0010](docs/adr/0010-no-streaming-phase.md) |
 
 Data problems found along the way, and how they were solved, are logged in
@@ -89,7 +103,7 @@ news chat, a Lambda function behind CloudFront's `/api/*` with its limits in Dyn
 
 | | Cost |
 |---|---|
-| Measured, 1 to 17 December, experiments included | $15.90 of usage ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)) |
+| Measured, 1 to 26 December 2026, experiments included | $27.24 of usage |
 | A day of the running system | about $0.80: S3 requests, Athena scans and Bedrock reading about 19,000 headlines; Lambda, CloudFront and the Glue catalog stay within the Always Free quotas |
 | The news chat | at most $5 a month of visitors' questions (and $1 a day), and about $1.40 a month of weekly examples ([ADR-0014](docs/adr/0014-news-chat.md)) |
 
@@ -131,12 +145,14 @@ Each country gets, every day, over the previous 7 days:
 - **Violence risk** (a probability): at least 25 deaths in organised violence this month or the
   next, from UCDP deaths and World Bank stability, without news. It is the one score that passed
   a test set beforehand, run once on 2024 and 2025: 90% of the countries it marked were right,
-  and it marked 89% of the violent ones ([ADR-0015](docs/adr/0015-violence-risk.md)).
+  and it marked 89% of the violent ones ([ADR-0015](docs/adr/0015-violence-risk.md)). It changes
+  once a month and seldom sees a new conflict coming: it marked 1 of 44 in countries with fewer
+  than 25 deaths in the last 3 published months.
 
 Scores cover complete days only: the daily build leaves out the day in progress.
 
-Backtest, February to October 2026 (`make validate`,
-[methodology and full results](docs/index-methodology.md)):
+Backtest of the three scores that come before the violence risk, February to October 2026
+(`make validate`, [methodology and full results](docs/index-methodology.md)):
 
 | Question | Result |
 |---|---|
@@ -146,8 +162,9 @@ Backtest, February to October 2026 (`make validate`,
 | Is the coverage bias removed? | Yes: the United States goes from 1st by volume to 82nd |
 | Is it stable to its weights? | Yes (Kendall's tau ≥ 0.92) |
 
-The definitions were fixed before running it and no parameter was changed afterwards.
-Improving the formula is left for a v2, to be tested on data not used here.
+The definitions were fixed before running it and no parameter was changed afterwards. A
+second version tried to predict flare-ups from the news, missed in development and was
+dropped; the violence risk score came out of that attempt.
 
 ## Getting started
 
@@ -161,7 +178,7 @@ make sources               # World Bank, UCDP (required by dbt-build) and GeoNam
 make backfill-gkg          # 7 days of GKG: headlines and images (≈ 4.7 GB download → 300 MB)
 make dbt-build             # seeds + models + tests in DuckDB + export to data/serving
 make web-setup             # web app dependencies (npm ci)
-make web-dev               # map, dashboard and index at http://localhost:5173
+make web-dev               # map, index and dashboard at http://localhost:5173
 make validate              # backtest of the index against UCDP
 make test                  # tests (unit + end-to-end integration on fixtures)
 make ci                    # lint, tests, dbt build and the web app checks on an isolated .ci-data/ directory
@@ -190,8 +207,8 @@ ingestion/          Python connectors (GDELT, World Bank, UCDP, GeoNames, refere
 enrichment/         LLM labels and story groups on Bedrock, between the two dbt passes
 ask/                the news chat: router, search, answer and its HTTP API (Lambda)
 serving/            exports the serving tables as runs behind a manifest (serving/contract.py)
-web/                React + TypeScript app: news map (MapLibre GL), dashboard and index (Observable Plot)
-validation/         backtest of the index against UCDP, engine parity, map colours against labels, the chat's model test
+web/                React + TypeScript app: the globe and the index map (MapLibre GL), charts (Observable Plot)
+validation/         index backtest and violence risk test against UCDP, engine parity, map colours against labels, the chat's model test and router check
 transform/          dbt project (staging → intermediate → marts, tests, seeds)
 orchestration/      Airflow DAGs + Dockerfile
 infra/              Postgres init; Terraform for AWS (lake, Athena, Lambda pipeline, CloudFront)
@@ -224,8 +241,8 @@ tests/              pytest + fixtures
 - [x] **Phase 0** · Repo, environment, Docker Compose, CI, ADRs
 - [x] **Phase 1** · Local batch MVP: GDELT (Events + GKG) → Parquet → DuckDB → dbt → Airflow → serving layer → Streamlit (map + dashboard)
 - [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; experimental ([ADR-0005](docs/adr/0005-instability-index.md))
-  - v2: a violence risk score that passed its test ([ADR-0015](docs/adr/0015-violence-risk.md)); a formula that predicted flare-ups from the news missed and was dropped
-  - v1.1: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
+  - v2 (December 2026): a violence risk score that passed its test, and an index page that opens with it ([ADR-0015](docs/adr/0015-violence-risk.md)); a formula to predict flare-ups from the news missed and was dropped
+  - not started: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
 - [x] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
 - ~~**Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map~~ · dropped: it would multiply the running cost by more than ten for a map at most an hour fresher ([ADR-0010](docs/adr/0010-no-streaming-phase.md))
 - [x] **Phase 5** · NLP/AI on Bedrock, in batch inside the hourly pipeline: an LLM reads the map's headlines, embeddings group them, and a chat answers from them, each step measured on blind-labelled data before it shipped ([ADR-0009](docs/adr/0009-map-story-classifier-comparison.md))
@@ -233,9 +250,10 @@ tests/              pytest + fixtures
   - ~~LLM summaries of each top country's week~~ · rejected: 81% of their sentences were fully supported by the headlines they cite, against the 95% set before measuring ([ADR-0013](docs/adr/0013-no-llm-country-summaries.md))
   - a public chat over the week's news: of 5 models, only Kimi K3.1 passed the test set before measuring (100% of 258 sentences supported by the headlines they cite), at $0.066 an answer, so it is bounded to 3 questions per visitor, $1 a day and $5 a month ([ADR-0014](docs/adr/0014-news-chat.md))
   - ~~own NER, pgvector~~ · dropped: GDELT's GKG already names each article's people and organizations, and the vectors stay in the lake instead of a database (at least $13 a month in AWS)
-  - measured cost: $15.90 of AWS usage from 1 to 17 December, experiments included, all within the free plan's credits; about $0.7 a day before the chat, which adds at most $5 a month of visitors' questions and about $1.40 a month of weekly examples
+  - measured cost: [in the table above](#in-aws-live), all within the free plan's credits
 - [x] **Phase 6** · Polish and publication: this README with fresh screenshots, an [MIT licence](LICENSE), and the running cost held within the free plan's credits until the plan ends in April 2027 ([ADR-0014](docs/adr/0014-news-chat.md), amendment)
   - ~~a custom domain~~ · dropped: the demo stays on its CloudFront address
+  - since then (December 2026): a redesign that is easier to read and to use, the map on a phone, clock times in the reader's time zone, and pages and answers that show their shape while they load
 
 ## Sources and licences
 
@@ -243,9 +261,10 @@ tests/              pytest + fixtures
 - [GDELT Project](https://www.gdeltproject.org/): open data, free to use with attribution.
 - Map images are **not stored**: they load from the original outlet publishing the story.
 - Basemap: [CARTO](https://carto.com/attributions) styles with [OpenStreetMap](https://www.openstreetmap.org/copyright) data.
-- Country shapes: [Natural Earth](https://www.naturalearthdata.com/) 1:110m (public domain), via `world-atlas`;
-  the map's point for each country, and for each state or province a headline names, is
-  Natural Earth's 1:10m label point.
+- Country shapes: [Natural Earth](https://www.naturalearthdata.com/) (public domain), via
+  `world-atlas`: 1:50m on the index's map, 1:110m on the dashboard's. The news map's point
+  for each country, and for each state or province a headline names, is Natural Earth's 1:10m
+  label point.
 - [GeoNames](https://www.geonames.org/) (CC BY 4.0): ISO / FIPS country codes, and the
   cities of 1,000 people or more where the map places a story whose headline names one.
 - CAMEO codes published by GDELT.
