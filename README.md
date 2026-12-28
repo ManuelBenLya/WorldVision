@@ -26,15 +26,17 @@ AWS's free plan, which ends in April 2027; the screenshots below show it after t
 
 ## What you can see
 
-- **A world news map**, near real time (15-30 minutes behind), on a dark globe that turns
-  slowly while idle. Each point is a story: the headlines about one event, grouped by
+- **A world news map**, 15 to 75 minutes behind the news, on a dark globe that turns slowly
+  while idle. Each point is a story: the headlines about one event, grouped by
   their embeddings ([ADR-0012](docs/adr/0012-group-same-event-stories.md)). An LLM
   (gpt-oss-120b on Bedrock) reads every headline for its news type and where it happens,
   down to the city it names ([ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)).
-  Conflict, protest and cooperation are coloured only when the actors of the story's
-  events confirm them ([ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md)).
+  The map opens coloured by topic (politics, economy and culture, or the ones the reader
+  picks); a second view colours conflict, protest and cooperation, only when the actors of
+  the story's events confirm them
+  ([ADR-0008](docs/adr/0008-story-colours-from-headline-and-actors.md)).
   Clicking a point shows its image, headlines, actors, place and the extracted CAMEO
-  events; filters, and a top ten under the map, follow the time window, news type,
+  events. The map and the top ten under it can be filtered by time window, news type,
   country and text. A story's importance is how many different headlines tell it, with a
   bonus for countries with less news, so the country with the most English-language
   coverage does not fill the map ([ADR-0004](docs/adr/0004-serving-layer-and-news-map.md)).
@@ -66,23 +68,25 @@ AWS's free plan, which ends in April 2027; the screenshots below show it after t
 
 ## What was measured
 
-Each step that changes what a visitor is told was measured, against a criterion fixed
-before measuring: on headlines labelled blind, or on the deaths UCDP records. The labeller
-was Claude, a single annotator: the ADRs say where that falls short.
+Each step that changes what a visitor is told was measured, on headlines labelled blind or on
+the deaths UCDP records. The choice of the model that reads the headlines, the chat, the
+summaries and the index scores had their criteria or definitions written before measuring. The
+rules for places and for grouping were set on the sample itself: their rows say so. The
+labeller was Claude, a single annotator: the ADRs say where that falls short.
 
 | Question | Result | |
 |---|---|---|
 | Is a story's point in the country its headline names? | 92% with the LLM's reading, against 82% for GDELT's own geolocation (202 stories of a fresh day) | [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) |
-| ... and at the city it names? | 77% within the place, against 60% (103 headlines that name one) | [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) |
-| Is a coloured dot (conflict, protest, cooperation) right? | 59% with the LLM and the actor test, against 50% for a word list (fresh day) | [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) |
-| Are the headlines grouped into one point about the same event? | 87% of grouped pairs are, 3% are different events (blind pairs) | [ADR-0012](docs/adr/0012-group-same-event-stories.md) |
+| ... and at the city it names? | 77% within the place, against 60% before the headline's city was used (103 headlines that name one). Optimistic: two rules were added after reading this sample's errors | [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) |
+| Is a coloured dot (conflict, protest, cooperation) right? | 59% with the LLM and the actor test, against 50% for a word list (fresh day); 67% on that same day with the prompt now in use | [ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md) |
+| Are the headlines grouped into one point about the same event? | 87% of the pairs are and 3% are different events, on the sample that set the threshold. On another day, 87 of 90 were and none was different | [ADR-0012](docs/adr/0012-group-same-event-stories.md) |
 | Does the chat say only what its cited headlines say? | 100% of 258 sentences with Kimi K3.1; the other 4 models failed | [ADR-0014](docs/adr/0014-news-chat.md) |
 | Does the chat take broad questions about the world, and refuse what is not news? | 13 of 13 taken (10 before its router was corrected) and 11 of 11 refused | [ADR-0014](docs/adr/0014-news-chat.md) |
 | Can an LLM summarize a country's week faithfully? | No: 81% of sentences fully supported, against 95% required, so it was not shipped | [ADR-0013](docs/adr/0013-no-llm-country-summaries.md) |
 | Can recorded deaths say where deadly violence is likely? | Yes: 90% of the country-months marked were violent and 89% of the violent ones were marked, against 80% required (2024 and 2025) | [ADR-0015](docs/adr/0015-violence-risk.md) |
 | Does unusual news track violence? | No: Spearman 0.08 against UCDP deaths, so it is presented as unusual news, not violence | [ADR-0005](docs/adr/0005-instability-index.md) |
 | Can deaths and news together predict a flare-up of violence? | No: 48% detected and 18% of the alerts right, against 60% and 25% required (development, 2021 to 2023), so it was dropped | [ADR-0015](docs/adr/0015-violence-risk.md) |
-| Is streaming worth it? | No: more than ten times the running cost for a map at most an hour fresher, so it was dropped | [ADR-0010](docs/adr/0010-no-streaming-phase.md) |
+| Is streaming worth it? | No, by its estimated cost: about $68 a month, more than ten times the $6 the pipeline cost then, for a map at most an hour fresher, so it was dropped | [ADR-0010](docs/adr/0010-no-streaming-phase.md) |
 
 Data problems found along the way, and how they were solved, are logged in
 [docs/data-quality.md](docs/data-quality.md).
@@ -104,15 +108,16 @@ news chat, a Lambda function behind CloudFront's `/api/*` with its limits in Dyn
 | | Cost |
 |---|---|
 | Measured, 1 to 26 December 2026, experiments included | $27.24 of usage |
-| A day of the running system | about $0.80: S3 requests, Athena scans and Bedrock reading about 19,000 headlines; Lambda, CloudFront and the Glue catalog stay within the Always Free quotas |
+| A day of the running system | about $0.80 without the chat (19 to 26 December): S3 $0.36, Athena $0.21 and Bedrock $0.24, to read the 8,000 to 17,000 new headlines of a day; Lambda, CloudFront and the Glue catalog stay within the Always Free quotas |
 | The news chat | at most $5 a month of visitors' questions (and $1 a day), and about $1.40 a month of weekly examples ([ADR-0014](docs/adr/0014-news-chat.md)) |
 
 ### How the news chat answers
 
 Retrieval-augmented generation over the week's headlines: gpt-oss-120b turns the question
 into a search, the code finds up to 20 stories (Titan vectors made every hour), Kimi K3.1
-answers only from them, and the code checks every citation before the visitor sees it. The
-model was chosen by a test set before it went live ([ADR-0014](docs/adr/0014-news-chat.md)).
+answers only from them, and the code checks that every point cites one of them before the
+visitor sees it. The code cannot check that a point is true to its story: that is what the
+test measured, and the model was chosen by it before the chat went live ([ADR-0014](docs/adr/0014-news-chat.md)).
 
 ![How the news chat answers: limits, router, retrieval, answer, check and the globe, with the hourly index and the model test](docs/diagrams/chat.png)
 
@@ -128,10 +133,10 @@ laptop, by hand rather than in the DAG (`worldvision headlines classify`,
 
 | Layer | Medallion | Where | Content |
 |---|---|---|---|
-| Source | — | `data/lake/bronze/` | Source values kept as **text** + lineage columns; GDELT: one Parquet per 15-min slot |
+| Source | bronze | `data/lake/bronze/` | Source values kept as **text** + lineage columns; GDELT: one Parquet per 15-min slot |
 | Staging | silver | `transform/models/staging` | snake_case renaming, typing with `try_cast` |
 | Intermediate | silver | `transform/models/intermediate` | Reusable logic (e.g. FIPS → ISO-3 mapping) |
-| Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_events`; dashboard: `agg_country_daily_news`; index: `mart_country_instability`, `mart_country_violence_risk`, `mart_country_violence_articles` |
+| Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_headlines`, `mart_map_story_events`; dashboard: `agg_country_daily_news`; index: `mart_country_instability`, `mart_country_violence_risk`, `mart_country_violence_articles` |
 | Serving | — | `data/serving/runs/<run>/` | Parquet runs behind a manifest that lists their files, read by the web app in the browser (DuckDB allows a single writer) |
 
 ## Instability index (experimental)
@@ -166,8 +171,8 @@ Counting each country and month as one case, and marking those at 50% or more:
 | Question | Result |
 |---|---|
 | Does escalation move with UCDP deaths? | **No** (Spearman 0.08) |
-| Are flare-ups of violence detected? | Partly: 46 % of 35, against 19 % by chance |
-| Does its weekly top 10 anticipate them? | **No**: 6 %, against 5 % by chance |
+| Are flare-ups of violence detected? | Partly: 46% of 35, against 19% by chance |
+| Does its weekly top 10 anticipate them? | **No**: 6%, against 5% by chance |
 | Is the coverage bias removed? | Yes: the United States goes from 1st by volume to 82nd |
 | Is it stable to its weights? | Yes (Kendall's tau ≥ 0.92) |
 
@@ -203,7 +208,18 @@ Explore the result:
 .venv/bin/python -c "import duckdb; print(duckdb.connect('data/warehouse/worldvision.duckdb', read_only=True).sql('select * from marts.agg_country_daily_events order by protest_events desc limit 10'))"
 ```
 
-Orchestration with Airflow (optional in this phase):
+**Without an AWS account** the map, the index and the dashboard work, with less: the stories
+have no news type, keep the word list's colours and GDELT's places, and are not grouped by
+event; the chat does not answer. With access to Bedrock, two commands and another
+`make dbt-build` add the types, the places and the groups:
+
+```bash
+export AWS_PROFILE=<your profile>
+.venv/bin/worldvision headlines classify   # about $0.02 per 1,000 headlines
+.venv/bin/worldvision stories group
+```
+
+Orchestration with Airflow (optional: the commands above do the same by hand):
 
 ```bash
 make up        # Postgres (Airflow's metadata) and Airflow 3 at http://localhost:8080
@@ -220,10 +236,11 @@ serving/            exports the serving tables as runs behind a manifest (servin
 web/                React + TypeScript app: the globe and the index map (MapLibre GL), charts (Observable Plot)
 validation/         index backtest and violence risk test against UCDP, engine parity, map colours against labels, the chat's model test and router check
 transform/          dbt project (staging → intermediate → marts, tests, seeds)
-orchestration/      Airflow DAGs + Dockerfile
+orchestration/      Airflow DAGs + Dockerfile (local); Lambda handlers + image (AWS)
 infra/              Postgres init; Terraform for AWS (lake, Athena, Lambda pipeline, CloudFront)
 docs/adr/           architecture decision records
 docs/diagrams/      the architecture and chat diagrams (make diagrams redraws them)
+docs/index-methodology.md  the index's formulas, backtest and limits
 docs/data-quality.md  log of data problems found and how they were solved
 tests/              pytest + fixtures
 ```
@@ -254,7 +271,7 @@ tests/              pytest + fixtures
   - v2 (December 2026): a violence risk score that passed its test, and an index page that opens with it ([ADR-0015](docs/adr/0015-violence-risk.md)); a formula to predict flare-ups from deaths and news missed and was dropped
   - not started: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
 - [x] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
-- ~~**Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map~~ · dropped: it would multiply the running cost by more than ten for a map at most an hour fresher ([ADR-0010](docs/adr/0010-no-streaming-phase.md))
+- ~~**Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map~~ · dropped: about $68 a month, more than ten times what the pipeline cost then, for a map at most an hour fresher ([ADR-0010](docs/adr/0010-no-streaming-phase.md))
 - [x] **Phase 5** · NLP/AI on Bedrock, in batch inside the hourly pipeline: an LLM reads the map's headlines, embeddings group them, and a chat answers from them, each step measured on blind-labelled data before it shipped ([ADR-0009](docs/adr/0009-map-story-classifier-comparison.md))
   - each headline's news type and place, read by an LLM, down to the city it names, looked up in GeoNames and Natural Earth ([ADR-0011](docs/adr/0011-news-types-and-places-from-headlines.md)); stories about the same event grouped by headline embeddings ([ADR-0012](docs/adr/0012-group-same-event-stories.md))
   - ~~LLM summaries of each top country's week~~ · rejected: 81% of their sentences were fully supported by the headlines they cite, against the 95% set before measuring ([ADR-0013](docs/adr/0013-no-llm-country-summaries.md))
