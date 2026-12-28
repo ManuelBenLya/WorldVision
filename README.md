@@ -62,7 +62,7 @@ lists ([results](#violence-risk-and-unusual-news)):
 
 ![Ask the news: an answer whose numbered citations are marked on the globe](docs/images/ask.png)
 
-![Violence risk: where deadly violence is most likely, as a list and on a map with the day's conflict and protest stories](docs/images/instability.png)
+![Violence risk: where deadly violence is most likely, as a list and on a map](docs/images/instability.png)
 
 ![Escalation history: a heatmap of how unusual each country's news was, day by day](docs/images/instability-history.png)
 
