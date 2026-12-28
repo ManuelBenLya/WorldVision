@@ -158,6 +158,24 @@ The third is updated once a month and uses no news:
   the next, from the UCDP deaths of the last 3 and 12 published months and World Bank
   stability ([ADR-0015](docs/adr/0015-violence-risk.md)).
 
+What each score weighs:
+
+| Score | Weights | Where they come from |
+|---|---|---|
+| Escalation | Conflict 45%, protest 30%, sentiment 25% | Judgement |
+| Baseline risk | Deaths per capita 60%, political stability 40% | Judgement |
+| Violence risk | The formula below | Fitted on 207 countries, January 2012 to November 2023 |
+
+```text
+ln(p / (1 − p)) = −6.6009 + 0.5657 · ln(1 + deaths in 3 months)
+                          + 0.6692 · ln(1 + deaths in 12 months)
+                          − 0.6231 · political stability
+```
+
+Here *p* is the probability. These weights are not shares and do not add up to 100%: more
+deaths raise the risk, and more stability lowers it. The
+[methodology](docs/index-methodology.md) has every formula in full.
+
 **Violence risk passed a test** whose rules were set beforehand, run once on 2024 and 2025.
 Counting each country and month as one case, and marking those at 50% or more:
 
