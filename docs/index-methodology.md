@@ -1,11 +1,14 @@
-# Instability index methodology
+# Methodology of the country scores
 
-How the country instability index is computed and validated. The design decisions and
-their reasons are in [ADR-0005](adr/0005-instability-index.md). All parameters are dbt
-`vars` in `transform/dbt_project.yml`.
+How the scores of the Violence risk page are computed and validated. Until December 2026 the
+page was called Instability index, the name the decision records and the tables keep. The
+design decisions and their reasons are in [ADR-0005](adr/0005-instability-index.md). All
+parameters are dbt `vars` in `transform/dbt_project.yml`.
 
 A fourth score, [violence risk](#violence-risk), is computed and tested apart: it uses no news.
-Everything else in this document is about v1's three scores.
+Everything else in this document is about v1's three scores. The page shows two of them,
+escalation and baseline risk: since December 2026 it leaves out `instability_score`, the average
+of both, because nothing independent can test it. The column is still computed.
 
 ## Inputs
 
@@ -233,6 +236,21 @@ Mean escalation score and its percentile among scored countries.
 | Afghanistan | 2026-03 | 390 | 56 | 22 (p83) | 22 (p73) |
 | Colombia | 2026-06 | 283 | 129 | 25 (p92) **alert** | 8 (p34) |
 
+## Does a high score mean an unusual week?
+
+The backtest above is about violence. A second test, on 2026-12-28, asked what the score does
+claim: that something out of the ordinary happened. One reader, an AI model (Claude), labelled
+the headlines of 110 country-weeks without seeing the scores. They come from the four weeks that
+end on 1, 8, 15 and 22 December 2026: the 15 countries the page would have ranked first (10 in
+the last week, whose scores the reader had partly seen), and as many drawn from those with a
+score below that week's median. The rules were committed first, and the test was run once.
+
+**Failed.** 51 % of the high scores were unusual weeks (the test asked for 80 %), against 36 % of
+the normal ones: 15 points more, with a 95 % interval from −5 to +35. A second reader, an LLM
+with the same instructions, found many more weeks unusual but no clearer difference (87 % and
+76 %). The score stays experimental and no parameter was changed. Rules, labels and results are
+in `validation/escalation/`.
+
 ## What the page lists
 
 - **Violence risk** (first): the 15 countries with the highest [violence risk](#violence-risk).
@@ -241,8 +259,10 @@ Mean escalation score and its percentile among scored countries.
   in the 7 days, or a violence risk of 10% or more. Each one shows the most covered story of the
   kind that drives its score.
 
-Both lists can be narrowed to a continent, and the map moves there. The first one leaves out the
-countries below 1% and says how many they are.
+Both lists can be narrowed to a continent, and the map moves there. With the second one the map
+can also colour the countries by one pillar (conflict, protest or sentiment) instead of the
+whole score; the list keeps its order. The first one leaves out the countries below 1% and says
+how many they are.
 
 The history follows the same choice: the average of each continent for the world, and five countries
 for a continent. For the violence risk it goes by month and draws the countries whose risk changed
@@ -251,8 +271,7 @@ countries that reached 10% in some month. For escalation it goes by day, as befo
 
 The scores do not change: the map and the table still show every country. The dots on the map are
 the most covered conflict and protest stories of the last 24 hours, 3 days or 7 days; they do not
-take part in the violence risk. The rule exists because
-a few odd stories are enough to raise the score of a country with little news. In the week to 26
+take part in the violence risk, whose map starts without them. The rule exists because a few odd stories are enough to raise the score of a country with little news. In the week to 26
 December 2026 Iceland was second, and 25 of its 30 articles about violence were about two polar
 bears shot by the police. The violence risk keeps
 the countries at war that get little English-language news: in 43 weeks of 2026, the articles
@@ -269,7 +288,8 @@ conditions together 2%. The 50 articles are a judgement, not a tested figure.
   country jumps above all of those in the L<sub>lethal</sub> ranking.
 - WGI is annual and revised retroactively.
 - The weights are judgement-based.
-- It does not reliably detect deadly violence (see Results).
+- It does not reliably detect deadly violence (see Results), and a high score has not been shown
+  to mean an unusual week.
 - The index describes the present. It is **not a forecast**.
 
 ## Violence risk

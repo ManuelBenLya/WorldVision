@@ -1,0 +1,111 @@
+case_id,country_iso3,country,week,group,escalation_score,top_driver
+4241ba6c,CHN,China,2026-12-15,high,54.625672304353635,conflict
+8549a497,KOR,South Korea,2026-12-01,normal,0.0,
+2440cd2f,PHL,Philippines,2026-12-01,high,65.09530013226866,conflict
+14cda1b5,LBY,Libya,2026-12-08,high,41.91154451068137,protest
+5c7c8a6e,IRN,Iran,2026-12-01,high,25.58923403740924,conflict
+78653243,VNM,Vietnam,2026-12-22,normal,8.139036848408185,protest
+8aa801d1,PAK,Pakistan,2026-12-15,normal,0.0,
+5c6f3b70,JOR,Jordan,2026-12-08,normal,0.0,
+180d2f13,MLI,Mali,2026-12-01,high,24.811746901976132,protest
+f7757284,COL,Colombia,2026-12-15,high,70.0,conflict
+b44a794a,SOM,Somalia,2026-12-08,high,67.2134100417788,conflict
+63816ed2,IRL,Ireland,2026-12-22,high,42.26529614880585,conflict
+f305ee22,ZAF,South Africa,2026-12-08,normal,0.0,
+48cb181e,ETH,Ethiopia,2026-12-08,normal,0.0,
+41e4895e,SOM,Somalia,2026-12-01,normal,0.0,
+3a4638c0,ESP,Spain,2026-12-01,normal,0.0,
+cb1c1a4d,NLD,The Netherlands,2026-12-01,high,35.45627881073296,conflict
+18a1dccb,KWT,Kuwait,2026-12-01,high,30.223975148642932,sentiment
+dd8148ae,NZL,New Zealand,2026-12-15,high,66.952349386845,conflict
+1611cb07,CAN,Canada,2026-12-08,high,26.638036355285656,conflict
+2bee78b6,MOZ,Mozambique,2026-12-08,high,49.64416499296541,conflict
+d7dd784a,NLD,The Netherlands,2026-12-08,normal,5.755293402432418,conflict
+e80310e3,RUS,Russia,2026-12-15,normal,0.0,
+48c19dbd,ISR,Israel,2026-12-22,high,30.0,protest
+7f62ed6a,CUB,Cuba,2026-12-15,normal,2.8443539745561517,sentiment
+49e22bce,CHN,China,2026-12-01,normal,0.0,
+2c3a8132,CAN,Canada,2026-12-01,high,39.95221719351712,conflict
+a2b48029,LBN,Lebanon,2026-12-08,high,100.0,conflict
+3e683207,NLD,The Netherlands,2026-12-15,normal,0.0,
+215b7742,NER,Niger,2026-12-01,high,28.635678161854273,sentiment
+431dd01b,COL,Colombia,2026-12-08,normal,3.6973214584378638,sentiment
+a9bf7b54,IRN,Iran,2026-12-15,normal,0.0,
+2b7520bb,FRA,France,2026-12-08,normal,0.0,
+a56cfac2,ECU,Ecuador,2026-12-15,high,57.58414172643634,conflict
+fe84b19c,MMR,Myanmar,2026-12-08,high,33.68054033523294,protest
+71c51639,MOZ,Mozambique,2026-12-15,normal,0.0,
+314dd995,BRA,Brazil,2026-12-22,normal,1.0961365979892872,sentiment
+b8c38a46,KWT,Kuwait,2026-12-08,high,53.18521622522201,conflict
+307d43c8,BGD,Bangladesh,2026-12-01,high,30.911247188954025,conflict
+6ce58bbd,NZL,New Zealand,2026-12-22,high,52.34473829652934,conflict
+a005999e,PSE,Palestinian Territory,2026-12-15,high,30.0,protest
+2a4af47f,YEM,Yemen,2026-12-15,high,64.53259446167897,conflict
+7fd3d637,PHL,Philippines,2026-12-15,high,27.129070088779773,conflict
+11d5b24a,BGD,Bangladesh,2026-12-22,high,31.933623044028405,conflict
+9b148626,SYR,Syria,2026-12-15,normal,3.6079894809916064,conflict
+85cda2bd,CMR,Cameroon,2026-12-01,high,31.00154495605252,conflict
+4d65c7c8,SGP,Singapore,2026-12-08,normal,2.4552030489881145,protest
+4bc374e4,CAN,Canada,2026-12-22,normal,6.258186366115137,sentiment
+bfd8546d,SDN,Sudan,2026-12-01,normal,9.229443840878712,protest
+6789fa63,COD,Democratic Republic of the Congo,2026-12-01,high,64.0031265870404,conflict
+895a7fa1,KOR,South Korea,2026-12-22,high,24.382926905279554,protest
+f656661b,VEN,Venezuela,2026-12-01,normal,2.3489094544056677,protest
+e1065d8e,THA,Thailand,2026-12-01,high,26.098156240477778,conflict
+7b0a6cca,POL,Poland,2026-12-15,normal,0.0,
+234a849c,IND,India,2026-12-22,normal,1.6439204684826512,conflict
+e700133a,ZWE,Zimbabwe,2026-12-01,high,36.00017954617194,conflict
+a3d2b93f,CAN,Canada,2026-12-15,high,29.569353322344078,protest
+42949965,VEN,Venezuela,2026-12-15,normal,2.8717956728993497,conflict
+d486d2f7,PAK,Pakistan,2026-12-08,high,28.89907133555723,conflict
+96ca6af5,LBN,Lebanon,2026-12-15,high,63.03360093424631,protest
+26bc8dc4,NGA,Nigeria,2026-12-08,normal,6.237557769664516,sentiment
+766f82ab,BRA,Brazil,2026-12-01,normal,4.878200550528262,conflict
+9161fd2e,TUR,Turkey,2026-12-22,normal,0.0,
+0933f079,NGA,Nigeria,2026-12-15,high,53.27940544092434,conflict
+5eb83bfa,ETH,Ethiopia,2026-12-15,normal,0.0,
+33df8c38,GHA,Ghana,2026-12-15,high,23.5387672224715,conflict
+051d961a,VEN,Venezuela,2026-12-22,high,27.054308054533315,conflict
+15b3049a,NZL,New Zealand,2026-12-08,high,30.496003915317807,conflict
+30b3df15,NER,Niger,2026-12-15,normal,0.0,
+3339d438,AFG,Afghanistan,2026-12-15,normal,0.0,
+94802d16,SDN,Sudan,2026-12-15,normal,0.3844842214196178,sentiment
+255cc820,LBN,Lebanon,2026-12-01,high,41.89270816111135,protest
+8d2e8e29,KOR,South Korea,2026-12-15,high,37.285985185910306,protest
+64aa8e1b,LBY,Libya,2026-12-15,normal,0.0,
+afd5b4b3,COD,Democratic Republic of the Congo,2026-12-22,normal,0.0,
+6a83627a,USA,United States,2026-12-01,normal,0.0,
+5f7f5f1c,USA,United States,2026-12-08,high,31.903694188363772,conflict
+6010edeb,PSE,Palestinian Territory,2026-12-22,high,30.0,protest
+f12f5ce5,JPN,Japan,2026-12-22,normal,1.2294654115943948,protest
+d2f062a5,SDN,Sudan,2026-12-08,normal,3.6075854260689493,protest
+cbbe3348,COL,Colombia,2026-12-01,high,39.905478445007596,conflict
+0a660d94,LKA,Sri Lanka,2026-12-01,normal,0.0,
+656c2462,SAU,Saudi Arabia,2026-12-22,high,30.783077746347693,protest
+5341fe0e,NGA,Nigeria,2026-12-22,normal,6.697890087406804,conflict
+98a3a3da,CHE,Switzerland,2026-12-01,high,52.86501772521801,conflict
+cd37d5ea,IDN,Indonesia,2026-12-22,normal,0.0,
+e15d7e06,ISR,Israel,2026-12-08,normal,0.0,
+473d3189,CHN,China,2026-12-08,high,29.844304564245405,sentiment
+619edccd,JPN,Japan,2026-12-01,normal,0.0,
+673a6340,USA,United States,2026-12-22,high,27.459437546021274,conflict
+21fd3b0d,PNG,Papua New Guinea,2026-12-15,high,30.0,protest
+68cbb460,THA,Thailand,2026-12-15,high,39.95690927898495,protest
+68264a02,VEN,Venezuela,2026-12-08,normal,1.6266591270994843,conflict
+de58330a,SRB,Serbia,2026-12-22,normal,4.405193241519384,sentiment
+fa78d1f6,QAT,Qatar,2026-12-08,normal,6.617449819409572,protest
+522dca96,KEN,Kenya,2026-12-08,normal,0.0,
+65a890a1,ITA,Italy,2026-12-01,normal,1.6382592870730865,sentiment
+b7c65964,AUS,Australia,2026-12-08,high,70.88097020122889,protest
+5a67c47a,ECU,Ecuador,2026-12-08,normal,0.0,
+6687cadc,IDN,Indonesia,2026-12-08,high,64.0971167465537,conflict
+714838bd,IRL,Ireland,2026-12-15,high,22.122655401004753,conflict
+36f24109,PAK,Pakistan,2026-12-01,normal,0.0,
+a8809a4d,JPN,Japan,2026-12-08,high,26.959622084012246,conflict
+af21a09a,YEM,Yemen,2026-12-08,high,45.52153907416109,protest
+207d5b2b,ISR,Israel,2026-12-01,normal,0.0,
+9f053c89,KEN,Kenya,2026-12-15,normal,0.0,
+d913e15a,TUR,Turkey,2026-12-01,normal,0.0,
+037e9682,PNG,Papua New Guinea,2026-12-01,normal,6.304581547609399,conflict
+36e7f377,NPL,Nepal,2026-12-22,high,43.630954899755274,conflict
+1dcbd946,GBR,United Kingdom,2026-12-08,normal,0.0,
