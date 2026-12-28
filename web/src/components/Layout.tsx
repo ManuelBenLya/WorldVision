@@ -14,9 +14,9 @@ const PAGES: { to: string; label: string; short: string; title: string; icon: Ic
   { to: '/', label: 'Live map', short: 'Map', title: 'World events map', icon: 'map' },
   {
     to: '/instability',
-    label: 'Instability index',
-    short: 'Index',
-    title: 'Instability index',
+    label: 'Violence risk',
+    short: 'Risk',
+    title: 'Violence risk',
     icon: 'index',
   },
   {

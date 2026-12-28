@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CountryViolenceRisk } from '../data/types'
 import { addMonths } from '../charts/steps'
-import { deathMonths, fmtProbability, latestRisk, riskMonths } from './violenceRisk'
+import { deathMonths, fmtProbability, latestRisk, riskLines, riskMonths } from './violenceRisk'
 
 const DECEMBER = Date.UTC(2026, 11, 1)
 
@@ -24,6 +24,20 @@ describe('violence risk', () => {
       '99%',
       '>99%',
       '—',
+    ])
+  })
+
+  it('names the facts behind a country on the map', () => {
+    const chad = {
+      violence_risk: 0.673,
+      deaths_3m: 85,
+      deaths_12m: 1294,
+      political_stability: -1.62,
+    }
+    expect(riskLines(chad)).toEqual([
+      'Violence risk: 67%',
+      'Deaths: 85 in 3 months, 1,294 in 12',
+      'Political stability: -1.6',
     ])
   })
 

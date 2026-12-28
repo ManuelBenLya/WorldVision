@@ -119,8 +119,6 @@ export interface CountryIndex {
   sentiment_pillar: number | null
   escalation_score: number | null
   baseline_risk: number | null
-  instability_score: number | null
-  score_delta: number | null
   fatalities_365d: number | null
   top_driver: Driver | null
 }

@@ -41,7 +41,7 @@ export function TopCountries({
         <h2>
           {list === 'risk'
             ? 'Where deadly violence is most likely'
-            : 'Unusual this week · escalation (0–100)'}
+            : 'Unusual this week (experimental)'}
         </h2>
       </div>
       <div className="top-controls">
@@ -67,9 +67,10 @@ export function TopCountries({
         <>
           {filtered && (
             <p className="caption">
-              Whose news changed most against their own previous 12 weeks, not who is worst. Only
-              countries with at least {fmtInt(MIN_VIOLENCE_ARTICLES)} articles about physical
-              violence this week, or a violence risk of {fmtPercent(MIN_RISK)} or more.
+              Escalation, from 0 to 100: whose news changed most against their own previous 12
+              weeks. It does not measure violence. Only countries with at least{' '}
+              {fmtInt(MIN_VIOLENCE_ARTICLES)} articles about physical violence this week, or a
+              violence risk of {fmtPercent(MIN_RISK)} or more.
             </p>
           )}
           <UnusualRanking rows={unusual.slice(0, TOP)} stories={stories} onCountry={onCountry} />

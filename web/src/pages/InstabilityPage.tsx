@@ -18,18 +18,27 @@ import type {
   CountryViolenceRisk,
   MapPoint,
 } from '../data/types'
-import { decodeEntities, fmtDay, fmtInt, fmtSigned, safeUrl } from '../format'
+import { decodeEntities, fmtDay, fmtInt, safeUrl } from '../format'
 import { HistorySection } from '../instability/HistorySection'
 import { firstStories, unusualCountries } from '../instability/ranking'
 import { MapLegend } from '../instability/MapLegend'
-import { layersFromParam, layersToParam, MAP_WINDOWS, mapStories } from '../instability/mapLayers'
+import {
+  escalationValues,
+  layersFromParam,
+  layersToParam,
+  MAP_WINDOWS,
+  mapStories,
+  partFromParam,
+  SCORE_PARTS,
+} from '../instability/mapLayers'
 import type { MapValue } from '../instability/mapLayers'
 import { inRegion, regionFromParam } from '../instability/regions'
 import { ScoreNote } from '../instability/ScoreNote'
+import type { ScoreKey } from '../instability/scores'
 import type { List } from '../instability/ListButtons'
 import { TopCountries } from '../instability/TopCountries'
 import { RiskReasons, RiskTable } from '../instability/ViolenceRisk'
-import { fmtProbability, latestRisk, riskMonths } from '../instability/violenceRisk'
+import { fmtProbability, latestRisk, riskLines, riskMonths } from '../instability/violenceRisk'
 import { daysInWindow, windowMs } from '../map/filters'
 import { scrollBelowHeader } from '../scroll'
 import type { Mode } from '../theme'
@@ -39,20 +48,17 @@ import { IndexSkeleton, ScoreMapSkeleton } from './skeletons'
 // MapLibre and the country shapes: the rest of the page does not wait for them.
 const ScoreMap = lazy(() => import('../instability/ScoreMap'))
 
-/** The scores the map draws: the one each list ranks. */
-const SCORE_LABELS = { violence_risk: 'Violence risk', escalation_score: 'Escalation' } as const
-type Score = keyof typeof SCORE_LABELS
+const SCORE_LABELS = {
+  escalation_score: 'Escalation',
+  conflict_pillar: 'Conflict pillar',
+  protest_pillar: 'Protest pillar',
+  sentiment_pillar: 'Sentiment pillar',
+  baseline_risk: 'Baseline risk',
+  violence_risk: 'Violence risk',
+} as const satisfies Record<ScoreKey, string>
 
 /** The scores of "Why?", in the order they appear. */
-const SCORE_NOTE_ORDER = [
-  ['escalation_score', 'Escalation'],
-  ['conflict_pillar', 'Conflict pillar'],
-  ['protest_pillar', 'Protest pillar'],
-  ['sentiment_pillar', 'Sentiment pillar'],
-  ['baseline_risk', 'Baseline risk'],
-  ['instability_score', 'Instability'],
-  ['violence_risk', 'Violence risk'],
-] as const
+const SCORE_NOTE_ORDER = Object.entries(SCORE_LABELS) as [ScoreKey, string][]
 
 const PILLARS = {
   conflict_pillar: 'Conflict',
@@ -122,33 +128,38 @@ export default function InstabilityPage() {
   // An export without the violence risk has one list, the unusual countries.
   const hasRisk = (view?.risk.length ?? 0) > 0
   const list: List = hasRisk && params.get('top') !== 'unusual' ? 'risk' : 'unusual'
-  const score: Score = list === 'risk' ? 'violence_risk' : 'escalation_score'
-  const mapValues = useMemo(
-    () => (view ? valuesOf(view.latest, view.risk, score) : []),
-    [view, score],
-  )
+  // The map draws the score the list ranks, or one pillar of the escalation.
+  const part = list === 'risk' ? null : partFromParam(params.get('part'))
+  const score = part?.score ?? 'violence_risk'
+  const mapValues = useMemo(() => {
+    if (!view) return []
+    return part ? escalationValues(view.latest, part) : riskValues(view.risk)
+  }, [view, part])
 
-  // The news over the map: only the days of its window.
-  const mapWindow = MAP_WINDOWS.find((w) => w === params.get('window')) ?? MAP_WINDOWS[0]
+  // The news over the map: only the days of its window, and nothing while it is off (known
+  // once the scores say which list is first).
   const layerParam = params.get('news')
+  const layers = useMemo(() => layersFromParam(layerParam, !part), [layerParam, part])
+  const mapWindow = MAP_WINDOWS.find((w) => w === params.get('window')) ?? MAP_WINDOWS[0]
   const anchor = manifest.data ? dataUntil(manifest.data) : null
-  const days = anchor === null ? null : daysInWindow(anchor, windowMs(mapWindow))
+  const days =
+    !view || anchor === null || layers.length === 0
+      ? null
+      : daysInWindow(anchor, windowMs(mapWindow))
   const points = useFiles<MapPoint>(
     days ? tableFiles(manifest.data, 'map_points', (d) => days.has(String(d))) : [],
   )
   const drawn = useMemo(
     () =>
-      points.data && anchor !== null
-        ? mapStories(points.data, layersFromParam(layerParam), mapWindow, anchor)
-        : [],
-    [points.data, layerParam, mapWindow, anchor],
+      points.data && anchor !== null ? mapStories(points.data, layers, mapWindow, anchor) : [],
+    [points.data, layers, mapWindow, anchor],
   )
 
   const error = manifest.error ?? index.error ?? countryRows.error
   if (error) {
     return (
       <>
-        <h1>Instability index</h1>
+        <h1>Violence risk</h1>
         <LoadError error={error} />
       </>
     )
@@ -175,19 +186,25 @@ export default function InstabilityPage() {
   const stories = (topStories.data ?? [])
     .filter((s) => s.country_iso3 === row?.country_iso3)
     .sort((a, b) => a.story_rank - b.story_rank)
-  const set = (key: string, value: string | null) => {
+  const setAll = (values: Record<string, string | null>) => {
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
-        if (value) next.set(key, value)
-        else next.delete(key)
+        for (const [key, value] of Object.entries(values)) {
+          if (value) next.set(key, value)
+          else next.delete(key)
+        }
         return next
       },
       { replace: true },
     )
   }
+  const set = (key: string, value: string | null) => {
+    setAll({ [key]: value })
+  }
   const showList = (next: List) => {
-    set('top', next === 'risk' ? null : next)
+    // Each list's map starts with its own news layers.
+    setAll({ top: next === 'risk' ? null : next, news: null })
   }
   const showCountry = (iso3: string) => {
     set('country', iso3)
@@ -196,20 +213,20 @@ export default function InstabilityPage() {
 
   return (
     <div className="instability-page">
-      <h1>Instability index</h1>
+      <h1>Violence risk</h1>
       <Notice>
         {hasRisk &&
           'Violence risk is the probability of deadly violence this month or the next, from recorded deaths and not from the news. '}
-        Escalation measures how unusual a country’s news is this week against its own previous 12
-        weeks: it does not measure violence and is not a forecast. Baseline risk combines UCDP
-        fatalities (about a month behind) and World Bank political stability.{' '}
+        Escalation (experimental) measures how unusual a country’s news is this week against its own
+        previous 12 weeks: it does not measure violence and is not a forecast. Baseline risk
+        combines UCDP fatalities (about a month behind) and World Bank political stability.{' '}
         <a href="https://github.com/ManuelBenLya/WorldVision/blob/main/docs/index-methodology.md">
           Methodology
         </a>
       </Notice>
       {!row ? (
         <Notice tone="warning">
-          No country has a score yet: the index needs at least 9 weeks of event history.
+          No country has a score yet: escalation needs at least 9 weeks of event history.
         </Notice>
       ) : (
         <>
@@ -242,8 +259,8 @@ export default function InstabilityPage() {
               <Suspense fallback={<ScoreMapSkeleton />}>
                 <ScoreMap
                   values={mapValues}
-                  ramp={score === 'violence_risk' ? 'risk' : 'news'}
-                  marked={score === 'violence_risk'}
+                  ramp={part ? 'news' : 'risk'}
+                  marked={!part}
                   measure={SCORE_LABELS[score]}
                   stories={drawn}
                   chosen={row.iso_numeric}
@@ -254,12 +271,15 @@ export default function InstabilityPage() {
                   }}
                 >
                   <MapLegend
-                    risk={score === 'violence_risk'}
-                    layers={layersFromParam(layerParam)}
+                    part={part}
+                    layers={layers}
                     window={mapWindow}
                     stories={drawn}
-                    onLayers={(layers) => {
-                      set('news', layersToParam(layers))
+                    onPart={(next) => {
+                      set('part', next === SCORE_PARTS[0].value ? null : next)
+                    }}
+                    onLayers={(next) => {
+                      set('news', layersToParam(next, !part))
                     }}
                     onWindow={(next) => {
                       set('window', next === MAP_WINDOWS[0] ? null : next)
@@ -268,9 +288,9 @@ export default function InstabilityPage() {
                 </ScoreMap>
               </Suspense>
               <p className="caption">
-                {score === 'violence_risk'
-                  ? `Probability of at least 25 deaths in ${riskMonth ?? ''}, for ${fmtInt(view.risk.length)} countries.`
-                  : `${fmtInt(view.ranked.length)} countries have enough news volume for an escalation score.`}{' '}
+                {part
+                  ? `${fmtInt(view.ranked.length)} countries have enough news volume for an escalation score, which is experimental.`
+                  : `Probability of at least 25 deaths in ${riskMonth ?? ''}, for ${fmtInt(view.risk.length)} countries.`}{' '}
                 Grey means no score, not stability.
               </p>
               <ScoreNote score={score} label={SCORE_LABELS[score]} />
@@ -301,15 +321,6 @@ export default function InstabilityPage() {
             <Kpis>
               <Kpi label="Escalation" value={fmtScore(row.escalation_score)} />
               <Kpi label="Baseline risk" value={fmtScore(row.baseline_risk)} />
-              <Kpi
-                label="Instability"
-                value={fmtScore(row.instability_score)}
-                note={
-                  row.score_delta === null
-                    ? undefined
-                    : `${fmtSigned(row.score_delta, 0)} vs 7 days earlier`
-                }
-              />
               {hasRisk && (
                 <Kpi
                   label="Violence risk"
@@ -422,22 +433,14 @@ export default function InstabilityPage() {
   )
 }
 
-function valuesOf(rows: Scored[], risk: Risk[], score: Score): MapValue[] {
-  if (score === 'violence_risk') {
-    return risk.map((r) => ({
-      country_iso3: r.country_iso3,
-      country_name: r.country_name,
-      iso_numeric: r.iso_numeric,
-      value: r.violence_risk * 100,
-      label: fmtProbability(r.violence_risk),
-    }))
-  }
-  return rows.flatMap((r) => {
-    const value = r.escalation_score
-    if (value === null) return []
-    const { country_iso3, country_name, iso_numeric } = r
-    return { country_iso3, country_name, iso_numeric, value, label: fmtInt(value) }
-  })
+function riskValues(risk: Risk[]): MapValue[] {
+  return risk.map((r) => ({
+    country_iso3: r.country_iso3,
+    country_name: r.country_name,
+    iso_numeric: r.iso_numeric,
+    value: r.violence_risk * 100,
+    lines: riskLines(r),
+  }))
 }
 
 function Pillars({ row, mode }: { row: Scored; mode: Mode }) {
@@ -510,9 +513,6 @@ function ScoredTable({ rows }: { rows: Scored[] }) {
             Escalation
           </th>
           <th scope="col" className="num">
-            Instability
-          </th>
-          <th scope="col" className="num">
             Baseline risk
           </th>
           <th scope="col" className="num">
@@ -534,7 +534,6 @@ function ScoredTable({ rows }: { rows: Scored[] }) {
           <tr key={r.country_iso3}>
             <td>{r.country_name}</td>
             <td className="num">{fmtScore(r.escalation_score)}</td>
-            <td className="num">{fmtScore(r.instability_score)}</td>
             <td className="num">{fmtScore(r.baseline_risk)}</td>
             <td className="num">{fmtScore(r.conflict_pillar)}</td>
             <td className="num">{fmtScore(r.protest_pillar)}</td>

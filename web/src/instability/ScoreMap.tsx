@@ -34,7 +34,7 @@ interface Props {
   ramp: Ramp
   /** Outline the countries at 50 or more. */
   marked: boolean
-  /** What the values are, for the country's label: "Violence risk". */
+  /** What the values are, for the map's name: "Violence risk". */
   measure: string
   /** The news drawn over the countries, most covered first. */
   stories: PlacedPoint[]
@@ -359,9 +359,7 @@ export default function ScoreMap(props: Props) {
         .setDOMContent(
           target.story
             ? card(decodeEntities(target.story.title), storyLines(target.story))
-            : card(target.country.country_name, [
-                `${latest.current.measure}: ${target.country.label}`,
-              ]),
+            : card(target.country.country_name, target.country.lines),
         )
         .addTo(map)
     }
@@ -382,7 +380,7 @@ export default function ScoreMap(props: Props) {
         if (document.fullscreenElement) void document.exitFullscreen().then(then)
         else then()
       }
-      const { onCountry, onStory, measure } = latest.current
+      const { onCountry, onStory } = latest.current
       pinned
         .setLngLat(target.at ?? event.lngLat)
         .setDOMContent(
@@ -393,7 +391,7 @@ export default function ScoreMap(props: Props) {
                   onStory(target.story.story_id)
                 }),
               })
-            : card(target.country.country_name, [`${measure}: ${target.country.label}`], {
+            : card(target.country.country_name, target.country.lines, {
                 label: 'See why',
                 run: go(() => {
                   onCountry(target.country.country_iso3)

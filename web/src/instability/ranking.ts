@@ -10,7 +10,7 @@ export const TOP = 15
 export const DRIVER_LABELS: Record<Driver, string> = {
   conflict: 'Conflict',
   protest: 'Protests',
-  sentiment: 'Tone of the news',
+  sentiment: 'Sentiment',
 }
 
 /**

@@ -154,7 +154,7 @@ test('map filters live in the URL and survive a reload', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('the dashboard and the index page render', async ({ page }) => {
+test('the dashboard and the violence risk page render', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto('/')
   await page.getByRole('link', { name: 'Dashboard' }).click()
@@ -169,8 +169,8 @@ test('the dashboard and the index page render', async ({ page }) => {
   await expect(page).toHaveURL(/type=politics/)
   await expect(page.getByRole('heading', { name: /politics stories/i }).first()).toBeVisible()
 
-  await page.getByRole('link', { name: 'Instability index' }).click()
-  await expect(page.getByRole('heading', { name: 'Instability index', level: 1 })).toBeVisible()
+  await page.getByRole('link', { name: 'Violence risk' }).click()
+  await expect(page.getByRole('heading', { name: 'Violence risk', level: 1 })).toBeVisible()
   await expect(page.getByText(/does not measure violence/)).toBeVisible()
   // One day of fixtures cannot be scored: the page says so instead of breaking.
   await expect(page.getByText(/No country has a score yet/)).toBeVisible()
@@ -181,7 +181,7 @@ test('the dashboard and the index page render', async ({ page }) => {
 for (const [path, heading, ready] of [
   ['/', 'World events map', 'Most covered now'],
   ['/dashboard', 'Dashboard', 'Stories by type'],
-  ['/instability', 'Instability index', 'No country has a score yet'],
+  ['/instability', 'Violence risk', 'No country has a score yet'],
 ] as const) {
   test(`${path} waits for a slow manifest`, async ({ page }) => {
     const errors = collectErrors(page)

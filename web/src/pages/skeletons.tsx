@@ -157,7 +157,7 @@ export function IndexSkeleton() {
   const compact = useCompact()
   return (
     <Skeleton>
-      <h1>Instability index</h1>
+      <h1>Violence risk</h1>
       <div className="notice bone-notice sheen" aria-hidden="true">
         <BoneText lines={compact ? 10 : 3} />
       </div>
@@ -197,7 +197,7 @@ export function IndexSkeleton() {
       </div>
       <section className="card sheen" aria-hidden="true">
         <Bone className="bone-heading" width="10rem" />
-        <BoneKpis count={4} />
+        <BoneKpis count={3} />
         <div className="two-columns">
           <BoneBars rows={3} />
           <BoneLine height={150} />

@@ -1179,12 +1179,17 @@ input[type='checkbox']:disabled {
   color: var(--accent);
 }
 
+.score-legend .field {
+  margin: 0.25rem 0 0.6rem;
+}
+
 .score-legend .caption {
   margin: 0.25rem 0 0;
 }
 
 .score-scale,
-.score-layers {
+.score-layers,
+.score-news {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1196,8 +1201,12 @@ input[type='checkbox']:disabled {
   color: var(--text-secondary);
 }
 
-.score-layers {
+.score-layers,
+.score-news {
   gap: 0.4rem 1.1rem;
+}
+
+.score-layers {
   margin-top: 0.4rem;
 }
 
