@@ -1,10 +1,10 @@
 # WorldVision 🌍
 
 > An observatory of world events built on open data: GDELT's news every 15 minutes, UCDP
-> and the World Bank. An end-to-end **Data Engineering** project: ingestion, a Parquet
-> lake, one dbt project on two engines (DuckDB locally, Athena in AWS), orchestration, data
-> quality, a serverless deployment on AWS, and an LLM layer on Amazon Bedrock that reads
-> every headline.
+> and the World Bank. An end-to-end **Data Engineering** project: ingestion, a lakehouse on
+> S3 with **Apache Iceberg** tables in the Glue Data Catalog, one dbt project on two engines
+> (DuckDB locally, Athena in AWS), orchestration, data quality, a serverless deployment on
+> AWS, and an LLM layer on Amazon Bedrock that reads every headline.
 
 **Live demo:** <https://d32z3g75q7i860.cloudfront.net>, updated every hour. It runs on
 AWS's free plan, which ends in April 2027; the screenshots below show it after that.
@@ -104,7 +104,14 @@ no server and no credentials sit between a visitor and the data. The one excepti
 news chat, a Lambda function behind CloudFront's `/api/*` with its limits in DynamoDB
 ([ADR-0014](docs/adr/0014-news-chat.md)).
 
-![WorldVision on AWS: EventBridge, the pipeline's Lambda functions, the lake on S3 and Athena, Bedrock, the news chat and CloudFront](docs/diagrams/aws.png)
+The data is a lakehouse on S3. The raw files stay in Parquet, dbt builds **Apache Iceberg**
+tables from them, the **Glue Data Catalog** lists both, and **Athena** runs the SQL. Iceberg
+is what lets Athena update rows: the hourly runs `MERGE` the latest events instead of
+rebuilding the table. It also skips the files a query does not need, which matters because
+Athena bills by the data it reads, and a nightly `OPTIMIZE` and `VACUUM` compact the merged
+tables.
+
+![WorldVision on AWS: EventBridge, the pipeline's Lambda functions, the lakehouse on S3 with Iceberg tables, Glue and Athena, Bedrock, the news chat and CloudFront](docs/diagrams/aws.png)
 
 **Running cost**, paid from the free plan's credits:
 

@@ -299,7 +299,7 @@ def draw_aws() -> None:
         420,
         400,
         580,
-        "Lakehouse · S3 + Athena",
+        "Lakehouse · S3 + Iceberg + Athena",
         GREEN,
         "#F4F8EC",
         "aws/storage/simple-storage-service-s3",
@@ -310,7 +310,7 @@ def draw_aws() -> None:
     for i, (name, sub) in enumerate(
         [
             ("bronze", "Parquet, all text"),
-            ("warehouse", "Iceberg tables"),
+            ("warehouse", "Apache Iceberg tables"),
             ("serving", "runs + manifest"),
             ("ask", "the chat's stories"),
         ]
