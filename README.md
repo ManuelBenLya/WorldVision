@@ -14,7 +14,7 @@ AWS's free plan, which ends in April 2027; the screenshots below show it after t
 **Business question:** *which countries are destabilizing this week, and why?*
 
 **Where it stands:** the index answers two narrower questions, on separate lists
-([results](#instability-index-experimental)):
+([results](#instability-index)):
 
 - *Where is deadly violence likely this month or the next?* A probability from recorded
   deaths, not from the news. It passed a test whose rules were set beforehand, but it
@@ -139,16 +139,18 @@ laptop, by hand rather than in the DAG (`worldvision headlines classify`,
 | Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_headlines`, `mart_map_story_events`; dashboard: `agg_country_daily_news`; index: `mart_country_instability`, `mart_country_violence_risk`, `mart_country_violence_articles` |
 | Serving | — | `data/serving/runs/<run>/` | Parquet runs behind a manifest that lists their files, read by the web app in the browser (DuckDB allows a single writer) |
 
-## Instability index (experimental)
+## Instability index
 
 Each country has four scores. Three are updated every day, for complete days only:
 
-- **Escalation** (0–100): conflict, protest and sentiment in the news of the last 7 days,
-  against the country's own previous 12 weeks, so heavily covered countries do not lead by
-  default.
+- **Escalation** (0–100, experimental): conflict, protest and sentiment in the news of the
+  last 7 days, against the country's own previous 12 weeks, so heavily covered countries do
+  not lead by default.
 - **Baseline risk** (0–100): UCDP deaths per capita over the last 365 days and World Bank
   political stability.
-- **Instability** (0–100): the average of both.
+- **Instability** (0–100, experimental): the average of both.
+
+The two experimental scores have not been shown to detect violence (results below).
 
 The fourth is updated once a month and uses no news:
 
@@ -267,7 +269,7 @@ tests/              pytest + fixtures
 
 - [x] **Phase 0** · Repo, environment, Docker Compose, CI, ADRs
 - [x] **Phase 1** · Local batch MVP: GDELT (Events + GKG) → Parquet → DuckDB → dbt → Airflow → serving layer → Streamlit (map + dashboard)
-- [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; experimental ([ADR-0005](docs/adr/0005-instability-index.md))
+- [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; its escalation and instability scores stay experimental ([ADR-0005](docs/adr/0005-instability-index.md))
   - v2 (December 2026): a violence risk score that passed its test, and an index page that opens with it ([ADR-0015](docs/adr/0015-violence-risk.md)); a formula to predict flare-ups from deaths and news missed and was dropped
   - not started: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
 - [x] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
