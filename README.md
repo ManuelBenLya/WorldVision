@@ -13,14 +13,15 @@ AWS's free plan, which ends in April 2027; the screenshots below show it after t
 
 **Business question:** *which countries are destabilizing this week, and why?*
 
-**Where it stands:** the index answers two narrower questions, on separate lists
-([results](#instability-index)):
+**Where it stands:** the Violence risk page answers two narrower questions, on separate
+lists ([results](#violence-risk-and-unusual-news)):
 
 - *Where is deadly violence likely this month or the next?* A probability from recorded
   deaths, not from the news. It passed a test whose rules were set beforehand, but it
   seldom sees a new conflict coming.
 - *Whose news is unusual this week, compared with its own normal, and why?* Backtested
-  against UCDP, this is **not** a reliable detector of rising violence.
+  against UCDP, this is **not** a reliable detector of rising violence, and a blind test
+  did not show that it finds unusual weeks: it is experimental.
 
 ---
 
@@ -46,11 +47,12 @@ AWS's free plan, which ends in April 2027; the screenshots below show it after t
   world?"), it gives the headlines and says that they cannot settle it. Five example
   questions are answered every Monday; a visitor can ask 3 questions a day
   ([ADR-0014](docs/adr/0014-news-chat.md), [how it answers](#how-the-news-chat-answers)).
-- **The instability index** opens with where deadly violence is most likely; a second list
-  ranks the countries whose week is unusual. The list, a map to move and zoom and the
-  history follow the same choice, for the world or one region. The map adds the latest
-  conflict and protest stories, each country shows the facts and stories behind its score,
-  and the history is drawn as lines or as a heatmap.
+- **Violence risk** opens with where deadly violence is most likely; a second list,
+  experimental, ranks the countries whose news is unusual this week. The list, a map to move and
+  zoom and the history follow the same choice, for the world or one region. The map can add
+  the latest conflict and protest stories and, for the second list, colour the countries by one
+  part of the score (conflict, protests or sentiment). Each country shows the facts and stories
+  behind its score, and the history is drawn as lines or as a heatmap.
 - **The dashboard** counts the stories by news type and country, kept day by day.
 - **On a phone** the globe fills the screen, with the stories in a sheet over it and the
   pages in a bar at the bottom. Clock times are shown in the reader's time zone, and days in
@@ -60,9 +62,9 @@ AWS's free plan, which ends in April 2027; the screenshots below show it after t
 
 ![Ask the news: an answer whose numbered citations are marked on the globe](docs/images/ask.png)
 
-![Instability index: where deadly violence is most likely, as a list and on a map with the day's conflict and protest stories](docs/images/instability.png)
+![Violence risk: where deadly violence is most likely, as a list and on a map with the day's conflict and protest stories](docs/images/instability.png)
 
-![Instability index history: a heatmap of how unusual each country's news was, day by day](docs/images/instability-history.png)
+![Escalation history: a heatmap of how unusual each country's news was, day by day](docs/images/instability-history.png)
 
 ![Dashboard: stories by news type and the top countries](docs/images/dashboard.png)
 
@@ -85,6 +87,7 @@ labeller was Claude, a single annotator: the ADRs say where that falls short.
 | Can an LLM summarize a country's week faithfully? | No: 81% of sentences fully supported, against 95% required, so it was not shipped | [ADR-0013](docs/adr/0013-no-llm-country-summaries.md) |
 | Can recorded deaths say where deadly violence is likely? | Yes: 90% of the country-months marked were violent and 89% of the violent ones were marked, against 80% required (2024 and 2025) | [ADR-0015](docs/adr/0015-violence-risk.md) |
 | Does unusual news track violence? | No: Spearman 0.08 against UCDP deaths, so it is presented as unusual news, not violence | [ADR-0005](docs/adr/0005-instability-index.md) |
+| Does a high escalation score mean an unusual week? | Not shown: 51% of the weeks with a high score were, against 36% with a normal one; the test asked for 80% | [Results](validation/escalation/RESULTS.md) |
 | Can deaths and news together predict a flare-up of violence? | No: 48% detected and 18% of the alerts right, against 60% and 25% required (development, 2021 to 2023), so it was dropped | [ADR-0015](docs/adr/0015-violence-risk.md) |
 | Is streaming worth it? | No, by its estimated cost: about $68 a month, more than ten times the $6 the pipeline cost then, for a map at most an hour fresher, so it was dropped | [ADR-0010](docs/adr/0010-no-streaming-phase.md) |
 
@@ -139,20 +142,17 @@ laptop, by hand rather than in the DAG (`worldvision headlines classify`,
 | Marts | gold | `transform/models/marts` | Star schema: `fct_events`, `dim_country`, `dim_event_type`, `dim_date`, `agg_country_daily_events`; map: `mart_map_stories`, `mart_map_story_headlines`, `mart_map_story_events`; dashboard: `agg_country_daily_news`; index: `mart_country_instability`, `mart_country_violence_risk`, `mart_country_violence_articles` |
 | Serving | — | `data/serving/runs/<run>/` | Parquet runs behind a manifest that lists their files, read by the web app in the browser (DuckDB allows a single writer) |
 
-## Instability index
+## Violence risk and unusual news
 
-Each country has four scores. Three are updated every day, for complete days only:
+Each country has three scores. Two are updated every day, for complete days only:
 
 - **Escalation** (0–100, experimental): conflict, protest and sentiment in the news of the
   last 7 days, against the country's own previous 12 weeks, so heavily covered countries do
   not lead by default.
 - **Baseline risk** (0–100): UCDP deaths per capita over the last 365 days and World Bank
   political stability.
-- **Instability** (0–100, experimental): the average of both.
 
-The two experimental scores have not been shown to detect violence (results below).
-
-The fourth is updated once a month and uses no news:
+The third is updated once a month and uses no news:
 
 - **Violence risk** (a probability): at least 25 deaths in organised violence this month or
   the next, from the UCDP deaths of the last 3 and 12 published months and World Bank
@@ -178,8 +178,16 @@ Counting each country and month as one case, and marking those at 50% or more:
 | Is the coverage bias removed? | Yes: the United States goes from 1st by volume to 82nd |
 | Is it stable to its weights? | Yes (Kendall's tau ≥ 0.92) |
 
-The definitions were fixed before running it and no parameter was changed afterwards. A
-second formula, with deaths, news and political stability, tried to predict flare-ups. It
+The definitions were fixed before running it and no parameter was changed afterwards.
+
+**It has not been shown to find unusual weeks either**, which is why it stays experimental. In
+a blind reading of 110 country-weeks of November and December 2026, done by an AI model,
+something out of the ordinary had happened in 51% of the countries it ranked first and in 36%
+of those with a normal score. The test asked for 80% and a clear difference, and this one could
+be chance
+([rules](validation/escalation/PROTOCOL.md) and [results](validation/escalation/RESULTS.md)).
+
+A second formula, with deaths, news and political stability, tried to predict flare-ups. It
 missed in development, where the news added nothing that could be told from chance, and was
 dropped; the violence risk score came out of that attempt.
 
@@ -269,8 +277,8 @@ tests/              pytest + fixtures
 
 - [x] **Phase 0** · Repo, environment, Docker Compose, CI, ADRs
 - [x] **Phase 1** · Local batch MVP: GDELT (Events + GKG) → Parquet → DuckDB → dbt → Airflow → serving layer → Streamlit (map + dashboard)
-- [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; its escalation and instability scores stay experimental ([ADR-0005](docs/adr/0005-instability-index.md))
-  - v2 (December 2026): a violence risk score that passed its test, and an index page that opens with it ([ADR-0015](docs/adr/0015-violence-risk.md)); a formula to predict flare-ups from deaths and news missed and was dropped
+- [x] **Phase 2** · Instability index v1 on GDELT + UCDP + World Bank, backtested; its escalation score stays experimental ([ADR-0005](docs/adr/0005-instability-index.md))
+  - v2 (December 2026): a violence risk score that passed its test, and a page that opens with it, renamed from "Instability index" to "Violence risk" ([ADR-0015](docs/adr/0015-violence-risk.md)); a formula to predict flare-ups from deaths and news missed and was dropped
   - not started: ACLED and ReliefWeb; news in other languages (GDELT translation feed), on the map first, starting with Spanish
 - [x] **Phase 3** · Migration to AWS within the free plan: S3, Athena, Lambda, Terraform ([ADR-0006](docs/adr/0006-aws-serverless-lakehouse.md)); public demo as a static web app on CloudFront ([ADR-0007](docs/adr/0007-static-web-front-end.md))
 - ~~**Phase 4** · Streaming (Redpanda, Spark Structured Streaming, ClickHouse) + updates pushed to the web map~~ · dropped: about $68 a month, more than ten times what the pipeline cost then, for a map at most an hour fresher ([ADR-0010](docs/adr/0010-no-streaming-phase.md))
