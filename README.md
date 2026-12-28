@@ -58,9 +58,9 @@ AWS's free plan, which ends in April 2027; the screenshots below show it after t
 
 ![Ask the news: an answer whose numbered citations are marked on the globe](docs/images/ask.png)
 
-![Instability index: the week's escalation ranking and world map](docs/images/instability.png)
+![Instability index: where deadly violence is most likely, as a list and on a map with the day's conflict and protest stories](docs/images/instability.png)
 
-![Instability index history: a heatmap of every scored country by day](docs/images/instability-history.png)
+![Instability index history: a heatmap of how unusual each country's news was, day by day](docs/images/instability-history.png)
 
 ![Dashboard: stories by news type and the top countries](docs/images/dashboard.png)
 
